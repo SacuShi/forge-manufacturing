@@ -3293,6 +3293,8 @@ tr:hover .ticker-pin-btn,
 }
 
 /* System autocomplete dropdown */
+.system-search-wrap { position: relative; }   /* the list opens under the box */
+
 .system-suggestions {
   position: absolute;
   top: calc(100% + 2px);

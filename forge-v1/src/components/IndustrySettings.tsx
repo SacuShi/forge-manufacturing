@@ -12,12 +12,13 @@
  * item opened in the RightSidebar True Profit panel.
  */
 
-import { useState, useEffect, useCallback, useRef, useMemo, type FC } from 'react';
+import { useState, useEffect, useCallback, useMemo, type FC } from 'react';
 import type {
   IndustrySettings, HaulMethod, Market, SystemSearchResult,
   IndustryRigsResponse, StructureFitSuggestion, JobCostCheck,
 } from '../types';
 import { apiGet, apiPost } from '../api/client';
+import SystemSearchBox from './SystemSearchBox';
 
 import HaulMethodFields from './HaulMethodFields';
 import ReactionSetupSection from './ReactionSetupSection';
@@ -224,7 +225,6 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
     return () => clearTimeout(t);
   }, [focusSection]);
   // ── Form state ─────────────────────────────────────────────────────────────
-  const [systemQuery,    setSystemQuery]    = useState('');
   const [systemId,       setSystemId]       = useState<number | null>(null);
   const [systemName,     setSystemName]     = useState<string | null>(null);
   const [structureId,    setStructureId]    = useState<number | null>(null);
@@ -270,13 +270,6 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
   const [leg2SelfShip,     setLeg2SelfShip]     = useState('');
   const [leg2SelfFuel,     setLeg2SelfFuel]     = useState(0);
 
-  // ── Autocomplete state ─────────────────────────────────────────────────────
-  const [suggestions,    setSuggestions]    = useState<SystemSearchResult[]>([]);
-  const [suggestLoading, setSuggestLoading] = useState(false);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [activeSuggestion, setActiveSuggestion] = useState(-1); // keyboard-highlighted row, -1 = none
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   // ── Save state ─────────────────────────────────────────────────────────────
   const [saving, setSaving] = useState(false);
   const [saved,  setSaved]  = useState(false);
@@ -289,7 +282,6 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
     if (initial) {
       setSystemId(initial.system_id);
       setSystemName(initial.system_name);
-      setSystemQuery(initial.system_name ?? '');
       setStructureId(initial.structure_type_id);
       // Saved rigs that aren't in the picker's catalog (stale ids from an older picker) can't be
       // selected, so say so instead of dropping them silently.
@@ -317,7 +309,7 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
         systemSecurity: initial.reaction_system_security ?? null,
         tax:            initial.reaction_facility_tax ?? 0,
       });
-      setHaulEnabled(initial.haul_enabled ?? false);
+      setHaulEnabled(!!initial.haul_enabled);   // the database sends 0/1, and a bare 0 shows on screen
       setLeg1Method((initial.leg1_method ?? 'user_defined') as HaulMethod);
       setLeg2Method((initial.leg2_method ?? 'user_defined') as HaulMethod);
       setLeg1Rate(initial.leg1_haul_rate     ?? 0);
@@ -339,7 +331,6 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
     } else {
       setSystemId(null);
       setSystemName(null);
-      setSystemQuery('');
       setStructureId(null);
       setSelectedRigs([]);
       setDroppedRigCount(0);
@@ -396,46 +387,10 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
     return () => { cancelled = true; };
   }, [fitKey, token, systemId, structureId]);
 
-  // ── System autocomplete ────────────────────────────────────────────────────
-  const handleSystemInput = useCallback((value: string) => {
-    setSystemQuery(value);
-    setSystemId(null);   // clear resolved system until user picks from list
-    setSystemName(null);
-    setSystemSecurity(null);
-    setShowSuggestions(true);
-    setActiveSuggestion(-1);
-
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (value.trim().length < 2) {
-      setSuggestions([]);
-      return;
-    }
-
-    debounceRef.current = setTimeout(async () => {
-      setSuggestLoading(true);
-      try {
-        const results = await apiGet<SystemSearchResult[]>(
-          `/api/system-search?q=${encodeURIComponent(value.trim())}`,
-          token ?? ''
-        );
-        setSuggestions(results);
-        setActiveSuggestion(-1);
-      } catch {
-        setSuggestions([]);
-      } finally {
-        setSuggestLoading(false);
-      }
-    }, 300);
-  }, [token]);
-
-  const handlePickSystem = useCallback((result: SystemSearchResult) => {
-    setSystemId(result.system_id);
-    setSystemName(result.system_name);
-    setSystemSecurity(result.security ?? null);
-    setSystemQuery(result.system_name);
-    setSuggestions([]);
-    setShowSuggestions(false);
-    setActiveSuggestion(-1);
+  const handlePickSystem = useCallback((result: SystemSearchResult | null) => {
+    setSystemId(result?.system_id ?? null);
+    setSystemName(result?.system_name ?? null);
+    setSystemSecurity(result?.security ?? null);
   }, []);
 
   // ── Rig toggle ─────────────────────────────────────────────────────────────
@@ -607,66 +562,14 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
           {/* ── Manufacturing System ─────────────────────────────────────── */}
           <div className="settings-section">
             <div className="settings-label">Manufacturing System</div>
-            <div className="system-search-wrap" style={{ position: 'relative' }}>
-              <input
-                type="text"
-                className="settings-input"
-                placeholder="Type a system name (e.g. Jita)…"
-                value={systemQuery}
-                onChange={(e) => handleSystemInput(e.target.value)}
-                onFocus={() => setShowSuggestions(true)}
-                onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-                onKeyDown={(e) => {
-                  const listOpen = showSuggestions && suggestions.length > 0;
-                  if (!listOpen) return;
-                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    const step = e.key === 'ArrowDown' ? 1 : -1;
-                    setActiveSuggestion((i) => (i + step + suggestions.length) % suggestions.length);
-                  } else if (e.key === 'Enter' && activeSuggestion >= 0) {
-                    e.preventDefault();
-                    handlePickSystem(suggestions[activeSuggestion]);
-                  } else if (e.key === 'Escape') {
-                    e.preventDefault(); // close the list, not the whole modal
-                    setShowSuggestions(false);
-                  }
-                }}
-                role="combobox"
-                aria-expanded={showSuggestions && suggestions.length > 0}
-                aria-controls="mfg-system-suggestions"
-                aria-autocomplete="list"
-                aria-activedescendant={showSuggestions && activeSuggestion >= 0 ? `mfg-system-opt-${activeSuggestion}` : undefined}
-                aria-label="Manufacturing system name"
-                autoComplete="off"
-              />
-              {suggestLoading && (
-                <span className="system-search-loading">…</span>
-              )}
-              {showSuggestions && suggestions.length > 0 && (
-                <ul className="system-suggestions" id="mfg-system-suggestions" role="listbox" aria-label="Matching systems">
-                  {suggestions.map((s, i) => (
-                    <li
-                      key={s.system_id}
-                      id={`mfg-system-opt-${i}`}
-                      className={`system-suggestion-item${i === activeSuggestion ? ' active' : ''}`}
-                      role="option"
-                      aria-selected={i === activeSuggestion}
-                      onMouseDown={() => handlePickSystem(s)}
-                    >
-                      {s.system_name}
-                      <span className="system-suggestion-id"> #{s.system_id}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            <SystemSearchBox
+              token={token} systemName={systemName} onPick={handlePickSystem}
+              label="Manufacturing system name" placeholder="Type a system name (e.g. Jita)…"
+            />
             {systemId && (
               <div className="settings-resolved">
                 ✓ {systemName} <span className="settings-id">(ID {systemId})</span>
               </div>
-            )}
-            {!systemId && systemQuery.length >= 2 && !suggestLoading && suggestions.length === 0 && (
-              <div className="settings-warn">No systems found — try a different name</div>
             )}
           </div>
 

@@ -4,9 +4,9 @@
  * FORGE counts only the Reactions skill (as before). Rig names, values and sizes come from CCP's data via
  * /api/industry-rigs — nothing is hand-typed here.
  */
-import { useState, useEffect, useCallback, useRef, type FC } from 'react';
+import { useState, type FC } from 'react';
 import type { IndustryRigsResponse, SystemSearchResult } from '../types';
-import { apiGet } from '../api/client';
+import SystemSearchBox from './SystemSearchBox';
 import type { ReactionSetupState } from '../utils/reactionSetup';
 
 const MAX_RIGS = 3;
@@ -21,15 +21,6 @@ interface Props {
 
 const ReactionSetupSection: FC<Props> = ({ token, value, onChange, rigStats }) => {
   const [open, setOpen] = useState(value.structureId !== null);
-  const [query, setQuery] = useState(value.systemName ?? '');
-  const [suggestions, setSuggestions] = useState<SystemSearchResult[]>([]);
-  const [showList, setShowList] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Re-seed the text box when a different saved system is loaded (the modal is reopened).
-  const seededName = useRef(value.systemName);
-  useEffect(() => {
-    if (seededName.current !== value.systemName) { seededName.current = value.systemName; setQuery(value.systemName ?? ''); }
-  }, [value.systemName]);
 
   const refineries = Object.entries(rigStats?.structures ?? {})
     .filter(([, s]) => s.refinery)
@@ -50,25 +41,8 @@ const ReactionSetupSection: FC<Props> = ({ token, value, onChange, rigStats }) =
     return parts.join(' · ');
   };
 
-  const search = useCallback((text: string) => {
-    setQuery(text);
-    onChange({ ...value, systemId: null, systemName: null, systemSecurity: null });
-    setShowList(true);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (text.trim().length < 2) { setSuggestions([]); return; }
-    debounceRef.current = setTimeout(async () => {
-      try {
-        setSuggestions(await apiGet<SystemSearchResult[]>(`/api/system-search?q=${encodeURIComponent(text.trim())}`, token ?? ''));
-      } catch { setSuggestions([]); }
-    }, 300);
-  }, [onChange, value, token]);
-
-  const pickSystem = (s: SystemSearchResult) => {
-    setQuery(s.system_name);
-    setSuggestions([]);
-    setShowList(false);
-    onChange({ ...value, systemId: s.system_id, systemName: s.system_name, systemSecurity: s.security ?? null });
-  };
+  const pickSystem = (s: SystemSearchResult | null) =>
+    onChange({ ...value, systemId: s?.system_id ?? null, systemName: s?.system_name ?? null, systemSecurity: s?.security ?? null });
 
   const pickRefinery = (id: number | null) => {
     const size = refineries.find((r) => r.id === id)?.size;
@@ -121,28 +95,7 @@ const ReactionSetupSection: FC<Props> = ({ token, value, onChange, rigStats }) =
           {value.structureId !== null && (
             <>
               <div className="settings-label" style={{ marginTop: 10 }}>Refinery system</div>
-              <div className="system-search-wrap">
-                <input
-                  className="settings-input"
-                  value={query}
-                  placeholder="Type a system name…"
-                  onChange={(e) => search(e.target.value)}
-                  onFocus={() => setShowList(true)}
-                  onBlur={() => setTimeout(() => setShowList(false), 150)}
-                  aria-label="Reaction system name"
-                  autoComplete="off"
-                />
-                {showList && suggestions.length > 0 && (
-                  <ul className="system-suggestions" role="listbox" aria-label="Matching systems">
-                    {suggestions.map((s) => (
-                      <li key={s.system_id} className="system-suggestion-item" role="option" aria-selected={false}
-                          onMouseDown={() => pickSystem(s)}>
-                        {s.system_name}<span className="system-suggestion-id"> #{s.system_id}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <SystemSearchBox token={token} systemName={value.systemName} onPick={pickSystem} label="Reaction system name" />
               {value.systemId
                 ? <div className="settings-resolved">✓ {value.systemName} <span className="settings-id">(ID {value.systemId})</span></div>
                 : <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>No system picked — FORGE uses your manufacturing system.</div>}
