@@ -92,6 +92,16 @@ describe('make it or buy it', () => {
     expect(res.body.results[0].make_or_buy.verdict).toBe(body.make_or_buy.verdict);
   });
 
+  it('gives a row the profit and build time for your ME, TE and skills', async () => {
+    const { body } = await ask();
+    const res = await as(PILOT).post('/api/make-or-buy', {
+      items: [{ product_id: U.PRODUCT, me: ME, te: TE }], regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION,
+    });
+    const y = res.body.results[0].yours;
+    expect(near(y.profit, body.sell_price - body.total_material_cost)).toBe(true);
+    expect(y.build_seconds).toBe(body.time.effective_build_seconds);
+  });
+
   it('refuses an empty or oversized list', async () => {
     expect((await as(PILOT).post('/api/make-or-buy', { items: [] })).status).toBe(400);
     expect((await as(PILOT).post('/api/make-or-buy', { items: Array(51).fill({ product_id: 1 }) })).status).toBe(400);

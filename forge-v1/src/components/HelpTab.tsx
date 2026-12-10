@@ -300,8 +300,9 @@ const HelpTab: FC = () => (
           whole job, not per run.</li>
         <li style={S.li}>Pick a character in the <strong>True Profit</strong> drop-down to price fees and build time with
           <em> that</em> character's own skills (Accounting, Broker Relations, Industry…).</li>
-        <li style={S.li}>The <strong>Market Opportunities</strong> table is a quick, rough ranking (lowest-sell prices, no fees, no
-          freight). The right-hand panel is the full, personalised figure.</li>
+        <li style={S.li}>The <strong>Market Opportunities</strong> table is a quick ranking (lowest-sell prices, no fees, no
+          freight). Rows marked <em>Your BP</em> use your blueprint&apos;s ME/TE, your skills, structure and rigs; the rest assume
+          an unresearched blueprint. The right-hand panel is the full figure, after fees and freight.</li>
       </ul>
     </Section>
 

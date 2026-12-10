@@ -73,6 +73,7 @@ import OneTimeSetupPage           from './components/IndustrySettings';
 import HubBar                     from './components/HubBar';
 import MakeBuyProvider            from './components/MakeBuyProvider';
 import { useUseModes }            from './hooks/useUseModes';
+import { useYourFigures }         from './hooks/useYourFigures';
 import CharacterManagementModal  from './components/CharacterManagementModal';
 import HelpTab                   from './components/HelpTab';
 import TradingStandalone     from './components/TradingStandalone';
@@ -112,17 +113,24 @@ function mapToMarketItems(
   canBuildNowMap: Map<number, boolean>,
   rankOffset = 0
 ): MarketItem[] {
-  // Map blueprint type_id → owned status (BPO wins over BPC)
+  // Map blueprint type_id → owned status (BPO wins over BPC), and the copy whose ME/TE the row uses
   const bpMap = new Map<number, 'BPO' | 'BPC'>();
+  const best  = new Map<number, EsiBlueprint>();
   esiBlueprints.forEach((bp) => {
     const isBpo = bp.runs === -1;
     if (isBpo || !bpMap.has(bp.type_id)) {
       bpMap.set(bp.type_id, isBpo ? 'BPO' : 'BPC');
     }
+    const held = best.get(bp.type_id);
+    const better = !held || (isBpo && held.runs !== -1)
+      || (isBpo === (held.runs === -1) && bp.material_efficiency > held.material_efficiency);
+    if (better) best.set(bp.type_id, bp);
   });
 
   return results.map((item, index) => {
     const owned = bpMap.get(item.blueprint_id) ?? '—';
+
+    const yours = best.get(item.blueprint_id);
 
     // v1.19.0 — SINGLE BASELINE: the table shows the RAW precomputed estimate
     // (gross spread, unresearched BP, before your fees/haul). This is identical to
@@ -146,6 +154,9 @@ function mapToMarketItems(
       buildTime:        formatBuildTime(item.build_time ?? 0),
       buildTimeMinutes: Math.round((item.build_time ?? 0) / 60),
       owned,
+      blueprintId:      yours?.type_id,
+      bpMe:             yours?.material_efficiency,
+      bpTe:             yours?.time_efficiency,
       // v1.33.1 — "can build" now means owned blueprint AND owned materials/ISK cover it
       // (not just blueprint ownership). Unknown (map not yet loaded) = not buildable yet.
       canBuild:         owned !== '—' && (canBuildNowMap.get(item.blueprint_id) ?? false),
@@ -398,11 +409,13 @@ const AppShell: FC = () => {
   // When feeRates are loaded, profit/margin/ISK-hr are recalculated with the same
   // formula as True Profit so both panels show consistent figures.
   // Uses allBlueprints so owned status reflects all in-scope characters.
-  const marketItems = useMemo<MarketItem[]>(() => {
+  const estimatedItems = useMemo<MarketItem[]>(() => {
     const source = marketSearchResults ?? rawResults;
     if (!source.length) return [];
     return mapToMarketItems(source, allBlueprints, canBuildNowMap);
   }, [rawResults, marketSearchResults, allBlueprints, canBuildNowMap]);
+  // Rows you own a blueprint for are then recalculated with its ME/TE and your skills.
+  const marketItems = useYourFigures(estimatedItems, auth.token, selectedMarket.id, selectedSourceMarket.id, settingsVersion);
 
   // Clear inter-hub context whenever the user navigates away from the arb tab (adjusted while rendering).
   const [tabSeen, setTabSeen] = useState(activeTab);

@@ -546,6 +546,23 @@ router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, asyn
   }
 });
 
+/**
+ * What a list row shows for a blueprint the pilot owns: gross profit (sale less materials, like the rest of the list)
+ * and build time, with their ME/TE, skills, structure and rigs. Null when a price is missing, so the row keeps its estimate.
+ */
+function yourFigures(body) {
+  const lines = body.material_sourcing?.lines;
+  if (!body.prices_warm || !(body.sell_price > 0) || !lines || !lines.every(l => l.cost > 0)) return null;
+  const profit  = body.sell_price - body.total_material_cost;
+  const seconds = body.time.effective_build_seconds;
+  return {
+    profit,
+    margin:        (profit / body.sell_price) * 100,
+    isk_per_hour:  seconds > 0 ? profit / (seconds / 3600) : 0,
+    build_seconds: seconds,
+  };
+}
+
 // The "Make / Buy" labels on item lists: the same calculation, one run of each item, for the rows on screen.
 const MAKE_OR_BUY_LIMIT = 50;
 
@@ -570,7 +587,7 @@ router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, as
       });
       if (status !== 200) continue;
       if (!body.prices_warm) warm = false;
-      results.push({ product_id: productId, blueprint_id: blueprintId, make_or_buy: body.make_or_buy });
+      results.push({ product_id: productId, blueprint_id: blueprintId, make_or_buy: body.make_or_buy, yours: yourFigures(body) });
     }
     res.json({ results, prices_warm: warm });
   } catch (err) {

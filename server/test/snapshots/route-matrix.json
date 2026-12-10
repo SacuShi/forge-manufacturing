@@ -3060,7 +3060,13 @@
         "used_in": "array(empty)",
         "verdict": "string"
        },
-       "product_id": "number"
+       "product_id": "number",
+       "yours": {
+        "build_seconds": "number",
+        "isk_per_hour": "number",
+        "margin": "number",
+        "profit": "number"
+       }
       }
      ]
     }
@@ -3088,7 +3094,13 @@
        "used_in": [],
        "verdict": "make"
       },
-      "product_id": 900001
+      "product_id": 900001,
+      "yours": {
+       "build_seconds": 384,
+       "isk_per_hour": 46727765.625,
+       "margin": 99.6859,
+       "profit": 4984295
+      }
      }
     ]
    }

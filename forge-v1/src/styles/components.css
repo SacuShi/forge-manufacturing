@@ -5802,3 +5802,5 @@ tr:hover .ticker-pin-btn,
 .makebuy-box th:first-child { text-align: left; }
 .makebuy-total { border-top: 0.5px solid var(--color-border-medium); font-weight: 600; }
 .makebuy-note { font-size: 11px; color: var(--color-text-tertiary); }
+
+.your-bp-note { display: block; font-size: 10px; color: var(--color-accent-primary); }

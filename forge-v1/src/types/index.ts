@@ -46,6 +46,12 @@ export interface MarketItem {
   volumeSource?: 'hub' | 'jita' | null;
   /** v1.20 — liquidity classification from the precompute: 'low_volume' | 'contract_only' | 'extreme_margin' | 'no_buy_orders' | 'suspicious_spread' | null (liquid) */
   liquidityRisk?: string | null;
+  /** The blueprint you own for this item (an original if you have one, else your best copy) */
+  blueprintId?: number;
+  bpMe?: number;
+  bpTe?: number;
+  /** True once profit, margin, ISK/hr and build time are worked out from that blueprint and your skills */
+  yourFigures?: boolean;
   /** v1.7 — haul cost for 1 finished unit (goods-out leg) */
   haulCostPerUnit?: number;
   /** v1.7 — effective ISK/m³ for the goods-out leg */
