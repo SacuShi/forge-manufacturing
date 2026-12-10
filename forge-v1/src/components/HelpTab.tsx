@@ -158,42 +158,80 @@ const HelpTab: FC = () => (
         in the left panel. FORGE merges their blueprints and assets so you see your entire industrial empire at a glance.</div>
     </Section>
 
-    {/* ── Hub selectors ── */}
-    <Section title="Hub Selectors — Buy materials from / Sell at">
+    {/* ── Start here ── */}
+    <Section title="Start Here">
+      <ol style={S.ul}>
+        <li style={S.li}><strong>Fill in ⚙ One-Time Setup</strong> (second in the menu): where you build, your rigs, tax and haulage.
+          You only do this again if something changes.</li>
+        <li style={S.li}><strong>Pick your hubs</strong> in the strip at the top of a page: where you buy materials and where you sell.</li>
+        <li style={S.li}><strong>Click any item</strong> to open its <strong>True Profit</strong> on the right: what you would really
+          make, after materials, job fees, sales fees and haulage.</li>
+      </ol>
+    </Section>
+
+    {/* ── One-Time Setup ── */}
+    <Section title="⚙ One-Time Setup">
       <p style={S.p}>
-        The strip at the top of each page that prices things has its own dropdowns for the market hubs FORGE uses.
-        Your choice is shared by every page.
-        They are <strong>independent</strong> — set them to match how you actually operate.
+        Everything about <em>how you build</em> lives on this page. FORGE uses it for every profit figure.
+        Market hubs are not set here; you choose those on each page.
+      </p>
+      <p style={S.p}>
+        Change what you need, then press <strong>Save setup</strong>. <strong>Discard changes</strong> puts back what you
+        saved last, and leaving the page without saving does the same. Your current build system also shows in the top
+        bar: click it to come back here.
+      </p>
+      <ul style={S.ul}>
+        <li style={S.li}><strong>Your costs</strong> (top of the page): your broker fee, sales tax, system job cost and facility
+          tax, once you have saved a setup.</li>
+        <li style={S.li}><strong>Manufacturing system</strong>: where you build. Each system charges its own job fee (the
+          <em> system cost index</em>), so busy systems cost more.</li>
+        <li style={S.li}><strong>Structure type</strong>: Raitaru, Azbel and Sotiyo each save 1% of materials, build 15% / 20% / 30%
+          faster and take 3% / 4% / 5% off the system's job fee. An NPC station gives no bonus.</li>
+        <li style={S.li}><strong>Rigs</strong>: up to 3, in the size your structure takes (Raitaru M, Azbel L, Sotiyo XL). A rig
+          only helps the item types it is built for, and is stronger in lowsec (×1.9) and nullsec or wormholes (×2.1).</li>
+        <li style={S.li}><strong>"Is it still correct?"</strong>: if at least two other pilots report the same rigs and tax for your
+          system and structure type, FORGE offers them. Nothing is filled in unless you say yes, and nothing is kept until
+          you save. It's anonymous.</li>
+        <li style={S.li}><strong>Facility tax</strong>: what the structure's owner charges, up to 10%. NPC stations always charge
+          0.25%, added for you. If you have jobs running, an <em>install-cost check</em> compares FORGE's estimate with what
+          you were really charged, so a wrong setting stands out.</li>
+        <li style={S.li}><strong>Reactions</strong>: reactions run in a refinery, so they have their own part: Athanor or Tatara,
+          system, tax and up to 3 reactor rigs. Refineries don't work in highsec. A Tatara is 25% faster. Leave it empty and
+          only your Reactions skill counts.</li>
+        <li style={S.li}><strong>Haulage</strong>: tick <em>Haulage Costs</em> and set your rates to include freight in True Profit.
+          <em> Materials in</em> is the trip from where you buy to where you build (including anything that has to come from
+          Jita). <em>Goods out</em> is the trip from where you build to where you sell.</li>
+      </ul>
+    </Section>
+
+    {/* ── Hub selectors ── */}
+    <Section title="Where You Buy and Sell">
+      <p style={S.p}>
+        Pages that price things have a strip across the top. Your hubs are shared: change one and every page uses it.
       </p>
 
       <div style={S.mockup}>
         <span style={S.label}>BUY REQUIRED MATERIALS FROM</span>
         <span style={S.select}>◎ Jita ▾</span>
-        <span style={{ color: 'var(--color-text-tertiary)', fontSize: 11 }}>→</span>
-        <span style={S.label}>SELL AT</span>
+        <span style={{ color: 'var(--color-text-tertiary)', fontSize: 11 }}>→ BUILD IN your system →</span>
+        <span style={S.label}>SELL FINISHED ITEMS AT</span>
         <span style={S.select}>◎ Amarr ▾</span>
       </div>
 
-      <div style={S.grid}>
-        <div style={S.card}>
-          <div style={S.cardTitle}>◎ Buy required materials from</div>
-          <div style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-            Where you source raw materials. FORGE uses the <em>cheapest sell-order price</em> at this hub
-            to calculate your material costs, working up the order book if you need more than the cheapest
-            order holds. Default: Jita — the cheapest source for almost all inputs.
-          </div>
-        </div>
-        <div style={S.card}>
-          <div style={S.cardTitle}>◎ Sell at</div>
-          <div style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-            Where you sell finished goods. FORGE uses the <em>current lowest sell-order price</em> here
-            as your expected revenue. Switch to Amarr, Dodixie, Rens, or Hek to see profit at each.
-          </div>
-        </div>
-      </div>
+      <ul style={S.ul}>
+        <li style={S.li}><strong>Market Opportunities, My Blueprints, Queue Planner</strong>: buy and sell.</li>
+        <li style={S.li}><strong>Research ROI, Corp, LP Store</strong>: sell only.</li>
+        <li style={S.li}><strong>Appraise, Station Trading, Inter-Hub Arbitrage, PI Planner</strong>: have their own choices on the page.</li>
+        <li style={S.li}>C-J6MT only appears if your character can dock there.</li>
+      </ul>
 
-      <div style={S.tip}>💡 <strong>Typical setup:</strong> buy materials in Jita, sell wherever you plan to list.
-        If you manufacture and sell at the same hub, set both identically.</div>
+      <p style={S.p}><strong>Sell, or use in further manufacturing?</strong></p>
+      <p style={S.p}>
+        On Market Opportunities and My Blueprints you can switch from <em>Sell</em> to <em>Use in further manufacturing</em>,
+        for things you build to put into something else. Each row then says <strong>Make</strong> or <strong>Buy</strong> and
+        how much that saves on one run. Click a row to see both costs side by side, with haulage, and what you would make by
+        selling it instead.
+      </p>
 
       <p style={S.p}><strong>When a hub doesn't have what you need:</strong></p>
       <ul style={S.ul}>
@@ -225,96 +263,41 @@ const HelpTab: FC = () => (
         using your <strong>Materials in</strong> rates.</div>
     </Section>
 
-    {/* ── One-Time Setup ── */}
-    <Section title="⚙ One-Time Setup">
-      <p style={S.p}>
-        Open <strong>⚙ One-Time Setup</strong> (second in the menu) to tell FORGE about your manufacturing structure.
-        This is critical — the True Profit calculation changes significantly depending on where you build.
-      </p>
-      <ul style={S.ul}>
-        <li style={S.li}><strong>Solar system</strong> — sets the system cost index (SCI), which scales every job's install
-          fee. Each activity has its own index: manufacturing, reactions, invention and research are priced separately, and
-          FORGE uses the right one for each. Busy systems like Jita have a high manufacturing index; reaction and invention
-          indices there can be far lower. On top of the SCI, CONCORD always takes its SCC surcharge (4%; 2% for ME/TE research).</li>
-        <li style={S.li}><strong>Structure type</strong> — Raitaru, Azbel and Sotiyo (engineering complexes) all save 1% of
-          materials; they differ in build time (15% / 20% / 30% faster) and job fee (3% / 4% / 5% off the SCI part).
-          NPC stations give no bonus.</li>
-        <li style={S.li}><strong>Rigs</strong> — T1 and T2 ME/TE rigs on your structure further reduce material waste
-          or build time, but <em>only for the item types each rig is built for</em> (a ship rig doesn't help modules).
-          FORGE follows the game's rules: at most 3 rigs, the rig size must match your structure (Raitaru M, Azbel L,
-          Sotiyo XL), and an NPC station takes none. Rig bonuses are also multiplied by the security of your system
-          (×1.9 in lowsec, ×2.1 in nullsec and wormholes), and the panel shows each rig's real value and whether it applies
-          to the item you're looking at. A rig that can't apply is flagged instead of being counted.</li>
-        <li style={S.li}><strong>Reactions</strong> — reactions run in a <em>refinery</em>, not an engineering complex, so they have
-          their own setup under <em>Reactions</em> in One-Time Setup: pick your Athanor or Tatara, its system, its tax and up to 3
-          reactor rigs. A Tatara runs reactions 25% faster (an Athanor gives no bonus); a reactor rig cuts reaction time (−20%) or
-          materials (−2%), T2 a little more, ×1 in lowsec and ×1.1 in nullsec. Refineries and reactor rigs don't work in highsec,
-          and a rig only helps the reactions it is built for (composite, hybrid or biochemical). Leave it empty and FORGE counts
-          only your Reactions skill, as before.</li>
-        <li style={S.li}><strong>Facility tax</strong> — the structure owner's tax on top of the SCI. Often 0–3% in
-          alliance structures; CCP caps it at 10%. NPC stations charge a fixed 0.25%, which FORGE adds for you.</li>
-        <li style={S.li}><strong>Haulage</strong> — tick <em>Haulage Costs</em> and set your rates so freight is part of True Profit.
-          <em> Materials in</em> covers the run from your buying hub to your build system, and also any materials you have to
-          import from Jita when your buying hub doesn't stock them. <em>Goods out</em> covers the run to your selling hub.</li>
-        <li style={S.li}><strong>Install-cost check</strong> — compares what CCP actually charged for your running jobs with FORGE's
-          estimate, so you can spot a wrong system, structure or tax setting.</li>
-        <li style={S.li}><strong>Suggestions from other pilots</strong> — for a system and structure type, FORGE shows the rig set
-          other pilots report and asks whether it is still correct. It's anonymous, only appears once at least two pilots report
-          the same thing, and never changes your setup without you saving it. Always check it matches your structure.</li>
-      </ul>
-      <div style={S.tip}>💡 An Azbel with T2 ME rigs for your item category can improve profit by 5–15% vs an NPC
-        station. Always set this to your actual build location for accurate numbers.</div>
-    </Section>
-
     {/* ── Market Opportunities ── */}
     <Section title="Market Opportunities">
       <p style={S.p}>
-        The main table ranks every manufacturable item by profitability using live market prices.
-        Click any row to open the <strong>True Profit</strong> panel on the right — the full per-character
-        breakdown after your skills, blueprint ME, broker fees, sales tax, and job costs.
+        Ranks items you could build, using live prices. It is for finding ideas: <strong>no sales fees, job fees or
+        haulage are taken off</strong>. Click a row for the full figure.
       </p>
       <ul style={S.ul}>
-        <li style={S.li}><strong>Profit/run</strong> — gross revenue minus material cost. No fees applied. Good for quick ranking.
-          Revenue counts every unit one run makes (fuel blocks make 40, many reactions far more).</li>
-        <li style={S.li}>Items nobody can build say where they come from instead: Planetary Industry goods show their tier
-          (<em>P0–P4</em>), minerals are <em>refined from ore</em>, isotopes and other ice products <em>refined from ice</em>,
-          moon materials <em>refined from moon ore</em>, raw ore, ice and gas say where they are mined or harvested, and salvage
-          is <em>salvaged from wrecks</em>.</li>
-        <li style={S.li}>If a material has <strong>no price anywhere</strong> (nobody sells it, no trade history), the item shows no
-          profit at all — FORGE won't treat an unknown cost as free.</li>
-        <li style={S.li}><strong>Margin %</strong> — profit as a percentage of sell price. Higher margin = more cushion if prices move against you.</li>
-        <li style={S.li}><strong>ISK/hr</strong> — profit normalised by build time. A slow battleship may have a high profit/run
-          but poor ISK/hr compared to a fast-building T2 module. <em>This is usually the best column to sort by.</em></li>
-        <li style={S.li}><strong>Owned</strong> — whether you have a BPO or BPC for this item (shown in the right panel).</li>
+        <li style={S.li}><strong>Rows marked <em>Your BP</em></strong> use your own blueprint&apos;s ME and TE, your skills, structure
+          and rigs. All other rows assume an unresearched blueprint.</li>
+        <li style={S.li}><strong>Profit/run</strong>: sale price minus materials, for everything one run makes.</li>
+        <li style={S.li}><strong>Margin %</strong>: profit as a share of the sale price. Higher means more room if prices drop.</li>
+        <li style={S.li}><strong>ISK/hr</strong>: profit for each hour of build time. <em>Usually the best column to sort by.</em></li>
+        <li style={S.li}><strong>Owned</strong>: whether you have an original (BPO) or a copy (BPC).</li>
+        <li style={S.li}>Items nobody builds say where they come from instead (planets, ore, ice, moons, salvage).</li>
+        <li style={S.li}>If a material has no price anywhere, no profit is shown. FORGE never treats an unknown cost as free.</li>
       </ul>
-      <div style={S.tip}>💡 Use <strong>⚙ One-Time Setup</strong> to set your manufacturing structure before reading True Profit —
-        the number in the table is an estimate; the right panel is the accurate figure for your specific character and structure.</div>
 
-      <p style={S.p}><strong>Reading the True Profit panel:</strong></p>
+      <p style={S.p}><strong>The True Profit panel</strong> (right-hand side):</p>
       <ul style={S.ul}>
-        <li style={S.li}><strong>Amber boxes</strong> tell you exactly which assumption a figure leans on: materials priced at Jita
-          because your hub doesn't stock them, a sale priced at Jita, no price for an item, skills not loaded yet, a rig that
-          doesn't apply, or a thin market where the lowest sell is far above any buy order. Read them before trusting a number.</li>
-        <li style={S.li}><strong>Materials</strong> are priced the way you'd really buy them: your hub's cheapest orders first, working up
-          its order book, with any shortfall taken from Jita. Quantities follow the game's rounding — one rounding for the
-          whole job, not per run.</li>
-        <li style={S.li}>Pick a character in the <strong>True Profit</strong> drop-down to price fees and build time with
-          <em> that</em> character's own skills (Accounting, Broker Relations, Industry…).</li>
-        <li style={S.li}>The <strong>Market Opportunities</strong> table is a quick ranking (lowest-sell prices, no fees, no
-          freight). Rows marked <em>Your BP</em> use your blueprint&apos;s ME/TE, your skills, structure and rigs; the rest assume
-          an unresearched blueprint. The right-hand panel is the full figure, after fees and freight.</li>
+        <li style={S.li}>Takes everything off: materials, job fees, sales fees, invention and haulage.</li>
+        <li style={S.li}>Pick a character in its drop-down to use <em>that</em> character&apos;s skills and fees.</li>
+        <li style={S.li}><strong>Amber boxes</strong> say when a figure rests on an assumption, such as a material priced at Jita.
+          Read them before trusting the number.</li>
       </ul>
     </Section>
 
     {/* ── Your Blueprints ── */}
-    <Section title="Your Blueprints">
+    <Section title="My Blueprints">
       <p style={S.p}>
         Shows every blueprint across all your logged-in characters with live profit calculations.
         Sort by ISK/hr, margin, total profit, ME level, or name.
       </p>
       <p style={S.p}>
-        The figures are the same quick estimate as Market Opportunities: <strong>before job costs and fees</strong>, using an
-        ME 0 material list. Click a blueprint for your full True Profit.
+        The figures in this list are a quick estimate: <strong>before job fees and sales fees</strong>, and assuming ME 0. So they
+        can differ from the <em>Your BP</em> rows in Market Opportunities. Click a blueprint for your full True Profit.
       </p>
       <p style={S.p}><strong>Blueprint icon types:</strong></p>
       <ul style={S.ul}>
@@ -408,8 +391,8 @@ const HelpTab: FC = () => (
       <p style={S.p}>
         The Appraise tab values any list of items using FORGE's own live market data — the same prices
         that drive every other calculation in the tool, updated every few minutes from ESI.
-        Unlike external appraisal sites, FORGE also has <strong>C-J6MT Keepstar</strong> pricing for
-        Imperium members.
+        Unlike external appraisal sites, FORGE also has <strong>C-J6MT Keepstar</strong> pricing if your
+        character can dock there.
       </p>
       <p style={S.p}><strong>Two ways to load items:</strong></p>
       <ul style={S.ul}>
@@ -606,7 +589,7 @@ const HelpTab: FC = () => (
         widest spreads so you know where to put your ISK to work.
       </p>
       <ul style={S.ul}>
-        <li style={S.li}><strong>Hub picker</strong> — which station to trade at. Independent of the global hub selectors.</li>
+        <li style={S.li}><strong>Hub picker</strong> — which station to trade at. Separate from the hubs you pick on other pages.</li>
         <li style={S.li}><strong>Min margin %</strong> — hides thin spreads. 5–10% is typical for active items;
           high-margin items usually trade less frequently.</li>
         <li style={S.li}><strong>Capital / cycle</strong> — how much ISK you want to commit. Affects the
@@ -686,10 +669,8 @@ const HelpTab: FC = () => (
     <Section title="Managing Multiple Characters">
       <p style={S.p}>
         Open <strong>Manage</strong> next to your character card in the left panel to add, remove, or switch
-        your primary character. The window now <strong>stays open</strong> while you add characters one after
-        another — it used to close after every single add (an EVE SSO login redirects the whole browser tab,
-        which used to reset it), which meant reopening Manage between every alt if you run a large roster.
-        Close it yourself with <strong>×</strong> or by clicking outside it whenever you're done.
+        your primary character. The window stays open while you add characters one after another; close it with
+        <strong> ×</strong> or by clicking outside it.
       </p>
 
       <div style={S.tip}>💡 FORGE remembers each character's skills, so fees and build times stay correct for every character you pick
@@ -731,25 +712,10 @@ const HelpTab: FC = () => (
     {/* ── Tips ── */}
     <Section title="Efficiency Tips">
       <ul style={S.ul}>
-        <li style={S.li}>Log in all your industry alts with <strong>Add Character</strong> — FORGE merges blueprints,
-          assets, and jobs across all of them automatically.</li>
-        <li style={S.li}>Idle slots are lost ISK. Turn on <strong>Job notifications</strong> (browser or Discord) and FORGE
-          pings you the moment a job finishes, so the next one goes in straight away.</li>
-        <li style={S.li}>Set <strong>⚙ One-Time Setup</strong> to your actual structure before reading any profit numbers.
-          An Azbel with T2 ME rigs produces very different True Profit figures than an NPC station.</li>
-        <li style={S.li}>The <strong>Market Opportunities</strong> table refreshes market prices automatically in the background.
-          Leave FORGE open while you plan your queue — it will stay current.</li>
-        <li style={S.li}>True Profit in the right panel uses your blueprint's actual ME level. If you see a worse number
-          than the table estimate, your blueprint's ME is probably at 0 — research it or check your setup.</li>
-        <li style={S.li}>For T2 manufacturing, always set <strong>buying hub</strong> to Jita even if you sell elsewhere —
-          T2 materials (moon products, advanced components) are almost always cheapest at Jita.</li>
-        <li style={S.li}>See an amber box in True Profit? It's telling you which part of the number is an assumption — usually
-          materials being imported from Jita. Add your haulage costs in One-Time Setup so the freight is counted.</li>
-        <li style={S.li}>To value a stockpile: Ctrl+click rows in <strong>My Assets</strong>, then hit <strong>Appraise →</strong>.
-          Switch hubs instantly — C-J6MT Keepstar prices are available if you're in the Imperium.</li>
-        <li style={S.li}>For null-sec loot buyback quotes: open Appraise, hit <strong>Jita Buy</strong>, set the
-          percentage to your programme's rate (usually 90%), and read the cyan total. Use
-          <strong> 📋 Copy as Multibuy list</strong> to hand the list to your buyer.</li>
+        <li style={S.li}>Add all your industry alts with <strong>Add Character</strong> so their blueprints, assets and jobs count.</li>
+        <li style={S.li}>Idle slots are lost ISK: turn on <strong>Job notifications</strong>.</li>
+        <li style={S.li}>For T2 manufacturing, buy materials in Jita even if you sell elsewhere. They are almost always cheapest there.</li>
+        <li style={S.li}>Changed structure, rigs or courier? Update <strong>⚙ One-Time Setup</strong>, or every profit figure will be off.</li>
       </ul>
     </Section>
 
