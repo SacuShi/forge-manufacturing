@@ -4791,6 +4791,58 @@
    }
   }
  },
+ "GET /api/pi-planner/saved": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "characterId": "number",
+    "characterName": "string",
+    "plans": "array(empty)"
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
+ "POST /api/pi-planner/saved": {
+  "signedIn": {
+   "status": 400,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
+ "POST /api/pi-planner/saved/delete": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "characterId": "number",
+    "characterName": "string",
+    "plans": "array(empty)"
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
  "GET /api/lp-balance": {
   "signedIn": {
    "status": 404,

@@ -644,7 +644,7 @@ const MainContent: FC<MainContentProps> = ({
 
       {/* PI Planner — recommends system/planet layout for a target PI chain */}
       {activeTab === 'piplanner' && (
-        <PiPlannerTab />
+        <PiPlannerTab token={token} />
       )}
 
       {/* v1.4.0 — Corp tab */}

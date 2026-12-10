@@ -574,6 +574,9 @@ const HelpTab: FC = () => (
           The planner evaluates every planet in the region against the resource requirements for the full production chain.</li>
         <li style={S.li}>Results rank planets by how many of the required P0 raw materials are available locally,
           minimising the number of planets you need in your chain.</li>
+        <li style={S.li}><strong>Saved plans</strong> (right-hand side): each character can keep up to 3. Fill in the
+          planner and click <em>Save as plan</em>. Click a saved plan to bring it back; the one you used last opens by
+          itself next time. Switch character in the sidebar to see that character's plans.</li>
       </ul>
       <div style={S.tip}>💡 The closer a planet can supply all its own inputs, the cheaper your PI setup to run —
         fewer customs office trips, simpler logistics.</div>

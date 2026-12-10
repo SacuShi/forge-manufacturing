@@ -4389,6 +4389,67 @@ tr:hover .ticker-pin-btn,
   min-width: 160px;
 }
 
+/* PI Planner page: the planner, with the saved plans down the right-hand side */
+.pi-planner-page {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.pi-planner-page > .pi-planner-tab { flex: 1; min-width: 0; }
+.pi-planner-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 250px;
+  flex-shrink: 0;
+  padding: 16px 12px;
+  overflow-y: auto;
+  border-left: 0.5px solid var(--color-border-light);
+}
+.pi-planner-saved-hint { font-size: 11px; color: var(--color-text-tertiary); }
+.pi-planner-saved-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pi-planner-saved-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-sm);
+}
+.pi-planner-saved-slot.active { border-color: var(--color-accent-primary); }
+.pi-planner-saved-slot.empty { align-items: center; border-style: dashed; background: none; }
+.pi-planner-saved-open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+.pi-planner-saved-open span { font-size: 11px; color: var(--color-text-tertiary); text-transform: capitalize; }
+.pi-planner-saved-actions { display: flex; gap: 6px; }
+/* Narrow screens: saved plans sit above the planner instead */
+@media (max-width: 900px) {
+  .pi-planner-page { flex-direction: column; }
+  .pi-planner-saved {
+    order: -1;
+    width: auto;
+    max-height: 38%;
+    border-left: none;
+    border-bottom: 0.5px solid var(--color-border-light);
+  }
+}
+
 .pi-planner-targets {
   display: flex;
   flex-direction: column;

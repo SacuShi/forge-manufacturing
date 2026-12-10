@@ -7,6 +7,8 @@
 import { useEffect, useRef, useState, type FC } from 'react';
 import { apiGet, apiPost } from '../api/client';
 import { usePocoTaxRate } from '../hooks/usePocoTaxRate';
+import PiSavedPlans from './PiSavedPlans';
+import type { PiPlanInputs, PiPlanMode } from '../utils/piSavedPlan';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -78,7 +80,7 @@ function factoryTypeWarning(p: PlanPlanet): string | null {
 
 const NO_TARGETS: TargetOption[] = [];
 
-const PiPlannerTab: FC = () => {
+const PiPlannerTab: FC<{ token?: string | null }> = ({ token }) => {
   const [regions,  setRegions]  = useState<Region[]>([]);
   const [regionId, setRegionId] = useState<number | null>(null);
 
@@ -89,8 +91,9 @@ const PiPlannerTab: FC = () => {
   const [colonySlots, setColonySlots] = useState(36);
   const [pocoTaxRate] = usePocoTaxRate(); // shared with PiTab — informs which target is worth planning for
 
-  const [mode, setMode] = useState<'efficient' | 'balanced' | 'volume'>('efficient');
+  const [mode, setMode] = useState<PiPlanMode>('efficient');
   const hasRun = useRef(false);
+  const latestRun = useRef(0); // so a slow earlier reply can't overwrite a newer one
 
   const [plan,    setPlan]    = useState<PlanResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -129,26 +132,49 @@ const PiPlannerTab: FC = () => {
     );
   };
 
-  const runPlan = () => {
-    if (!regionId || !selectedTargets.length) return;
+  const current: PiPlanInputs | null = regionId && selectedTargets.length
+    ? { regionId, targets: selectedTargets, colonySlots, mode }
+    : null;
+
+  const runPlan = (inputs: PiPlanInputs | null = current) => {
+    if (!inputs) return;
     hasRun.current = true;
+    const run = ++latestRun.current;
     setLoading(true); setError(null); setPlan(null);
     apiPost<PlanResponse>('/api/pi-planner/plan', {
-      regionId, targetTypeIds: selectedTargets.map(t => t.type_id), colonySlots, mode,
+      regionId: inputs.regionId,
+      targetTypeIds: inputs.targets.map(t => t.type_id),
+      colonySlots: inputs.colonySlots,
+      mode: inputs.mode,
     })
-      .then(setPlan)
-      .catch(e => setError(e.message || 'Failed to compute plan'))
-      .finally(() => setLoading(false));
+      .then(p => { if (run === latestRun.current) setPlan(p); })
+      .catch(e => { if (run === latestRun.current) setError(e.message || 'Failed to compute plan'); })
+      .finally(() => { if (run === latestRun.current) setLoading(false); });
   };
 
-  // Re-run automatically when the mode pill changes, but only after the first manual run.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (hasRun.current) runPlan(); }, [mode]);
+  // Changing the mode pill re-runs straight away, but only after the first run.
+  const pickMode = (m: PiPlanMode) => {
+    if (m === mode) return;
+    setMode(m);
+    if (hasRun.current && current) runPlan({ ...current, mode: m });
+  };
+
+  const openSaved = (saved: PiPlanInputs) => {
+    setRegionId(saved.regionId);
+    setSelectedTargets(saved.targets);
+    setColonySlots(saved.colonySlots);
+    setMode(saved.mode);
+    setQuery('');
+    runPlan(saved);
+  };
+
+  const regionName = (id: number) => regions.find(r => r.region_id === id)?.name ?? 'Region';
 
   const systemName = (cand: PlanCandidate, systemId: number) =>
     cand.systems.find(s => s.systemId === systemId)?.name ?? `System ${systemId}`;
 
   return (
+    <div className="pi-planner-page">
     <div className="pi-tab pi-planner-tab">
       <div className="pi-planner-intro">
         <p className="pi-planner-hint">
@@ -239,7 +265,7 @@ const PiPlannerTab: FC = () => {
             <button
               key={m}
               className={`pill-filter${mode === m ? ' active' : ''}`}
-              onClick={() => setMode(m)}
+              onClick={() => pickMode(m)}
             >
               {m === 'efficient' ? 'Efficient' : m === 'balanced' ? 'Balanced' : 'Volume'}
             </button>
@@ -255,7 +281,7 @@ const PiPlannerTab: FC = () => {
       <button
         className="pi-planner-run-btn"
         disabled={!regionId || !selectedTargets.length || loading}
-        onClick={runPlan}
+        onClick={() => runPlan()}
       >
         {loading ? 'Computing…' : 'Find best system & planets'}
       </button>
@@ -427,6 +453,8 @@ const PiPlannerTab: FC = () => {
           <p className="pi-footnote">{plan.note}</p>
         </div>
       )}
+    </div>
+    {token && <PiSavedPlans token={token} current={current} regionName={regionName} onOpen={openSaved} />}
     </div>
   );
 };

@@ -597,6 +597,18 @@ async function runMigrations() {
   await addColumn('character_industry_settings', 'reaction_system_name TEXT DEFAULT NULL');
   await addColumn('character_industry_settings', 'reaction_facility_tax REAL DEFAULT 0');
 
+  // PI Planner: up to 3 saved plans per character (the inputs only; see routes/pi-saved-plans.js)
+  await dbRun(`CREATE TABLE IF NOT EXISTS pi_saved_plans (
+    character_id INTEGER NOT NULL,
+    slot         INTEGER NOT NULL,
+    region_id    INTEGER NOT NULL,
+    targets      TEXT    NOT NULL,
+    colony_slots INTEGER NOT NULL,
+    mode         TEXT    NOT NULL,
+    updated_at   TEXT    NOT NULL,
+    PRIMARY KEY (character_id, slot)
+  )`);
+
   // PI Planner: system/planet/region geography + PI schematic recipes (populated by sde-import.js)
   await dbRun(`CREATE TABLE IF NOT EXISTS sde_regions (
     region_id INTEGER PRIMARY KEY,
