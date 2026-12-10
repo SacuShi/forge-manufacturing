@@ -83,8 +83,6 @@ interface RightSidebarProps {
   // v1.35.0 — invention decryptor + manual probability bonus
   inventionDecryptorType:      string | null;
   onInventionDecryptorChange:  (type: string | null) => void;
-  inventionProbBonus:          number;
-  onInventionProbBonusChange:  (bonus: number) => void;
   // Inter-Hub Arb — non-null when the selected item was clicked from the arb tab.
   // RightSidebar renders the trade view instead of the manufacturing view.
   interHubContext?:           InterHubArbRow | null;
@@ -149,8 +147,6 @@ const RightSidebar: FC<RightSidebarProps> = ({
   walletISK,
   inventionDecryptorType,
   onInventionDecryptorChange,
-  inventionProbBonus,
-  onInventionProbBonusChange,
   interHubContext            = null,
   interHubHaulData           = null,
   interHubHaulLoading        = false,
@@ -574,7 +570,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
         )}
 
         {/* ── Live data from /api/item-details ── */}
-        <ItemMaterialsSection apiDetail={apiDetail} blueprints={blueprints} buyFor={buyFor} copiedShortfall={copiedShortfall} copyShortfall={copyShortfall} detailLoading={detailLoading} displayRuns={displayRuns} expandedChains={expandedChains} interHubContext={interHubContext} inventionDecryptorType={inventionDecryptorType} inventionProbBonus={inventionProbBonus} isJita={isJita} itemNames={itemNames} marketLabel={marketLabel} materialMarketName={materialMarketName} materialRegionId={materialRegionId} meFactor={meFactor} missing={missing} onInventionDecryptorChange={onInventionDecryptorChange} onInventionProbBonusChange={onInventionProbBonusChange} onSelectItem={onSelectItem} ownedProductTypeIds={ownedProductTypeIds} selectedMarket={selectedMarket} setStockCheckOpen={setStockCheckOpen} stockCheck={stockCheck} stockCheckOpen={stockCheckOpen} toggleChain={toggleChain} trueCostData={trueCostData} walletISK={walletISK} />
+        <ItemMaterialsSection apiDetail={apiDetail} blueprints={blueprints} buyFor={buyFor} copiedShortfall={copiedShortfall} copyShortfall={copyShortfall} detailLoading={detailLoading} displayRuns={displayRuns} expandedChains={expandedChains} interHubContext={interHubContext} inventionDecryptorType={inventionDecryptorType} isJita={isJita} itemNames={itemNames} marketLabel={marketLabel} materialMarketName={materialMarketName} materialRegionId={materialRegionId} meFactor={meFactor} missing={missing} onInventionDecryptorChange={onInventionDecryptorChange} onSelectItem={onSelectItem} ownedProductTypeIds={ownedProductTypeIds} selectedMarket={selectedMarket} setStockCheckOpen={setStockCheckOpen} stockCheck={stockCheck} stockCheckOpen={stockCheckOpen} toggleChain={toggleChain} trueCostData={trueCostData} walletISK={walletISK} />
 
         {/* ── Fallback: precomputed financials (shown while apiDetail loads) ── */}
         {!interHubContext && !apiDetail && !detailLoading && fallbackDetail && (

@@ -21,14 +21,8 @@ const IM = require('./industry-math');
 // RIG_ME_BONUSES table was additive, ignored system security and applied every rig to every
 // product; test-industry-math.js now checks the Mfg Setup rig catalog against the game data.
 
-// Invention probability rigs for Upwell structures.
-// In EVE, invention probability is primarily skill-based. Structure rigs affect
-// invention job TIME and JOB FEE, not base probability. This map exists for
-// future verified rig type_ids — leave empty until confirmed from EVE SDE.
-// When verified, add: typeId: bonusAsDecimal  (e.g. 0.015 = +1.5% flat bonus)
-const RIG_INVENTION_PROBABILITY = {
-  // Example (VERIFY before activating): 99999: 0.015,
-};
+// Only skills and the decryptor change invention chance: in CCP's dogma data inventionPropabilityMultiplier is a
+// decryptor attribute, and invention rigs, structures and implants only change job time and fee.
 
 // Encryption Methods skill IDs — weighted at ÷40 in the invention formula.
 // Science skills (any other activity=8 skill) are weighted at ÷30.
@@ -91,17 +85,16 @@ function inventionSkillLevels(invSkills, skillMap) {
 
 async function calcInventionCost({
   invParent, decr, decryptor_type, skillMap, settings, targetSystemId,
-  adjustedPrices, activityIndices, productEivPerRun, matWarm, matEntry, runs, invention_prob_bonus,
+  adjustedPrices, activityIndices, productEivPerRun, matWarm, matEntry, runs,
 }) {
   if (!invParent) return null;
 
-  const invRigIds   = JSON.parse(settings?.invention_rig_ids || '[]');
   const invSystemId = settings?.invention_system_id || targetSystemId;
   // No dedicated invention-facility-tax setting exists, so the manufacturing setup's tax is reused
   // (0.25% at an NPC station, the owner's rate in a structure).
   const invFacilityTaxDecimal = IM.effectiveFacilityTax(settings);
 
-  // P = base × (1 + enc/40 + sci1/30 + sci2/30) × decryptorMult + rigBonus + probBonus
+  // P = base × (1 + enc/40 + sci1/30 + sci2/30) × decryptorMult
   // Source: https://wiki.eveuniversity.org/Invention
   const invSkills = await dbAll(
     'SELECT skill_id FROM blueprint_skills WHERE blueprint_id = ? AND activity_id = 8',
@@ -112,12 +105,8 @@ async function calcInventionCost({
   const encBonus    = encryptionLevel / 40;
   const skillFactor = 1 + sciBonus + encBonus;
 
-  const rigBonus      = invRigIds.reduce((sum, id) => sum + (RIG_INVENTION_PROBABILITY[id] || 0), 0);
-  const probBonus     = (invention_prob_bonus || 0) / 100;
-
   const effectiveProb = Math.min(1.0,
     inventionChance({ baseProbability: invParent.probability, scienceLevels, encryptionLevel, decryptorProbMult: decr.probMult })
-      + rigBonus + probBonus
   );
   const expectedAttempts        = 1 / effectiveProb;
   const skillLevels             = invSkills.map(s => ({ skillId: s.skill_id, level: skillMap[s.skill_id] || 0 }));
@@ -171,8 +160,6 @@ async function calcInventionCost({
     base_probability:           invParent.probability,
     skill_factor:               skillFactor,
     skill_bonus:                sciBonus + encBonus,
-    rig_bonus:                  rigBonus,
-    prob_bonus:                 probBonus,
     expected_attempts:          expectedAttempts,
     datacores_cost:             totalDcCost,
     job_cost:                   totalInvJobCost,

@@ -929,8 +929,6 @@ export interface TrueCostResponse {
     base_probability:      number;
     skill_factor:          number;  // 1 + enc/40 + sci1/30 + sci2/30
     skill_bonus:           number;  // = skill_factor - 1 (kept for backward compat)
-    rig_bonus:             number;
-    prob_bonus:            number;  // manual flat bonus (rigs / custom implants)
     expected_attempts:     number;
     datacores_cost:             number;
     job_cost:                   number;

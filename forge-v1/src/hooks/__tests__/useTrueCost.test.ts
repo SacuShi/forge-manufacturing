@@ -23,7 +23,7 @@ const base = (over: Partial<Record<'product' | 'runs' | 'version' | 'token', unk
   product: 100 as number | null, runs: 1, version: 0, token: 'tok' as string | null, ...over,
 });
 const render = (initial = base()) => renderHook(
-  (p: ReturnType<typeof base>) => useTrueCost(p.product as Args[0], 10000002, 10000002, 5, 10, p.token as Args[5], p.runs as number, [], null, 0, p.version as number),
+  (p: ReturnType<typeof base>) => useTrueCost(p.product as Args[0], 10000002, 10000002, 5, 10, p.token as Args[5], p.runs as number, [], null, p.version as number),
   { initialProps: initial },
 );
 

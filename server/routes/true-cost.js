@@ -44,7 +44,6 @@ async function trueCost(characterId, input) {
       implants: selectedImplants = [],
       // v1.35.0 — invention decryptor + manual probability bonus
       decryptor_type        = 'none',
-      invention_prob_bonus  = 0,   // flat percentage-point bonus (e.g. 5 = +5 pp)
     } = input;
 
     // Numeric inputs are clamped once, here, so materials, EIV, job cost, revenue and build time all
@@ -290,7 +289,7 @@ async function trueCost(characterId, input) {
     const inventionCostData = await calcInventionCost({
       invParent, decr, decryptor_type, skillMap, settings, targetSystemId,
       adjustedPrices, activityIndices, productEivPerRun: IM.estimatedItemValue(materials, 1, adjustedPrices),
-      matWarm, matEntry, runs, invention_prob_bonus,
+      matWarm, matEntry, runs,
     });
     const inventionTotal = inventionCostData?.total || 0;
 
