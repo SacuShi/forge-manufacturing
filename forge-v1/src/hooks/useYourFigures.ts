@@ -1,13 +1,13 @@
 /**
- * Market Opportunities rows for blueprints you own show YOUR profit, margin, ISK/hr and build time:
- * your blueprint's ME/TE, your skills, structure and rigs, at the same prices as every other row.
+ * Rows for blueprints you own (Market Opportunities, My Blueprints, corp blueprints) show YOUR profit, margin,
+ * ISK/hr and build time: the blueprint's ME/TE, your skills, structure and rigs, at the list's own prices.
  * Rows you don't own keep the unresearched estimate.
  */
 
 import { useEffect, useMemo, useState } from 'react';
 import { apiPost } from '../api/client';
-import { applyYourFigures, type YourFactors } from '../utils/yourFigures';
-import type { MarketItem } from '../types';
+import { applyYourBpProfit, applyYourFigures, type YourFactors } from '../utils/yourFigures';
+import type { BlueprintProfit, MarketItem } from '../types';
 
 const BATCH = 50;          // the server's limit
 const RETRY_MS = 5000;     // hub prices still loading
@@ -15,11 +15,14 @@ const MAX_TRIES = 5;
 
 interface Response { prices_warm: boolean; results: { blueprint_id: number | null; yours: YourFactors | null }[] }
 
-const keyOf = (scope: string, i: MarketItem) => `${scope}|${i.blueprintId}|${i.bpMe}|${i.bpTe}`;
+export interface BpRow { blueprintId?: number; bpMe?: number; bpTe?: number }
 
-export function useYourFigures(
-  items: MarketItem[], token: string | null, regionId: number, materialRegionId: number, settingsVersion: number,
-): MarketItem[] {
+const keyOf = (scope: string, i: BpRow) => `${scope}|${i.blueprintId}|${i.bpMe}|${i.bpTe}`;
+
+/** Looks up each row's factors; null until loaded, or when the row isn't a blueprint you hold. */
+function useYourFactors(
+  items: readonly BpRow[], token: string | null, regionId: number, materialRegionId: number, settingsVersion: number,
+): (row: BpRow) => YourFactors | null {
   const scope = `${regionId}.${materialRegionId}.${settingsVersion}`;
   const [figures, setFigures] = useState<ReadonlyMap<string, YourFactors | null>>(new Map());
   const [attempt, setAttempt] = useState({ scope: '', n: 0 });
@@ -54,8 +57,36 @@ export function useYourFigures(
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, [wanted, tries, token, scope, regionId, materialRegionId]);
 
+  return useMemo(
+    () => (row: BpRow) => (row.blueprintId ? figures.get(keyOf(scope, row)) ?? null : null),
+    [figures, scope],
+  );
+}
+
+export function useYourFigures(
+  items: MarketItem[], token: string | null, regionId: number, materialRegionId: number, settingsVersion: number,
+): MarketItem[] {
+  const factorsFor = useYourFactors(items, token, regionId, materialRegionId, settingsVersion);
   return useMemo(() => items.map((i) => {
-    const f = i.blueprintId ? figures.get(keyOf(scope, i)) : null;
+    const f = factorsFor(i);
     return f ? applyYourFigures(i, f) : i;
-  }), [items, figures, scope]);
+  }), [items, factorsFor]);
+}
+
+/** The same for a blueprint list: `rows` is the copy of each blueprint to calculate with (keep it memoised). */
+export function useYourBpProfits(
+  estimates: Record<number, BlueprintProfit>, rows: readonly BpRow[],
+  token: string | null, regionId: number, materialRegionId: number, settingsVersion: number,
+): Record<number, BlueprintProfit> {
+  // Only blueprints with an estimate have anything to adjust.
+  const priced = useMemo(() => rows.filter((r) => r.blueprintId && estimates[r.blueprintId]), [rows, estimates]);
+  const factorsFor = useYourFactors(priced, token, regionId, materialRegionId, settingsVersion);
+  return useMemo(() => {
+    const out = { ...estimates };
+    for (const r of priced) {
+      const f = factorsFor(r);
+      if (f) out[r.blueprintId!] = applyYourBpProfit(estimates[r.blueprintId!], f);
+    }
+    return out;
+  }, [estimates, priced, factorsFor]);
 }

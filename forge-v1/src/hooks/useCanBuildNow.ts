@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { bestMeByType } from '../utils/blueprintChoice';
 import type { EsiAsset, EsiBlueprint, Market } from '../types';
 
 interface UseCanBuildNowParams {
@@ -34,6 +35,7 @@ export function useCanBuildNow({ allBlueprints, combinedAssets, selectedSourceMa
           regionId: selectedSourceMarket.id,
           assets: combinedAssets,
           walletISK: totalWalletISK,
+          materialEfficiency: bestMeByType(allBlueprints),
         }),
       })
         .then((res) => res.json())

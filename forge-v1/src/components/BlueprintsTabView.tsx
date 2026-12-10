@@ -64,7 +64,7 @@ const BlueprintsTabView: FC<BlueprintsTabViewProps> = ({ activeTab, blueprintOwn
               </button>
             ))}
             <span style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginLeft: 4 }} title={GROSS_HINT}>
-              before job costs and fees · ME 0
+              before job costs and fees · your ME/TE
             </span>
             <button
               type="button"
@@ -100,7 +100,7 @@ const BlueprintsTabView: FC<BlueprintsTabViewProps> = ({ activeTab, blueprintOwn
               </button>
             ))}
             <span style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginLeft: 4 }} title={GROSS_HINT}>
-              before job costs and fees · ME 0
+              before job costs and fees · your ME/TE
             </span>
           </div>
 

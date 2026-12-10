@@ -516,12 +516,13 @@ router.post('/api/analyze-blueprints', security.apiLimiter, async (req, res) => 
 // ── POST /api/blueprint-profits (v1.15.0) ────────────────────────────────────
 // Per-blueprint profitability for the "My Blueprints" tab, from the same
 // precomputed_profits data that powers Market Opportunities. Body:
-//   { blueprintTypeIds: number[], regionId?: number, assets?: EsiAsset[], walletISK?: number }
+//   { blueprintTypeIds: number[], regionId?: number, assets?: EsiAsset[], walletISK?: number,
+//     materialEfficiency?: { [bpTypeId]: 0-10 } }
 // Returns a map keyed by blueprint type_id (= blueprint_id):
 //   { [bpTypeId]: { profit, margin, iskPerHour, sellPrice, materialCost, buildTime, canBuildNow? } }
 //
 // v1.33.0 — canBuildNow: when assets + walletISK are supplied, cross-references
-// each blueprint's ME0 (worst-case, single-run) material list against owned
+// each blueprint's single-run material list, reduced by its ME, against owned
 // assets. Any shortage is priced at the live source-hub sell price; canBuildNow
 // is true when that shortfall cost is within the character's current wallet
 // balance (covers both "already stocked" and "can afford to top up now").
@@ -529,7 +530,7 @@ router.post('/api/analyze-blueprints', security.apiLimiter, async (req, res) => 
 // (a background warm is kicked off so a retry a few seconds later succeeds).
 router.post('/api/blueprint-profits', security.apiLimiter, async (req, res) => {
   try {
-    const { blueprintTypeIds, regionId, assets, walletISK } = req.body;
+    const { blueprintTypeIds, regionId, assets, walletISK, materialEfficiency } = req.body;
     if (!Array.isArray(blueprintTypeIds) || blueprintTypeIds.length === 0) return res.json({});
 
     const region = VALID_REGIONS.includes(parseInt(regionId)) ? parseInt(regionId) : 10000002;
@@ -598,9 +599,10 @@ router.post('/api/blueprint-profits', security.apiLimiter, async (req, res) => {
         if (matsByBp) {
           const mats = matsByBp.get(r.blueprint_id) || [];
           let shortfallCost = 0;
-          for (const m of mats) {
+          const me = Math.max(0, Math.min(10, Number(materialEfficiency?.[r.blueprint_id]) || 0));
+          for (const m of IM.jobMaterials(mats, 1, 1 - me / 100)) {
             const have     = assetQuantities[m.material_id] || 0;
-            const shortage = Math.max(0, m.quantity - have);
+            const shortage = Math.max(0, m.qty - have);
             if (shortage > 0) {
               shortfallCost += (shortfallPrices[m.material_id]?.sell || 0) * shortage;
             }

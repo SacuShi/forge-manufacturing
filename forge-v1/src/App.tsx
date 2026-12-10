@@ -1126,6 +1126,7 @@ const AppShell: FC = () => {
           onSelectArbItem={handleSelectArbItem}
           regionId={selectedMarket.id}
           materialRegionId={selectedSourceMarket.id}
+          settingsVersion={settingsVersion}
           onOpenSettings={openSetup}
           importHaulConfigured={!!industrySettings?.haul_enabled && ((industrySettings.leg1_method ?? 'user_defined') !== 'user_defined'
             || (industrySettings.leg1_haul_rate ?? 0) > 0 || (industrySettings.leg1_isk_per_jump ?? 0) > 0 || (industrySettings.leg1_flat_total ?? 0) > 0)}

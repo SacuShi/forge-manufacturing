@@ -24,6 +24,8 @@ import { apiGet, apiPost } from '../api/client';
 import { formatISK, formatMargin, formatBuildTime } from '../utils/format';
 import { itemIconUrl } from '../utils/icons';
 import { useLatestRequest } from '../hooks/useLatestRequest';
+import { useYourBpProfits } from '../hooks/useYourFigures';
+import { bestFirst, corpCopy } from '../utils/blueprintChoice';
 import { onActivateKey } from '../utils/a11y';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -37,6 +39,8 @@ interface CorpTabProps {
   accessStatus:     CorpAccessStatus | null;
   corpDataLoading?: boolean;
   regionId:         number;
+  materialRegionId: number;
+  settingsVersion:  number;
   onSelectItem:     (typeId: number, name: string) => void;
 }
 
@@ -69,16 +73,33 @@ function productName(bpName: string): string {
 interface CorpBlueprintsProps {
   token:        string | null;
   regionId:     number;
+  materialRegionId: number;
+  settingsVersion:  number;
   onSelectItem: (typeId: number, name: string) => void;
 }
 
 const NO_PROFITS: Record<number, BlueprintProfit> = {};
 
-const CorpBlueprintsView: FC<CorpBlueprintsProps> = ({ token, regionId, onSelectItem }) => {
+const CorpBlueprintsView: FC<CorpBlueprintsProps> = ({ token, regionId, materialRegionId, settingsVersion, onSelectItem }) => {
   const [blueprints,  setBlueprints]  = useState<CorpBlueprint[]>([]);
   const [loadedProfits, setBpProfits] = useState<Record<number, BlueprintProfit>>(NO_PROFITS);
   // No blueprints loaded means nothing to price: derived, not cleared by an effect.
-  const bpProfits = blueprints.length === 0 ? NO_PROFITS : loadedProfits;
+  const bpEstimates = blueprints.length === 0 ? NO_PROFITS : loadedProfits;
+  // Copies of each blueprint, the one to calculate with first.
+  const bpGroups = useMemo(() => {
+    const groups = new Map<number, CorpBlueprint[]>();
+    blueprints.forEach(bp => {
+      const arr = groups.get(bp.type_id);
+      if (arr) arr.push(bp);
+      else groups.set(bp.type_id, [bp]);
+    });
+    groups.forEach(copies => copies.sort((a, b) => bestFirst(corpCopy(a), corpCopy(b))));
+    return groups;
+  }, [blueprints]);
+  const bpRows = useMemo(() => Array.from(bpGroups, ([typeId, [best]]) => ({
+    blueprintId: typeId, bpMe: best.me, bpTe: best.te,
+  })), [bpGroups]);
+  const bpProfits = useYourBpProfits(bpEstimates, bpRows, token, regionId, materialRegionId, settingsVersion);
   const [loading,     setLoading]     = useState(false);
   const [error,       setError]       = useState<string | null>(null);
   const [search,      setSearch]      = useState('');
@@ -154,17 +175,10 @@ const CorpBlueprintsView: FC<CorpBlueprintsProps> = ({ token, regionId, onSelect
     else { setBpSort(field); setBpSortDir(field === 'name' ? 'asc' : 'desc'); }
   };
 
-  // Group blueprints by type_id (same ME wins; most runs wins for BPCs)
   const grouped = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const groups = new Map<number, CorpBlueprint[]>();
-    blueprints.forEach(bp => {
-      const arr = groups.get(bp.type_id);
-      if (arr) arr.push(bp);
-      else groups.set(bp.type_id, [bp]);
-    });
 
-    const entries = Array.from(groups.entries()).filter(([, copies]) => {
+    const entries = Array.from(bpGroups.entries()).filter(([, copies]) => {
       if (typeFilter === 'BPO') return copies.some(c => c.bp_type === 'BPO');
       if (typeFilter === 'BPC') return copies.some(c => c.bp_type === 'BPC');
       return true;
@@ -188,7 +202,7 @@ const CorpBlueprintsView: FC<CorpBlueprintsProps> = ({ token, regionId, onSelect
       return (va - vb) * dir;
     });
     return entries;
-  }, [blueprints, search, typeFilter, bpProfits, bpSort, bpSortDir]);
+  }, [bpGroups, search, typeFilter, bpProfits, bpSort, bpSortDir]);
 
   return (
     <div className="corp-sub-content">
@@ -554,7 +568,7 @@ const CorpJobsView: FC<CorpJobsProps> = ({ token }) => {
 // ── Main CorpTab component ────────────────────────────────────────────────────
 
 const CorpTab: FC<CorpTabProps> = ({
-  token, corpStatus, accessStatus, corpDataLoading, regionId, onSelectItem,
+  token, corpStatus, accessStatus, corpDataLoading, regionId, materialRegionId, settingsVersion, onSelectItem,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<CorpSubTab>('blueprints');
 
@@ -618,7 +632,8 @@ const CorpTab: FC<CorpTabProps> = ({
       </div>
 
       {activeSubTab === 'blueprints' && (
-        <CorpBlueprintsView token={token} regionId={regionId} onSelectItem={onSelectItem} />
+        <CorpBlueprintsView token={token} regionId={regionId} materialRegionId={materialRegionId}
+          settingsVersion={settingsVersion} onSelectItem={onSelectItem} />
       )}
       {activeSubTab === 'assets' && (
         <CorpAssetsView token={token} onSelectItem={onSelectItem} />
