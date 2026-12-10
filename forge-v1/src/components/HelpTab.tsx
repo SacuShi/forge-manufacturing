@@ -296,8 +296,8 @@ const HelpTab: FC = () => (
         Sort by ISK/hr, margin, total profit, ME level, or name.
       </p>
       <p style={S.p}>
-        The figures in this list are a quick estimate: <strong>before job fees and sales fees</strong>, and assuming ME 0. So they
-        can differ from the <em>Your BP</em> rows in Market Opportunities. Click a blueprint for your full True Profit.
+        The figures use each blueprint&apos;s own ME and TE, your skills, structure and rigs, <strong>before job fees and sales
+        fees</strong>. Where you hold several copies, the best one is used. Click a blueprint for your full True Profit.
       </p>
       <p style={S.p}><strong>Blueprint icon types:</strong></p>
       <ul style={S.ul}>
@@ -310,8 +310,8 @@ const HelpTab: FC = () => (
           already own <em>all</em> the materials (across your characters' combined assets), or you're missing some but your
           wallet can afford to buy the rest. Missing materials are priced at the cheapest sell orders at your buying hub
           (Jita's price for anything the hub doesn't stock).</li>
-        <li style={S.li}>It's a cautious estimate: it uses the ME 0 material list for a single run (so a researched blueprint
-          needs less than it assumes), it doesn't check skills, install fees or freight, and items locked in Asset Safety don't
+        <li style={S.li}>It&apos;s an estimate: it counts one run&apos;s materials at your blueprint&apos;s ME (not structure or rig
+          savings), it doesn't check skills, install fees or freight, and items locked in Asset Safety don't
           count as owned. If prices are still loading the pill may briefly show nothing, then fills in by itself.</li>
         <li style={S.li}>If <strong>Can Build Now</strong> is ticked and you see a blueprint, but the right panel shows
           a red "Missing Materials" warning — check whether you also see a green <em>"You have enough ISK to buy the missing materials"</em> message.

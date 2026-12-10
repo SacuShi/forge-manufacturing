@@ -41,6 +41,9 @@
 import { useState, useMemo, useEffect, type FC, type ReactNode } from 'react';
 import { findAssetSafetyItemIds, ASSET_SAFETY_LOCATION_ID, ASSET_SAFETY_WRAP_TYPE_ID, assetRowKey } from '../utils/assetSafety';
 import { activityLabel } from '../utils/jobs';
+import { useYourBpProfits } from '../hooks/useYourFigures';
+import { bestFirst, bestMeByType } from '../utils/blueprintChoice';
+import { blueprintBaseName } from '../utils/blueprintProduct';
 import type {
   MarketItem,
   SortField,
@@ -135,6 +138,8 @@ interface MainContentProps {
   regionId: number;
   /** "Buy In" hub — Queue Planner prices materials (per-recommendation cost + shortfall) here, not at regionId (the "Sell At" hub) */
   materialRegionId: number;
+  /** Bumped when One-Time Setup is saved, so figures that depend on it are redone. */
+  settingsVersion:  number;
   /** Opens One-Time Setup (optionally scrolled to a section) — the planner's haulage notice links to it */
   onOpenSettings?: (section?: 'haulage') => void;
   /** Buy / sell hub strip for the active page (renders nothing on pages without one) */
@@ -195,6 +200,7 @@ const TABS = [
 const NO_PROFITS: Record<number, BlueprintProfit> = {};
 
 const MainContent: FC<MainContentProps> = ({
+  settingsVersion,
   activeTab,
   onTabChange,
   marketItems,
@@ -257,7 +263,7 @@ const MainContent: FC<MainContentProps> = ({
   // v1.15.0 — My Blueprints profitability + sorting (mirrors Market Opportunities)
   const [loadedBpProfits, setBpProfits] = useState<Record<number, BlueprintProfit>>(NO_PROFITS);
   // Without blueprints there is nothing to price: derived here instead of being cleared by an effect.
-  const bpProfits = blueprints && blueprints.length > 0 ? loadedBpProfits : NO_PROFITS;
+  const bpEstimates = blueprints && blueprints.length > 0 ? loadedBpProfits : NO_PROFITS;
   const [bpSort,    setBpSort]    = useState<BpSortField>('iskPerHour');
   const [bpSortDir, setBpSortDir] = useState<'asc' | 'desc'>('desc');
   // v1.33.0 — "Can Build Now" filter: owned materials + wallet ISK cover the shortfall
@@ -289,7 +295,7 @@ const MainContent: FC<MainContentProps> = ({
   const getProductTypeIdByName = (bpTypeId: number): number | null => {
     const bpName = itemNames.get(bpTypeId);
     if (!bpName) return null;
-    const productName = bpName.replace(/ Blueprint$/i, '').toLowerCase();
+    const productName = blueprintBaseName(bpName).toLowerCase();
     return nameToTypeId.get(productName) ?? null;
   };
 
@@ -310,7 +316,9 @@ const MainContent: FC<MainContentProps> = ({
       fetch('/api/blueprint-profits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ blueprintTypeIds: typeIds, regionId, assets, walletISK }),
+        body: JSON.stringify({
+          blueprintTypeIds: typeIds, regionId, assets, walletISK, materialEfficiency: bestMeByType(blueprints),
+        }),
       })
         .then(res => res.json())
         .then((data: Record<string, unknown> & { _meta?: { canBuildDataWarm?: boolean } }) => {
@@ -369,9 +377,7 @@ const MainContent: FC<MainContentProps> = ({
   }, [marketItems, filterOwned, sortField, sortDirection]);
 
   // BPO = runs===-1, BPC = runs>=0
-  const groupedBps = useMemo(() => {
-    const q = bpSearch.trim().toLowerCase();
-
+  const bpGroups = useMemo(() => {
     // Step 1 — type filter (all / bpo / bpc)
     const filtered = blueprints.filter((b) => {
       const isBpo = b.runs === -1;
@@ -388,8 +394,22 @@ const MainContent: FC<MainContentProps> = ({
       else groups.set(b.type_id, [b]);
     });
 
+    // The first copy is the one its card shows and calculates with.
+    groups.forEach((copies) => copies.sort(bestFirst));
+    return groups;
+  }, [blueprints, bpFilter]);
+
+  // The estimates, redone with each blueprint's own ME/TE and your skills.
+  const bpRows = useMemo(() => Array.from(bpGroups, ([typeId, [best]]) => ({
+    blueprintId: typeId, bpMe: best.material_efficiency, bpTe: best.time_efficiency,
+  })), [bpGroups]);
+  const bpProfits = useYourBpProfits(bpEstimates, bpRows, token, regionId, materialRegionId, settingsVersion);
+
+  const groupedBps = useMemo(() => {
+    const q = bpSearch.trim().toLowerCase();
+
     // Step 3 — name search + "Can Build Now" filter (owned materials + wallet ISK)
-    const entries = Array.from(groups.entries()).filter(([typeId]) => {
+    const entries = Array.from(bpGroups.entries()).filter(([typeId]) => {
       if (q && !getBpName(typeId).toLowerCase().includes(q)) return false;
       if (bpBuildableOnly && !bpProfits[typeId]?.canBuildNow) return false;
       return true;
@@ -422,7 +442,7 @@ const MainContent: FC<MainContentProps> = ({
     });
     return entries;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blueprints, bpSearch, bpFilter, bpBuildableOnly, itemNames, bpProfits, bpMetadata, bpSort, bpSortDir]);
+  }, [bpGroups, bpSearch, bpBuildableOnly, itemNames, bpProfits, bpMetadata, bpSort, bpSortDir]);
 
   // Items in Asset Safety wraps (kept out of every calculation; shown only when the pill is off).
   const safetyIds = useMemo(() => findAssetSafetyItemIds(rawAssets), [rawAssets]);
@@ -510,10 +530,10 @@ const MainContent: FC<MainContentProps> = ({
   const safetyValuable  = useMemo(() => safetyHoldings.filter((h) => !h.isCopy), [safetyHoldings]);
   const safetyUnvaluedTypes = safetyHoldings.length - safetyValuable.length;
 
-  // BPO/BPC lookup — built from the full blueprints list (quantity === -1 → BPO).
+  // BPO/BPC lookup — built from the full blueprints list (runs === -1 → BPO).
   // Used by the Assets tab to pick the correct CCP icon variant per item.
   const bpoTypeIds = useMemo(
-    () => new Set(blueprints.filter((b) => b.quantity === -1).map((b) => b.type_id)),
+    () => new Set(blueprints.filter((b) => b.runs === -1).map((b) => b.type_id)),
     [blueprints],
   );
   const bpcTypeIds = useMemo(
@@ -666,6 +686,8 @@ const MainContent: FC<MainContentProps> = ({
           accessStatus={accessStatus}
           corpDataLoading={corpDataLoading}
           regionId={regionId}
+          materialRegionId={materialRegionId}
+          settingsVersion={settingsVersion}
           onSelectItem={onSelectItem}
         />
       )}

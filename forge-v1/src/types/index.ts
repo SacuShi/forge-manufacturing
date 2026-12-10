@@ -1251,6 +1251,6 @@ export interface BlueprintProfit {
   materialCost?:  number;
   buildTime?:     number;
   liquidityRisk?: string;
-  /** true when owned assets + wallet ISK cover this blueprint's ME0 material list */
+  /** true when owned assets + wallet ISK cover one run's materials at this blueprint's ME */
   canBuildNow?:   boolean;
 }

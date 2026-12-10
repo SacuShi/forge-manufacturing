@@ -573,7 +573,7 @@ export function useAuth(): AuthState & {
       // blueprints locked in Asset Safety can't be used, so they aren't counted
       const safeP = splitAssetSafety(aData);
       const usableBpP = safeP.safetyIds.size === 0 ? bData : bData.filter((b) => !isInAssetSafety(b, safeP.safetyIds));
-      const bpoCount = usableBpP.filter((bp) => bp.quantity === -1).length;
+      const bpoCount = usableBpP.filter((bp) => bp.runs === -1).length;
       setCharacter({
         characterId:    cid,
         name:           charInfo.name,
@@ -746,7 +746,7 @@ export function useAuth(): AuthState & {
 
       const safeA = splitAssetSafety(aData);
       const usableBpA = safeA.safetyIds.size === 0 ? bData : bData.filter((b) => !isInAssetSafety(b, safeA.safetyIds));
-      const bpoCount = usableBpA.filter((bp) => bp.quantity === -1).length;
+      const bpoCount = usableBpA.filter((bp) => bp.runs === -1).length;
 
       // ── Replace stub with fully-loaded alt (if not removed mid-load) ──────
       if (!altCancelledRef.current.has(cid)) {

@@ -7,11 +7,29 @@ const { getCached } = require('./cache');
 const { getCharacterSession, hubFeeRates, defaultHubTaxRate } = require('./character-session');
 const { queryInterHubArb } = require('./inter-hub');
 const IM = require('./industry-math');
+const MINE = require('./ai-my-blueprints');
 
-function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, resolveViewerCorpAccess, security }) {
+function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, resolveViewerCorpAccess, security, yourFactors }) {
   // Tells the advisor how to read price_source on precomputed rows (a Jita price is not a hub price).
   const AI_PRICE_SOURCE_NOTE = "price_source 'jita_fallback' means nobody lists this item at the hub, so sell_price is Jita's current price  "
     + "the hub itself has no market for it. Say so when recommending it.";
+  const AI_MINE_NOTE = " Rows with your_blueprint use the pilot's own blueprint ME/TE; rows without it assume ME 0.";
+
+  // The pilot's material and time factors for one owned blueprint; ME/TE alone if the full calculation can't run.
+  async function factorsFor(characterId, productId, mine, regionId) {
+    const full = await yourFactors?.(characterId, { productId, ...mine, regionId }).catch(() => null);
+    return full || MINE.plainFactors(mine);
+  }
+
+  // Pre-computed rows with the pilot's figures where they own the blueprint, re-ranked.
+  async function withMine(rows, { characterId, owned, regionId, sortCol }) {
+    const out = [];
+    for (const row of rows) {
+      const mine = owned.get(row.product_id);
+      out.push(mine ? MINE.applyToRow(row, mine, await factorsFor(characterId, row.product_id, mine, regionId)) : row);
+    }
+    return out.sort((a, b) => (b[sortCol] ?? -Infinity) - (a[sortCol] ?? -Infinity));
+  }
 
   async function executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets }) {
     let toolResult;
@@ -87,6 +105,8 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
             body: JSON.stringify({ itemName: toolUse.input.itemName })
           });
           toolResult = await bpRes.json();
+          const gbMine = (await MINE.ownedByProduct(blueprints, dbAll)).get(toolResult?.productId);
+          if (gbMine) toolResult = MINE.applyToBlueprint(toolResult, gbMine);
           break;
 
         case "get_corp_blueprints": {
@@ -240,6 +260,10 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
               }
 
               const hubSummaries = Object.values(hubMap);
+              const hubOwned = await MINE.ownedByProduct(blueprints, dbAll);
+              for (const hub of hubSummaries) {
+                hub.top3 = await withMine(hub.top3, { characterId, owned: hubOwned, regionId: hub.regionId, sortCol });
+              }
 
               // bestOverall: #1 item across all hubs by the requested sort column
               let bestRow = null;
@@ -256,7 +280,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
                 bestOverall: bestRow,
                 sort: pcSort,
                 source: 'precomputed',
-                note: 'top3 per hub ranked by ' + pcSort + '. bestOverall is the single best item across all hubs. ' + AI_PRICE_SOURCE_NOTE
+                note: 'top3 per hub ranked by ' + pcSort + '. bestOverall is the single best item across all hubs. ' + AI_PRICE_SOURCE_NOTE + AI_MINE_NOTE
               };
               break;
             }
@@ -284,14 +308,19 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
               liquidity_risk: r.liquidity_risk, activity_id: r.activity_id, price_source: r.price_source,
             }));
 
+            const mineResults = await withMine(pcResults, {
+              characterId, owned: await MINE.ownedByProduct(blueprints, dbAll), regionId: pcRegionId,
+              sortCol: pcSort === 'margin' ? 'profit_margin' : pcSort === 'isk_per_hour' ? 'isk_per_hour' : 'profit',
+            });
+
             toolResult = {
-              results: pcResults,
-              count: pcResults.length,
+              results: mineResults,
+              count: mineResults.length,
               sort: pcSort,
               hub: pcHubName,
               regionId: pcRegionId,
               source: 'precomputed',
-              note: AI_PRICE_SOURCE_NOTE,
+              note: AI_PRICE_SOURCE_NOTE + AI_MINE_NOTE,
             };
           } catch (pcErr) {
             toolResult = { error: pcErr.message, results: [] };
@@ -351,7 +380,19 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
 
             // Find best hub per strategy for each product
             const products = Object.values(byProduct).slice(0, 3);
-            for (const prod of products) {
+            const cmOwned = await MINE.ownedByProduct(blueprints, dbAll);
+            for (const [productId, prod] of Object.entries(byProduct).slice(0, 3)) {
+              const mine = cmOwned.get(Number(productId));
+              if (mine) {
+                // Material savings barely differ between hubs, so they are worked out once, at Jita prices.
+                const f = await factorsFor(characterId, Number(productId), mine, 10000002);
+                prod.hubs = prod.hubs.map(h => ({
+                  ...h,
+                  localMaterials: MINE.applyToStrategy(h.localMaterials, f),
+                  jitaMaterials:  MINE.applyToStrategy(h.jitaMaterials, f),
+                }));
+                prod.your_blueprint = mine;
+              }
               const bestJita  = prod.hubs.reduce((b, h) => h.jitaMaterials.profit  > b.jitaMaterials.profit  ? h : b, prod.hubs[0]);
               const bestLocal = prod.hubs.reduce((b, h) => h.localMaterials.profit > b.localMaterials.profit ? h : b, prod.hubs[0]);
               prod.recommendation = {
@@ -374,7 +415,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
 
             toolResult = {
               query: cmQuery,
-              note: 'local_materials = buy and sell at same hub. jita_materials = buy inputs at Jita, sell finished goods at listed hub.',
+              note: 'local_materials = buy and sell at same hub. jita_materials = buy inputs at Jita, sell finished goods at listed hub.' + AI_MINE_NOTE,
               products,
             };
 
@@ -450,7 +491,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
 
             let t2Blueprints = bpList
               .filter(bp => t2TypeIds.has(bp.type_id))
-              .map(bp => ({ type_id: bp.type_id, product_id: productIdMap[bp.type_id] || null, name: nameMap[bp.type_id] || `Blueprint #${bp.type_id}`, quantity: bp.quantity }));
+              .map(bp => ({ type_id: bp.type_id, product_id: productIdMap[bp.type_id] || null, name: nameMap[bp.type_id] || `Blueprint #${bp.type_id}`, quantity: bp.quantity, runs: bp.runs, me: bp.material_efficiency, te: bp.time_efficiency }));
 
             if (t2Sort === 'quantity') {
               t2Blueprints.sort((a, b) => b.quantity - a.quantity);
@@ -465,8 +506,10 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
                 name: bp.name,
                 type_id: bp.type_id,
                 product_id: bp.product_id,
-                owned: bp.quantity === -1 ? 'BPO' : 'BPC',
-                quantity: bp.quantity === -1 ? 'Infinite (BPO)' : `${bp.quantity} copy${bp.quantity !== 1 ? 's' : ''}`
+                owned: bp.runs === -1 ? 'BPO' : 'BPC',
+                runs: bp.runs === -1 ? 'infinite' : bp.runs,
+                me: bp.me,
+                te: bp.te,
               })),
               summary: `Found ${t2Blueprints.length} T2 blueprints out of ${bpList.length} total`
             };

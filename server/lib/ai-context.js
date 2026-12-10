@@ -11,8 +11,8 @@ const { KEY_SKILL_IDS, SKILL_GROUPS } = require('./ai-prompt');
 // Claude API call. Separated from the handler so the 115-line block has a name,
 // can be read and tested in isolation, and doesn't bury the agentic loop logic.
 async function buildPlayerContext({ blueprints, assets, wallet, jobs, skills, total_sp, planets, implants }) {
-  const bpoCount = blueprints.filter(b => b.quantity === -1).length;
-  const bpcCount = blueprints.filter(b => b.quantity > 0).length;
+  const bpoCount = blueprints.filter(b => b.runs === -1).length;
+  const bpcCount = blueprints.length - bpoCount;
 
   // Resolve top asset names from DB (up to 30 most-held stacks)
   const assetsByQty = [...assets].sort((a, b) => b.quantity - a.quantity).slice(0, 30);
