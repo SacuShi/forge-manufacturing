@@ -5784,3 +5784,21 @@ tr:hover .ticker-pin-btn,
 .fit-prompt ul { margin: 4px 0 8px 18px; }
 .fit-prompt-done { color: var(--color-text-secondary); }
 .fit-prompt-actions { display: flex; gap: 8px; }
+
+/* ── Make or buy ("use in further manufacturing") ── */
+.hub-switch { display: flex; gap: 4px; }
+.makebuy-tag { display: inline-block; font-size: 11px; color: var(--color-text-tertiary); white-space: nowrap; }
+.makebuy-tag.makebuy-make, .makebuy-make { color: var(--color-success); }
+.makebuy-tag.makebuy-buy, .makebuy-buy { color: var(--color-warning, #e8a838); }
+.makebuy-box {
+  border: 1px solid var(--color-border-medium);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.makebuy-box table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.makebuy-box th, .makebuy-box td { padding: 3px 4px; text-align: right; font-weight: 400; }
+.makebuy-box th:first-child { text-align: left; }
+.makebuy-total { border-top: 0.5px solid var(--color-border-medium); font-weight: 600; }
+.makebuy-note { font-size: 11px; color: var(--color-text-tertiary); }

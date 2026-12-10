@@ -68,6 +68,36 @@ describe('saving part of the setup', () => {
   });
 });
 
+describe('make it or buy it', () => {
+  beforeAll(() => login(PILOT));
+  const ask = () => untilWarm(() => as(PILOT).post('/api/true-cost', {
+    product_id: U.PRODUCT, me: ME, te: TE, runs: RUNS, regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION,
+  }));
+
+  it('compares building it with buying the same units at the hub', async () => {
+    const { body } = await ask();
+    const m = body.make_or_buy;
+    expect(near(m.make.total, body.total_material_cost + body.mfg_fees.total)).toBe(true);
+    expect(near(m.buy.total, body.sell_price)).toBe(true);
+    expect(m.verdict).toBe(m.make.total < m.buy.total ? 'make' : 'buy');
+    expect(near(m.saves, Math.abs(m.buy.total - m.make.total))).toBe(true);
+  });
+
+  it('gives list rows the same answer as the item panel', async () => {
+    const { body } = await ask();
+    const res = await as(PILOT).post('/api/make-or-buy', {
+      items: [{ product_id: U.PRODUCT, me: ME, te: TE }], regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.results[0].make_or_buy.verdict).toBe(body.make_or_buy.verdict);
+  });
+
+  it('refuses an empty or oversized list', async () => {
+    expect((await as(PILOT).post('/api/make-or-buy', { items: [] })).status).toBe(400);
+    expect((await as(PILOT).post('/api/make-or-buy', { items: Array(51).fill({ product_id: 1 }) })).status).toBe(400);
+  });
+});
+
 describe('true profit for the test product (no structure, no rigs)', () => {
   let body;
   beforeAll(async () => {

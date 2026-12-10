@@ -77,6 +77,7 @@
     "POST /api/industry-settings  [3 handlers]",
     "POST /api/invalidate-session  [3 handlers]",
     "POST /api/item-details  [2 handlers]",
+    "POST /api/make-or-buy  [3 handlers]",
     "POST /api/material-breakdown  [2 handlers]",
     "POST /api/material-stock-check  [2 handlers]",
     "POST /api/me-research-roi  [2 handlers]",
@@ -130,11 +131,11 @@
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 102
+      "routesBefore": 103
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 102
+      "routesBefore": 103
     }
   ],
   "orderMatters": []

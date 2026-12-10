@@ -1,4 +1,5 @@
 import { GROSS_HINT } from '../utils/profitHints';
+import MakeBuyTag from './MakeBuyTag';
 /**
  * FORGE v1.0 — ItemTable component
  *
@@ -202,6 +203,7 @@ const ItemTable: FC<ItemTableProps> = ({
                   <div>
                     <span className="item-cell-name">{item.name}</span>
                     <span className="item-cell-category">{item.category}</span>
+                    <MakeBuyTag product_id={item.typeId} />
                   </div>
                 </div>
               </td>

@@ -25,8 +25,8 @@ const { loadReactionSetup } = require('../lib/reaction-setup');
 
 const router = express.Router();
 
-router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, async (req, res) => {
-  try {
+/** The True Profit calculation for one product. Returns { status, body }. */
+async function trueCost(characterId, input) {
     const {
       product_id,
       me: meRaw      = 0,
@@ -41,7 +41,7 @@ router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, asyn
       // v1.35.0 — invention decryptor + manual probability bonus
       decryptor_type        = 'none',
       invention_prob_bonus  = 0,   // flat percentage-point bonus (e.g. 5 = +5 pp)
-    } = req.body;
+    } = input;
 
     // Numeric inputs are clamped once, here, so materials, EIV, job cost, revenue and build time all
     // use the SAME job size (a fractional/zero/negative `runs` used to scale only some of them).
@@ -54,9 +54,8 @@ router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, asyn
       ? parseInt(regionId) : 10000002;
     const matRegionId  = VALID_REGIONS.includes(parseInt(materialRegionId))
       ? parseInt(materialRegionId) : sellRegionId;
-    const characterId = req.characterId;
 
-    if (!product_id) return res.status(400).json({ error: 'product_id required' });
+    if (!product_id) return { status: 400, body: { error: 'product_id required' } };
 
     // ── Session: skills + standings ────────────────────────────────────────
     const { skillMap, standings, skillsSource, skillsUpdatedAt } = getCharacterSession(characterId);
@@ -81,7 +80,7 @@ router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, asyn
       // Say where a raw material comes from instead (CCP group ids, checked against ESI /universe/groups/)
       const item = await dbGet('SELECT group_id, pi_tier, category_name FROM items WHERE type_id = ?', [product_id]);
       const source = nonBuiltSource(item);
-      return res.status(404).json({ error: `No blueprint found for product ${product_id}${source ? ` (source: ${source})` : ''}`, source });
+      return { status: 404, body: { error: `No blueprint found for product ${product_id}${source ? ` (source: ${source})` : ''}`, source } };
     }
     // Reaction formulas (activity 9) run in refineries, not engineering complexes: the structure's
     // material/cost/time bonuses and the Industry skill don't apply; the pilot's refinery + reactor rigs do (below).
@@ -265,6 +264,24 @@ router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, asyn
     const leg1Method = settings?.leg1_method || 'user_defined';
     const leg2Method = settings?.leg2_method || 'user_defined';
 
+    // ── Make it or buy it? ─────────────────────────────────────────────────
+    // The same units bought at the sell hub and hauled to the build system with the materials-in settings.
+    let bought = null;
+    if (sellWarm) {
+      const pb = HP.priceBuy({
+        hubPrices: getRawHubPrices(sellRegionId), jitaPrices: rawJitaPrices,
+        typeId: product_id, qty: productUnits, hubIsJita: sellRegionId === 10000002,
+      });
+      if (pb.cost > 0 && pb.unfilledQty < productUnits) {
+        const h = await calcHaulLegs({
+          haulEnabled, settings, matRegionId: sellRegionId, sellRegionId,
+          materials: [{ material_id: product_id, quantity: blueprint.product_quantity || 1 }], meFactor: 1, blueprint, product_id, runs,
+          materialSourcing: [{ material_id: product_id, qty: productUnits, jita_qty: pb.jitaQty, unfilled_qty: pb.unfilledQty }],
+        });
+        bought = { goods: pb.cost, haul: h.leg1Cost + h.legJCost, from_jita: pb.jitaQty > 0 };
+      }
+    }
+
     // ── Invention overhead (T2 items only) ────────────────────────────────
     const inventionCostData = await calcInventionCost({
       invParent, decr, decryptor_type, skillMap, settings, targetSystemId,
@@ -276,6 +293,30 @@ router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, asyn
     // ── True profit ────────────────────────────────────────────────────────
     const trueProfit = sellPrice - brokerFee - transactionTax - totalMaterialCost - totalJobCost - totalHaulCost - inventionTotal;
     const trueMargin = sellPrice > 0 ? (trueProfit / sellPrice) * 100 : 0;
+
+    // A comparison needs every material priced; an unknown cost must never make building look cheaper.
+    let makeOrBuy = null;
+    if (bought && matWarm && materialSourcing.every(l => l.cost > 0)) {
+      const make = { goods: totalMaterialCost + totalJobCost + inventionTotal, haul: leg1Cost + legJCost };
+      const makeTotal = make.goods + make.haul;
+      const buyTotal  = bought.goods + bought.haul;
+      const usedIn = await dbAll(
+        `SELECT DISTINCT i.name FROM blueprint_materials bm
+           JOIN blueprints b ON b.blueprint_id = bm.blueprint_id
+           JOIN items i ON i.type_id = b.product_id
+          WHERE bm.material_id = ? ORDER BY i.name LIMIT 3`,
+        [product_id]
+      );
+      makeOrBuy = {
+        units: productUnits,
+        make: { ...make, total: makeTotal },
+        buy:  { ...bought, total: buyTotal },
+        verdict: makeTotal < buyTotal ? 'make' : 'buy',
+        saves: Math.abs(buyTotal - makeTotal),
+        used_in: usedIn.map(r => r.name),
+        haul_included: haulEnabled,
+      };
+    }
 
     // ── Effective build time + ISK/hr (v1.17.0) ───────────────────────────
     // Manufacturing time stacks multiplicatively: TE × Industry × Advanced
@@ -320,7 +361,8 @@ router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, asyn
       ? (IM.STRUCTURES[shownStructureId]?.name || (isReaction ? 'Refinery' : 'Engineering Complex'))
       : 'NPC Station';
 
-    res.json({
+    return { status: 200, body: {
+      make_or_buy: makeOrBuy,
       product_id,
       runs,
       sell_price: sellPrice,
@@ -491,10 +533,48 @@ router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, asyn
         import_cost:  materialSourcing.reduce((a, l) => a + l.import_cost, 0),
         jita_unavailable: !rawJitaPrices && matRegionId !== 10000002,
       } : null,
-    });
+    } };
+}
 
+router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, async (req, res) => {
+  try {
+    const { status, body } = await trueCost(req.characterId, req.body);
+    res.status(status).json(body);
   } catch (err) {
     logger.error('True cost error:', err.message, err.stack?.split('\n')[1]);
+    res.status(500).json({ error: clientErrMsg(err) });
+  }
+});
+
+// The "Make / Buy" labels on item lists: the same calculation, one run of each item, for the rows on screen.
+const MAKE_OR_BUY_LIMIT = 50;
+
+router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, async (req, res) => {
+  try {
+    const { items, regionId, materialRegionId } = req.body;
+    if (!Array.isArray(items) || items.length === 0 || items.length > MAKE_OR_BUY_LIMIT) {
+      return res.status(400).json({ error: `items must be a list of 1 to ${MAKE_OR_BUY_LIMIT}` });
+    }
+    const results = [];
+    let warm = true;
+    for (const item of items) {
+      let productId = Number(item?.product_id) || null;
+      const blueprintId = Number(item?.blueprint_id) || null;
+      if (!productId && blueprintId) {
+        const row = await dbGet('SELECT product_id FROM blueprints WHERE blueprint_id = ?', [blueprintId]);
+        productId = row?.product_id || null;
+      }
+      if (!productId) continue;
+      const { status, body } = await trueCost(req.characterId, {
+        product_id: productId, me: item.me, te: item.te, runs: 1, regionId, materialRegionId,
+      });
+      if (status !== 200) continue;
+      if (!body.prices_warm) warm = false;
+      results.push({ product_id: productId, blueprint_id: blueprintId, make_or_buy: body.make_or_buy });
+    }
+    res.json({ results, prices_warm: warm });
+  } catch (err) {
+    logger.error('Make or buy error:', err.message);
     res.status(500).json({ error: clientErrMsg(err) });
   }
 });

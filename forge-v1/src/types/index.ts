@@ -871,7 +871,19 @@ export interface CorpJobsResponse {
 }
 
 /** Full response from POST /api/true-cost */
+/** Building a batch compared with buying the same units at the sell hub and hauling them in. */
+export interface MakeOrBuy {
+  units:         number;
+  make:          { goods: number; haul: number; total: number };
+  buy:           { goods: number; haul: number; total: number; from_jita: boolean };
+  verdict:       'make' | 'buy';
+  saves:         number;
+  used_in:       string[];
+  haul_included: boolean;
+}
+
 export interface TrueCostResponse {
+  make_or_buy?:        MakeOrBuy | null;
   product_id:          number;
   runs:                number;
   sell_price:          number;

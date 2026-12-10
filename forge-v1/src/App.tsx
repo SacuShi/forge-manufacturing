@@ -71,6 +71,8 @@ import LoginScreen           from './components/LoginScreen';
 import LoadingScreen         from './components/LoadingScreen';
 import OneTimeSetupPage           from './components/IndustrySettings';
 import HubBar                     from './components/HubBar';
+import MakeBuyProvider            from './components/MakeBuyProvider';
+import { useUseModes }            from './hooks/useUseModes';
 import CharacterManagementModal  from './components/CharacterManagementModal';
 import HelpTab                   from './components/HelpTab';
 import TradingStandalone     from './components/TradingStandalone';
@@ -218,6 +220,7 @@ const AppShell: FC = () => {
   const [industrySettings, setIndustrySettings] = useState<IndustrySettings | null>(null);
   // Which part of One-Time Setup to scroll to when it opens (e.g. the haulage notice links straight to it)
   const [settingsFocus,    setSettingsFocus]    = useState<'haulage' | null>(null);
+  const [useModes, setUseMode] = useUseModes();
   const openSetup = (section?: 'haulage') => {
     setSettingsFocus(section ?? null);
     setActiveTab('setup');
@@ -930,6 +933,13 @@ const AppShell: FC = () => {
 
   return (
     <TickerContext.Provider value={tickerCtx}>
+    <MakeBuyProvider
+      active={!!useModes[activeTab] && (activeTab === 'market' || activeTab === 'blueprints')}
+      token={auth.token}
+      regionId={selectedMarket.id}
+      materialRegionId={selectedSourceMarket.id}
+      settingsVersion={settingsVersion}
+    >
     <div className="app" data-theme={theme}>
       <Header
         character={character}
@@ -1064,6 +1074,8 @@ const AppShell: FC = () => {
               loading={marketLoading}
               canDockKeestar={auth.canDockKeestar}
               mfgSystemName={industrySettings?.system_name ?? null}
+              using={!!useModes[activeTab]}
+              onUsingChange={(using) => setUseMode(activeTab, using)}
               onSourceChange={market => loadMarket(selectedMarket, market)}
               onSellChange={market => loadMarket(market, selectedSourceMarket)}
               onOpenSetup={() => openSetup()}
@@ -1225,6 +1237,7 @@ const AppShell: FC = () => {
 
     {showTickerIntro && <TickerIntro onClose={() => setShowTickerIntro(false)} />}
 
+    </MakeBuyProvider>
     </TickerContext.Provider>
   );
 };

@@ -3,6 +3,7 @@ import { formatISKDisplay as formatISK, liquidityInfo, formatPerDay } from '../u
 import { INVENTION_DECRYPTORS, type AltCharacter, type ItemDetailApiResponse, type InterHubArbRow, type JumpClone, type Market, type TrueCostResponse } from '../types';
 import HaulBoxRow from './HaulBoxRow';
 import TrueProfitBox from './TrueProfitBox';
+import MakeOrBuyBox from './MakeOrBuyBox';
 import MaterialCostTooltip from './MaterialCostTooltip';
 import SourcingNotices from './SourcingNotices';
 import ImplantSelector from './ImplantSelector';
@@ -105,6 +106,8 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
                 ⚠ You don't own a blueprint for this item — obtain a BPC or BPO before manufacturing. Acquisition cost not included in True Profit.
               </div>
             )}
+
+            {trueCostData && !trueCostLoading && <MakeOrBuyBox data={trueCostData} hubName={selectedMarket.name} />}
 
             {/* v1.17.1 — Implant selector (hidden for non-manufacturable items) */}
             <ImplantSelector activeImplants={activeImplants} effectiveTrueCostError={effectiveTrueCostError} jumpClones={jumpClones} onImplantsChange={onImplantsChange} selectedImplants={selectedImplants} />

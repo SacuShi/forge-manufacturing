@@ -7,10 +7,13 @@ import type { FC } from 'react';
 import type { Market } from '../types';
 import { MarketSelector } from './MarketSelector';
 
-/** What each page sells, and whether its figures also include buying materials. Pages not listed show no strip. */
-const PAGES: Record<string, { sells: string; buys: boolean }> = {
-  market:     { sells: 'finished items',   buys: true  },
-  blueprints: { sells: 'finished items',   buys: true  },
+/**
+ * What each page sells, whether its figures also include buying materials, and whether its rows can show
+ * Make / Buy labels ("use in further manufacturing"). Pages not listed show no strip.
+ */
+const PAGES: Record<string, { sells: string; buys: boolean; canUse?: boolean }> = {
+  market:     { sells: 'finished items',   buys: true, canUse: true },
+  blueprints: { sells: 'finished items',   buys: true, canUse: true },
   queue:      { sells: 'finished items',   buys: true  },
   research:   { sells: 'invented items',   buys: false },
   corp:       { sells: 'corp-built items', buys: false },
@@ -24,17 +27,22 @@ interface HubBarProps {
   loading:        boolean;
   canDockKeestar: boolean;
   mfgSystemName:  string | null;
+  /** This page is in "use in further manufacturing" mode */
+  using:          boolean;
+  onUsingChange:  (using: boolean) => void;
   onSourceChange: (market: Market) => void;
   onSellChange:   (market: Market) => void;
   onOpenSetup:    () => void;
 }
 
 const HubBar: FC<HubBarProps> = ({
-  activeTab, sourceMarket, sellMarket, loading, canDockKeestar, mfgSystemName,
+  activeTab, sourceMarket, sellMarket, loading, canDockKeestar, mfgSystemName, using, onUsingChange,
   onSourceChange, onSellChange, onOpenSetup,
 }) => {
   const page = PAGES[activeTab];
   if (!page) return null;
+  const useMode = !!page.canUse && using;
+  const sellLabel = useMode ? 'Compare with prices at' : `Sell ${page.sells} at`;
 
   return (
     <div className="hub-bar">
@@ -59,10 +67,18 @@ const HubBar: FC<HubBarProps> = ({
           <span className="hub-arrow" aria-hidden="true">→</span>
         </>
       )}
-      <div className="hub-step" title="Revenue uses this hub's lowest sell price">
-        <span className="hub-step-label">Sell {page.sells} at</span>
+      <div className="hub-step" title="Prices come from this hub's lowest sell orders">
+        {page.canUse && (
+          <div className="hub-switch" role="group" aria-label={`What you do with ${page.sells}`}>
+            <button type="button" className={`pill-filter${useMode ? '' : ' active'}`} aria-pressed={!useMode}
+              onClick={() => onUsingChange(false)}>Sell</button>
+            <button type="button" className={`pill-filter${useMode ? ' active' : ''}`} aria-pressed={useMode}
+              onClick={() => onUsingChange(true)}>Use in further manufacturing</button>
+          </div>
+        )}
+        <span className="hub-step-label">{sellLabel}</span>
         <MarketSelector
-          ariaLabel={`Sell ${page.sells} at`}
+          ariaLabel={sellLabel}
           selectedMarket={sellMarket}
           onMarketChange={onSellChange}
           loading={loading}

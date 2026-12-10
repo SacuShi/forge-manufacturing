@@ -1,4 +1,5 @@
 import { GROSS_HINT } from '../utils/profitHints';
+import MakeBuyTag from './MakeBuyTag';
 import { itemIconUrl } from '../utils/icons';
 import { formatISK, formatMargin } from '../utils/format';
 import type { BlueprintProfit, EsiBlueprint } from '../types';
@@ -156,6 +157,7 @@ const BlueprintsTabView: FC<BlueprintsTabViewProps> = ({ activeTab, blueprintOwn
                           <span className="badge-te">TE{firstCopy.time_efficiency}</span>
                         </>
                       )}
+                      <MakeBuyTag blueprint_id={typeId} me={firstCopy.material_efficiency} te={firstCopy.time_efficiency} />
                       {/* v1.5 — Owner badge: shown when multiple characters are loaded */}
                       {blueprintOwnerMap.size > 0 && blueprintOwnerMap.get(firstCopy.item_id) && (
                         <span className="bp-owner-badge">
