@@ -52,6 +52,22 @@ describe('industry settings', () => {
   });
 });
 
+describe('saving part of the setup', () => {
+  beforeAll(() => login(PILOT));
+
+  it('keeps everything the request leaves out', async () => {
+    await as(PILOT).post('/api/industry-settings', { system_id: U.JITA_SYSTEM, system_name: 'Jita', structure_type_id: 35827, rig_ids: [], facility_tax: 3, haul_enabled: true, leg1_haul_rate: 500 });
+    await as(PILOT).post('/api/industry-settings', { interhub_haul_enabled: true, interhub_haul_rate: 250 });
+    await as(PILOT).post('/api/industry-settings', { facility_tax: 2 });
+    const res = await as(PILOT).get('/api/industry-settings');
+    expect(res.body).toMatchObject({
+      system_id: U.JITA_SYSTEM, system_name: 'Jita', structure_type_id: 35827, facility_tax: 2,
+      haul_enabled: 1, leg1_haul_rate: 500, interhub_haul_enabled: 1, interhub_haul_rate: 250,
+    });
+    await login(PILOT);
+  });
+});
+
 describe('true profit for the test product (no structure, no rigs)', () => {
   let body;
   beforeAll(async () => {

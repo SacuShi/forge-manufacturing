@@ -291,7 +291,7 @@ module.exports = function industrySettingsRoutes({ blueprintMaterialsCache }) {
   // POST /api/industry-settings — save settings for the authed character.
   // Accepts both manufacturing location fields (system, structure, rigs, tax) and
   // the material source hub (material_region_id / material_region_name).
-  // Any subset of fields may be sent; omitted fields are preserved via ON CONFLICT DO UPDATE.
+  // Any subset of fields may be sent: the route fills the omitted ones from the saved row.
   async function saveIndustrySettings({
     characterId, system_id, system_name, structure_type_id, rig_ids, tax, validMatRegion,
     material_region_name, haul_enabled, leg1Rate, leg2Rate, l1method, l2method,
@@ -408,6 +408,14 @@ module.exports = function industrySettingsRoutes({ blueprintMaterialsCache }) {
     ]);
   }
 
+  // The saved row in the shape a save request uses, so a request that sends only some fields keeps the rest.
+  async function savedAsRequest(characterId) {
+    const row = await dbGet('SELECT * FROM character_industry_settings WHERE character_id = ?', [characterId]);
+    if (!row) return {};
+    const list = json => { try { return JSON.parse(json || '[]'); } catch (_) { return []; } };
+    return { ...row, rig_ids: list(row.rig_ids), invention_rig_ids: list(row.invention_rig_ids) };
+  }
+
   router.post('/api/industry-settings', security.apiLimiter, security.verifyEveToken, async (req, res) => {
     try {
       const characterId = req.characterId;
@@ -451,7 +459,7 @@ module.exports = function industrySettingsRoutes({ blueprintMaterialsCache }) {
         interhub_service_label = null,
         interhub_self_char_id  = null,
         interhub_self_ship     = null,
-      } = req.body;
+      } = { ...await savedAsRequest(characterId), ...req.body };
 
       // Validate: facility_tax is a percentage, 0 to CCP's 10% cap
       const tax = Math.min(IM.MAX_FACILITY_TAX * 100, Math.max(0, parseFloat(facility_tax) || 0));
