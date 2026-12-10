@@ -548,6 +548,15 @@ async function trueCost(characterId, input) {
     } };
 }
 
+/** How a pilot's blueprint, skills and structure scale material cost and build time; null while prices load. */
+async function yourFactors(characterId, { productId, me, te, regionId }) {
+  const { status, body, own } = await trueCost(characterId, { product_id: productId, me, te, runs: 1, regionId });
+  if (status !== 200 || !body.prices_warm) return null;
+  const unitCost = await listUnitCost(own.matRegionId);
+  const factor = unitCost && materialFactor(own.materials, own.materialMult, unitCost);
+  return factor ? { material_factor: factor, time_factor: own.timeMult } : null;
+}
+
 router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, async (req, res) => {
   try {
     const { status, body } = await trueCost(req.characterId, req.body);
@@ -599,3 +608,4 @@ router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, as
 });
 
 module.exports = router;
+module.exports.yourFactors = yourFactors;

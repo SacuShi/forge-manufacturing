@@ -3804,7 +3804,11 @@
        "profitMargin": "number",
        "sellPrice": "number",
        "techTier": "string",
-       "totalCost": "number"
+       "totalCost": "number",
+       "your_blueprint": {
+        "me": "number",
+        "te": "number"
+       }
       }
      ]
     },
@@ -3844,7 +3848,11 @@
        "profitMargin": "number",
        "sellPrice": "number",
        "techTier": "string",
-       "totalCost": "number"
+       "totalCost": "number",
+       "your_blueprint": {
+        "me": "number",
+        "te": "number"
+       }
       }
      ]
     },

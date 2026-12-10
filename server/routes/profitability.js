@@ -350,14 +350,16 @@ async function analyzeOwnedBlueprint({ bp, assetQuantities }) {
   // Get materials
   const materials = blueprintMaterialsCache.get(blueprint.blueprint_id) || [];
 
-  // Calculate costs and buildability
+  // Calculate costs and buildability, with this blueprint's own ME and TE
+  const me = Math.max(0, Math.min(10, Number(bp.material_efficiency) || 0));
+  const te = Math.max(0, Math.min(20, Number(bp.time_efficiency) || 0));
   let totalCost = 0;
   let canBuild = true;
   const materialDetails = [];
 
-  for (const mat of materials) {
+  for (const mat of IM.jobMaterials(materials, 1, 1 - me / 100)) {
     const userHas = assetQuantities[mat.material_id] || 0;
-    const needed = mat.quantity;
+    const needed = mat.qty;
     const shortage = Math.max(0, needed - userHas);
 
     const matPrice = jitaPricesCache ? jitaPricesCache[mat.material_id] : null;
@@ -388,7 +390,8 @@ async function analyzeOwnedBlueprint({ bp, assetQuantities }) {
       productId: blueprint.product_id,
       productName: productName,
       productQuantity: productQuantity,
-      buildTime: blueprint.build_time,
+      buildTime: Math.round(blueprint.build_time * (1 - te / 100)),
+      your_blueprint: { me, te },
       totalCost: totalCost,
       sellPrice: sellPrice,
       profit: profit,
