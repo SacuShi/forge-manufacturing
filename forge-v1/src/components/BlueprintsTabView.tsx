@@ -1,5 +1,6 @@
 import { GROSS_HINT } from '../utils/profitHints';
 import MakeBuyTag from './MakeBuyTag';
+import { blueprintBaseName } from '../utils/blueprintProduct';
 import { itemIconUrl } from '../utils/icons';
 import { formatISK, formatMargin } from '../utils/format';
 import type { BlueprintProfit, EsiBlueprint } from '../types';
@@ -114,7 +115,7 @@ const BlueprintsTabView: FC<BlueprintsTabViewProps> = ({ activeTab, blueprintOwn
               const isT2          = metaLevel === 1;
               const productTypeId = bpMetadata[typeId]?.productTypeId ?? getProductTypeIdByName(typeId);
               const selectId      = productTypeId ?? typeId;
-              const selectName    = name.replace(/ Blueprint$/i, '');
+              const selectName    = blueprintBaseName(name);
 
               // For display: use first copy's ME/TE (BPOs have one entry; BPCs may vary)
               const firstCopy = copies[0];

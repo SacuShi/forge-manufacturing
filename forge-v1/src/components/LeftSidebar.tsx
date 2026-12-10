@@ -189,7 +189,7 @@ const LeftSidebar: FC<LeftSidebarProps> = ({
   onOpenNotifications,
 }) => {
   const portraitUrl = `${PORTRAIT_BASE}/${character.characterId}/portrait?size=64`;
-  const bpoCount    = blueprints.filter((b) => b.quantity === -1).length;
+  const bpoCount    = blueprints.filter((b) => b.runs === -1).length;
   const hasAlts     = altCharacters.length > 0;
 
   // Determine combined active job count across in-scope characters for the stat box

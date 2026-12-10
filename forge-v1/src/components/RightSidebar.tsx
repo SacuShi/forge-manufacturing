@@ -22,6 +22,7 @@
  */
 
 import { useMemo, useState, useCallback, useRef, useEffect, type FC } from 'react';
+import { blueprintProducts, type BpMetadata } from '../utils/blueprintProduct';
 import type { ItemDetail, ItemDetailApiResponse, EsiBlueprint, Market, TrueCostResponse, AltCharacter, JumpClone, MaterialStockCheckResponse, InterHubArbRow, InterHubHaulResult } from '../types';
 import InterHubTradeView from './InterHubTradeView';
 import ItemMaterialsSection from './ItemMaterialsSection';
@@ -42,6 +43,7 @@ interface RightSidebarProps {
   detailError:     string | null;
   detailOpen:      boolean;
   blueprints:      EsiBlueprint[];
+  bpMetadata:      BpMetadata;
   /** Item name map (typeId → name) — used for product icon lookup + chain detection */
   itemNames:       Map<number, string>;
   /** Currently selected market hub — drives price label and re-fetch */
@@ -118,6 +120,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
   detailError,
   detailOpen,
   blueprints,
+  bpMetadata,
   itemNames,
   selectedMarket,
   trueCostData,
@@ -158,13 +161,6 @@ const RightSidebar: FC<RightSidebarProps> = ({
 
   // ── ALL hooks must be called before any early return ─────────────────────
 
-  // Reverse name→typeId map (for product icon + chain item detection)
-  const nameToTypeId = useMemo(() => {
-    const m = new Map<string, number>();
-    itemNames.forEach((name, typeId) => m.set(name.toLowerCase(), typeId));
-    return m;
-  }, [itemNames]);
-
   /**
    * Map: productTypeId → EsiBlueprint
    * Allows detecting a blueprint even when the caller passed the PRODUCT type_id
@@ -174,17 +170,15 @@ const RightSidebar: FC<RightSidebarProps> = ({
   const { productToBlueprintMap, ownedProductTypeIds } = useMemo(() => {
     const ptbMap = new Map<number, EsiBlueprint>();
     const ownedSet = new Set<number>();
+    const products = blueprintProducts(blueprints, bpMetadata, itemNames);
     blueprints.forEach((bp) => {
-      const bpName = itemNames.get(bp.type_id);
-      if (!bpName) return;
-      const productName = bpName.replace(/ Blueprint$/i, '').toLowerCase();
-      const pid = nameToTypeId.get(productName);
+      const pid = products.get(bp.type_id);
       if (pid) {
-        // Always prefer BPO (quantity === -1) over any BPC.
+        // Always prefer BPO over any BPC.
         // Without this guard, the last entry in the ESI array wins —
         // which is typically the BPC — so the panel showed BPC info
         // even when the user clicked the BPO card.
-        const isBpo = bp.quantity === -1;
+        const isBpo = bp.runs === -1;
         if (!ptbMap.has(pid) || isBpo) {
           ptbMap.set(pid, bp);
         }
@@ -192,7 +186,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
       }
     });
     return { productToBlueprintMap: ptbMap, ownedProductTypeIds: ownedSet };
-  }, [blueprints, itemNames, nameToTypeId]);
+  }, [blueprints, bpMetadata, itemNames]);
 
   // If the user owns a blueprint for this item, a server "Not manufacturable" error
   // is a false negative (LP-sourced BPCs not in SDE manufacturing table).
@@ -213,7 +207,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
   }, [selectedTypeId, blueprints, productToBlueprintMap]);
 
   const isBlueprintClick = blueprint !== undefined;
-  const isBpo            = blueprint?.quantity === -1;
+  const isBpo            = blueprint?.runs === -1; // quantity is a stack size for unused originals
 
   // Effective ME — mirrors exactly what /api/true-cost uses (blueprint + structure + rigs).
   // Falls back to blueprint ME only before True Cost data loads, then upgrades.
@@ -484,7 +478,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
               if (isOwned) {
                 // Clicked from market/material — they own a blueprint for this
                 const bp = selectedTypeId ? productToBlueprintMap.get(selectedTypeId) : undefined;
-                const type = bp ? (bp.quantity === -1 ? 'BPO' : 'BPC') : 'BP';
+                const type = bp ? (bp.runs === -1 ? 'BPO' : 'BPC') : 'BP';
                 return (
                   <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
                     <span className={type === 'BPO' ? 'badge badge-bpo' : 'badge badge-bpc'}>

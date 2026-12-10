@@ -74,6 +74,7 @@ import HubBar                     from './components/HubBar';
 import MakeBuyProvider            from './components/MakeBuyProvider';
 import { useUseModes }            from './hooks/useUseModes';
 import { useYourFigures }         from './hooks/useYourFigures';
+import { blueprintProducts }      from './utils/blueprintProduct';
 import { betterBlueprint }        from './utils/blueprintChoice';
 import CharacterManagementModal  from './components/CharacterManagementModal';
 import HelpTab                   from './components/HelpTab';
@@ -457,24 +458,21 @@ const AppShell: FC = () => {
     auth.skills,              // your own skills — the item page's invention chance
   );
 
+  const bpProducts = useMemo(
+    () => blueprintProducts(allBlueprints, bpMetadataApp, itemNames), [allBlueprints, bpMetadataApp, itemNames]);
+
   // v1.2.0 — Resolve the character's best blueprint ME/TE for the selected product.
   //
-  // ESI blueprint type_ids differ from product type_ids, so we match by name:
-  //   itemNames.get(bp.type_id) === productName + " Blueprint"
-  // BPO (quantity === -1) is preferred over any BPC when both exist.
+  // BPO is preferred over any BPC when both exist.
   // v1.5: search allBlueprints so alts' blueprints are included in ME/TE resolution
   const { selectedBlueprintME, selectedBlueprintTE, selectedBp } = useMemo(() => {
-    if (!selectedTypeId || !itemNames.size || !allBlueprints.length) {
+    if (!selectedTypeId || !allBlueprints.length) {
       return { selectedBlueprintME: 0, selectedBlueprintTE: 0, selectedBp: null };
     }
-    const productName = itemNames.get(selectedTypeId);
-    if (!productName) return { selectedBlueprintME: 0, selectedBlueprintTE: 0, selectedBp: null };
-    const bpNameTarget = (productName + ' Blueprint').toLowerCase();
 
     let best: EsiBlueprint | null = null;
     for (const bp of allBlueprints) {
-      const bpName = itemNames.get(bp.type_id);
-      if (!bpName || bpName.toLowerCase() !== bpNameTarget) continue;
+      if (bpProducts.get(bp.type_id) !== selectedTypeId) continue;
       // Same choice as the Market Opportunities row
       if (betterBlueprint(bp, best)) best = bp;
     }
@@ -483,7 +481,7 @@ const AppShell: FC = () => {
       selectedBlueprintTE: best?.time_efficiency     ?? 0,
       selectedBp: best,
     };
-  }, [selectedTypeId, allBlueprints, itemNames]);
+  }, [selectedTypeId, allBlueprints, bpProducts]);
 
   // v1.2.0 — True Profit calculation via /api/true-cost (local ESI calc, no external API)
   // v1.5: feeToken switches to whichever character the user selects for fee calculations
@@ -801,7 +799,7 @@ const AppShell: FC = () => {
               typeId: selectedTypeId,
               name:   selectedName,
               bpOwned: !!selectedBp,
-              bpType:  selectedBp ? (selectedBp.quantity === -1 ? 'BPO' : 'BPC') : null,
+              bpType:  selectedBp ? (selectedBp.runs === -1 ? 'BPO' : 'BPC') : null,
               bpME:    selectedBp?.material_efficiency ?? null,
               bpTE:    selectedBp?.time_efficiency     ?? null,
             },
@@ -1176,6 +1174,7 @@ const AppShell: FC = () => {
         />
 
         <RightSidebar
+          bpMetadata={bpMetadataApp}
           selectedTypeId={selectedTypeId}
           selectedName={selectedName}
           fallbackDetail={selectedDetail}

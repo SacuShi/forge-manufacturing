@@ -152,19 +152,22 @@ router.post('/api/blueprint-metadata', security.apiLimiter, async (req, res) => 
       return res.json({});
     }
 
-    const limited = blueprintTypeIds.slice(0, 500);
-    const placeholders = limited.map(() => '?').join(',');
-
-    // Run both queries in parallel
-    const [itemRows, bpRows] = await Promise.all([
-      dbAll(`SELECT type_id, meta_level FROM items WHERE type_id IN (${placeholders})`, limited),
-      dbAll(`SELECT blueprint_id, product_id FROM blueprints WHERE blueprint_id IN (${placeholders})`, limited),
-    ]);
-
+    // Same ceiling as /api/blueprint-profits; queried in chunks to stay under SQLite's parameter limit.
+    const limited = blueprintTypeIds.slice(0, 2000);
     const metadata = {};
     limited.forEach(id => { metadata[id] = { metaLevel: 0, productTypeId: null }; });
-    itemRows.forEach(r => { metadata[r.type_id].metaLevel = r.meta_level ?? 0; });
-    bpRows.forEach(r => { if (metadata[r.blueprint_id]) metadata[r.blueprint_id].productTypeId = r.product_id; });
+
+    const CHUNK = 900;
+    for (let i = 0; i < limited.length; i += CHUNK) {
+      const slice = limited.slice(i, i + CHUNK);
+      const placeholders = slice.map(() => '?').join(',');
+      const [itemRows, bpRows] = await Promise.all([
+        dbAll(`SELECT type_id, meta_level FROM items WHERE type_id IN (${placeholders})`, slice),
+        dbAll(`SELECT blueprint_id, product_id FROM blueprints WHERE blueprint_id IN (${placeholders})`, slice),
+      ]);
+      itemRows.forEach(r => { if (metadata[r.type_id]) metadata[r.type_id].metaLevel = r.meta_level ?? 0; });
+      bpRows.forEach(r => { if (metadata[r.blueprint_id]) metadata[r.blueprint_id].productTypeId = r.product_id; });
+    }
 
     res.json(metadata);
   } catch (err) {

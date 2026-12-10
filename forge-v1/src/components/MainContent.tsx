@@ -43,6 +43,7 @@ import { findAssetSafetyItemIds, ASSET_SAFETY_LOCATION_ID, ASSET_SAFETY_WRAP_TYP
 import { activityLabel } from '../utils/jobs';
 import { useYourBpProfits } from '../hooks/useYourFigures';
 import { bestFirst, bestMeByType } from '../utils/blueprintChoice';
+import { blueprintBaseName } from '../utils/blueprintProduct';
 import type {
   MarketItem,
   SortField,
@@ -294,7 +295,7 @@ const MainContent: FC<MainContentProps> = ({
   const getProductTypeIdByName = (bpTypeId: number): number | null => {
     const bpName = itemNames.get(bpTypeId);
     if (!bpName) return null;
-    const productName = bpName.replace(/ Blueprint$/i, '').toLowerCase();
+    const productName = blueprintBaseName(bpName).toLowerCase();
     return nameToTypeId.get(productName) ?? null;
   };
 
@@ -529,10 +530,10 @@ const MainContent: FC<MainContentProps> = ({
   const safetyValuable  = useMemo(() => safetyHoldings.filter((h) => !h.isCopy), [safetyHoldings]);
   const safetyUnvaluedTypes = safetyHoldings.length - safetyValuable.length;
 
-  // BPO/BPC lookup — built from the full blueprints list (quantity === -1 → BPO).
+  // BPO/BPC lookup — built from the full blueprints list (runs === -1 → BPO).
   // Used by the Assets tab to pick the correct CCP icon variant per item.
   const bpoTypeIds = useMemo(
-    () => new Set(blueprints.filter((b) => b.quantity === -1).map((b) => b.type_id)),
+    () => new Set(blueprints.filter((b) => b.runs === -1).map((b) => b.type_id)),
     [blueprints],
   );
   const bpcTypeIds = useMemo(
