@@ -38,7 +38,7 @@
  *                 margin and how quickly a job completes.
  */
 
-import { useState, useMemo, useEffect, type FC } from 'react';
+import { useState, useMemo, useEffect, type FC, type ReactNode } from 'react';
 import { findAssetSafetyItemIds, ASSET_SAFETY_LOCATION_ID, ASSET_SAFETY_WRAP_TYPE_ID, assetRowKey } from '../utils/assetSafety';
 import { activityLabel } from '../utils/jobs';
 import type {
@@ -66,7 +66,7 @@ import LPStoreTab      from './LPStoreTab';
 import {
   IconMarket, IconBlueprint, IconResearch, IconAssets, IconJobs,
   IconQueue, IconPI, IconPIPlanner, IconCorp, IconTrading, IconInterhub, IconLPStore, IconHelp,
-  IconAppraise,
+  IconAppraise, IconSetup,
 } from './NavIcons';
 import HelpTab from './HelpTab';
 import AppraisalTab from './AppraisalTab';
@@ -135,8 +135,12 @@ interface MainContentProps {
   regionId: number;
   /** "Buy In" hub — Queue Planner prices materials (per-recommendation cost + shortfall) here, not at regionId (the "Sell At" hub) */
   materialRegionId: number;
-  /** Opens Mfg Setup (optionally scrolled to a section) — the planner's haulage notice links to it */
+  /** Opens One-Time Setup (optionally scrolled to a section) — the planner's haulage notice links to it */
   onOpenSettings?: (section?: 'haulage') => void;
+  /** Buy / sell hub strip for the active page (renders nothing on pages without one) */
+  hubBar:          ReactNode;
+  /** The One-Time Setup page, shown on its tab */
+  setupPage:       ReactNode;
   /** Haulage is on AND Leg 1 has a rate/method, i.e. Jita imports can be costed (not the same as the Haul column flag) */
   importHaulConfigured?: boolean;
 
@@ -170,6 +174,7 @@ const EMPTY_BP_OWNER_MAP = new Map<number, string>();
 
 const TABS = [
   { key: 'help',       Icon: IconHelp,      label: 'Guide' },
+  { key: 'setup',      Icon: IconSetup,     label: 'One-Time Setup' },
   { key: 'market',     Icon: IconMarket,    label: 'Market Opportunities' },
   { key: 'blueprints', Icon: IconBlueprint, label: 'Your Blueprints' },
   { key: 'research',   Icon: IconResearch,  label: 'Research ROI' },
@@ -215,6 +220,8 @@ const MainContent: FC<MainContentProps> = ({
   regionId,
   materialRegionId,
   onOpenSettings,
+  hubBar,
+  setupPage,
   importHaulConfigured,
   haulConfigOpen       = false,
   onHaulConfigOpen,
@@ -596,6 +603,10 @@ const MainContent: FC<MainContentProps> = ({
           </button>
         ))}
       </div>
+
+      {hubBar}
+
+      {activeTab === 'setup' && setupPage}
 
       <MarketTabView activeTab={activeTab} displayItems={displayItems} filterOwned={filterOwned} handleSort={handleSort} haulConfigured={haulConfigured} marketError={marketError} marketHasMore={marketHasMore} marketItems={marketItems} marketLoading={marketLoading} marketLoadingMore={marketLoadingMore} marketSearching={marketSearching} marketSearchQuery={marketSearchQuery} onLoadMoreMarket={onLoadMoreMarket} onMarketSearch={onMarketSearch} onMarketSelect={onMarketSelect} regionId={regionId} selectedTypeId={selectedTypeId} setFilterOwned={setFilterOwned} sortDirection={sortDirection} sortField={sortField} />
 

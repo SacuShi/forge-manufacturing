@@ -83,7 +83,7 @@ interface QueuePlannerTabProps {
   /** "Buy In" hub — prices materials (per-recommendation cost + aggregate shortfall) where they're actually purchased */
   materialRegionId: number;
   onSelectItem: (typeId: number, name: string) => void;
-  /** Opens Mfg Setup scrolled to a section — the haulage notice links to it */
+  /** Opens One-Time Setup scrolled to a section — the haulage notice links to it */
   onOpenSettings?: (section?: 'haulage') => void;
   /** Haulage is on AND Leg 1 has a rate/method, so Jita imports can be costed */
   haulConfigured?: boolean;
@@ -507,7 +507,7 @@ const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryTok
                     : <>for an accurate profit, set up your haulage costs in{' '}
                         <button type="button" onClick={() => onOpenSettings?.('haulage')}
                           style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>
-                          ⚙ Mfg Setup → Haulage
+                          ⚙ One-Time Setup → Haulage
                         </button>.</>}
                 </div>
               )}

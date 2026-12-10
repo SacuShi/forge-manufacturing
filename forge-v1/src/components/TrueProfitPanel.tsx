@@ -155,13 +155,13 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
             {trueCostData && !trueCostLoading && (trueCostData.manufacturing_setup?.invalid_rig_ids?.length ?? 0) > 0 && (
               <div className="bp-ownership-note">
                 ⚠ {trueCostData.manufacturing_setup?.invalid_rig_ids?.length ?? 0} saved rig(s) are not valid in the
-                current game data and count as no bonus. Open Mfg Setup to re-select them.
+                current game data and count as no bonus. Open One-Time Setup to re-select them.
               </div>
             )}
             {trueCostData && !trueCostLoading && (trueCostData.manufacturing_setup?.ignored_rig_ids?.length ?? 0) > 0 && (
               <div className="bp-ownership-note">
                 ⚠ {trueCostData.manufacturing_setup?.ignored_rig_ids?.length ?? 0} saved rig(s) can&apos;t apply to
-                your structure (wrong size, no structure, or more than 3) and are ignored. Open Mfg Setup to fix them.
+                your structure (wrong size, no structure, or more than 3) and are ignored. Open One-Time Setup to fix them.
               </div>
             )}
             {trueCostData && !trueCostLoading

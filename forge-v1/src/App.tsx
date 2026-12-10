@@ -69,7 +69,8 @@ import RightSidebar          from './components/RightSidebar';
 import ChatPanel             from './components/ChatPanel';
 import LoginScreen           from './components/LoginScreen';
 import LoadingScreen         from './components/LoadingScreen';
-import IndustrySettingsModal      from './components/IndustrySettings';
+import OneTimeSetupPage           from './components/IndustrySettings';
+import HubBar                     from './components/HubBar';
 import CharacterManagementModal  from './components/CharacterManagementModal';
 import HelpTab                   from './components/HelpTab';
 import TradingStandalone     from './components/TradingStandalone';
@@ -213,11 +214,15 @@ const AppShell: FC = () => {
   const { appBodyRef, leftWidth, rightWidth, startPanelDrag } = usePanelLayout();
 
 
-  // v1.2.0 — Industry settings + settings modal
+  // v1.2.0 — Industry settings (edited on the One-Time Setup page)
   const [industrySettings, setIndustrySettings] = useState<IndustrySettings | null>(null);
-  const [settingsOpen,     setSettingsOpen]     = useState(false);
-  // Which part of Mfg Setup to scroll to when it opens (e.g. the haulage notice links straight to it)
+  // Which part of One-Time Setup to scroll to when it opens (e.g. the haulage notice links straight to it)
   const [settingsFocus,    setSettingsFocus]    = useState<'haulage' | null>(null);
+  const openSetup = (section?: 'haulage') => {
+    setSettingsFocus(section ?? null);
+    setActiveTab('setup');
+    setDrawerOpen(false);
+  };
   // Bumped on every settings save (system/structure/rigs/tax) so useTrueCost's
   // effect re-fires — /api/true-cost reads rig_ids etc. fresh from the DB per
   // request, but none of useTrueCost's other params change on a rig pick alone,
@@ -931,9 +936,6 @@ const AppShell: FC = () => {
         chatOpen={chatOpen}
         theme={theme}
         font={font}
-        selectedMarket={selectedMarket}
-        selectedSourceMarket={selectedSourceMarket}
-        regionLoading={marketLoading}
         mfgSystemName={industrySettings?.system_name ?? null}
         onToggleChat={handleToggleChat}
         onMenuToggle={() => setDrawerOpen((o) => !o)}
@@ -942,10 +944,7 @@ const AppShell: FC = () => {
         fontSize={fontSize}
         onFontSizeChange={setFontSize}
         onLogout={auth.logout}
-        onMarketChange={market => loadMarket(market, selectedSourceMarket)}
-        onSourceMarketChange={market => loadMarket(selectedMarket, market)}
-        onOpenSettings={() => { setSettingsFocus(null); setSettingsOpen(true); }}
-        canDockKeestar={auth.canDockKeestar}
+        onOpenSettings={() => openSetup()}
       />
 
       {/* Re-auth banner: shown if standings scope not yet granted */}
@@ -1056,7 +1055,34 @@ const AppShell: FC = () => {
 
         <MainContent
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={(tab) => { setSettingsFocus(null); setActiveTab(tab); }}
+          hubBar={
+            <HubBar
+              activeTab={activeTab}
+              sourceMarket={selectedSourceMarket}
+              sellMarket={selectedMarket}
+              loading={marketLoading}
+              canDockKeestar={auth.canDockKeestar}
+              mfgSystemName={industrySettings?.system_name ?? null}
+              onSourceChange={market => loadMarket(selectedMarket, market)}
+              onSellChange={market => loadMarket(market, selectedSourceMarket)}
+              onOpenSetup={() => openSetup()}
+            />
+          }
+          setupPage={
+            <OneTimeSetupPage
+              focusSection={settingsFocus}
+              token={auth.token}
+              initial={industrySettings}
+              sourceMarket={selectedSourceMarket}
+              sellMarket={selectedMarket}
+              onSaved={(settings) => {
+                setIndustrySettings(settings);
+                setSettingsVersion((v) => v + 1);
+              }}
+              characters={haulCharacters}
+            />
+          }
           marketItems={marketItems}
           marketLoading={marketLoading}
           marketError={marketError}
@@ -1077,7 +1103,7 @@ const AppShell: FC = () => {
           onSelectArbItem={handleSelectArbItem}
           regionId={selectedMarket.id}
           materialRegionId={selectedSourceMarket.id}
-          onOpenSettings={(section) => { setSettingsFocus(section ?? null); setSettingsOpen(true); }}
+          onOpenSettings={openSetup}
           importHaulConfigured={!!industrySettings?.haul_enabled && ((industrySettings.leg1_method ?? 'user_defined') !== 'user_defined'
             || (industrySettings.leg1_haul_rate ?? 0) > 0 || (industrySettings.leg1_isk_per_jump ?? 0) > 0 || (industrySettings.leg1_flat_total ?? 0) > 0)}
           onMarketSelect={handleItemSelect}
@@ -1140,7 +1166,7 @@ const AppShell: FC = () => {
           trueCostLoading={trueCostLoading}
           trueCostError={trueCostError}
           onClose={handleCloseDetail}
-          onOpenSettings={(section) => { setSettingsFocus(section ?? null); setSettingsOpen(true); }}
+          onOpenSettings={openSetup}
           onSelectItem={handleSelectItem}
           onBack={handlePanelBack}
           canGoBack={panelHistory.length > 0}
@@ -1193,24 +1219,6 @@ const AppShell: FC = () => {
         onRemovePin={ticker.removePin}
         onReorder={ticker.reorderPins}
         onToggleDualRow={ticker.toggleDualRow}
-      />
-
-      {/* v1.2.0 — Manufacturing Setup modal */}
-      <IndustrySettingsModal
-        open={settingsOpen}
-        focusSection={settingsFocus}
-        token={auth.token}
-        initial={industrySettings}
-        sourceMarket={selectedSourceMarket}
-        sellMarket={selectedMarket}
-        onClose={() => { setSettingsOpen(false); setSettingsFocus(null); }}
-        onSaved={(settings) => {
-          setIndustrySettings(settings);
-          setSettingsVersion((v) => v + 1);
-          setSettingsOpen(false);
-          setSettingsFocus(null);
-        }}
-        characters={haulCharacters}
       />
 
     </div>

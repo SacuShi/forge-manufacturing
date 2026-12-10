@@ -1,4 +1,4 @@
-/** The pilot's reaction (refinery) setup as edited in ⚙ Mfg Setup → Reactions. */
+/** The pilot's reaction (refinery) setup as edited in ⚙ One-Time Setup → Reactions. */
 export interface ReactionSetupState {
   structureId:    number | null;   // 35835 Athanor / 35836 Tatara, or null = none
   rigs:           number[];

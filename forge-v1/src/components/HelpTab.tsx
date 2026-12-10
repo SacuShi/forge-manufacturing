@@ -159,14 +159,15 @@ const HelpTab: FC = () => (
     </Section>
 
     {/* ── Hub selectors ── */}
-    <Section title="Hub Selectors — Buy in / Sell at">
+    <Section title="Hub Selectors — Buy materials from / Sell at">
       <p style={S.p}>
-        The two dropdowns in the top bar control which market hubs FORGE uses for every price calculation.
+        The strip at the top of each page that prices things has its own dropdowns for the market hubs FORGE uses.
+        Your choice is shared by every page.
         They are <strong>independent</strong> — set them to match how you actually operate.
       </p>
 
       <div style={S.mockup}>
-        <span style={S.label}>BUY IN</span>
+        <span style={S.label}>BUY REQUIRED MATERIALS FROM</span>
         <span style={S.select}>◎ Jita ▾</span>
         <span style={{ color: 'var(--color-text-tertiary)', fontSize: 11 }}>→</span>
         <span style={S.label}>SELL AT</span>
@@ -175,7 +176,7 @@ const HelpTab: FC = () => (
 
       <div style={S.grid}>
         <div style={S.card}>
-          <div style={S.cardTitle}>◎ Buy in</div>
+          <div style={S.cardTitle}>◎ Buy required materials from</div>
           <div style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
             Where you source raw materials. FORGE uses the <em>cheapest sell-order price</em> at this hub
             to calculate your material costs, working up the order book if you need more than the cheapest
@@ -191,17 +192,17 @@ const HelpTab: FC = () => (
         </div>
       </div>
 
-      <div style={S.tip}>💡 <strong>Typical setup:</strong> Buy in = Jita, Sell at = wherever you plan to list.
+      <div style={S.tip}>💡 <strong>Typical setup:</strong> buy materials in Jita, sell wherever you plan to list.
         If you manufacture and sell at the same hub, set both identically.</div>
 
       <p style={S.p}><strong>When a hub doesn't have what you need:</strong></p>
       <ul style={S.ul}>
         <li style={S.li}>Every hub is priced from <strong>its own market</strong> — its own prices, its own stock and its own daily volume.</li>
-        <li style={S.li}>If your <strong>Buy in</strong> hub has none of a material for sale, or not enough for the job, FORGE prices
+        <li style={S.li}>If your <strong>buying</strong> hub has none of a material for sale, or not enough for the job, FORGE prices
           what the hub <em>can</em> supply at the hub's price and the rest at <strong>Jita's current price</strong>,
           and tells you in an amber notice. Those materials are marked <strong>J</strong> in the materials list:
           you'll have to import or manufacture them.</li>
-        <li style={S.li}>If your <strong>Sell at</strong> hub has none of the finished item listed, the sale price is Jita's current
+        <li style={S.li}>If your <strong>selling</strong> hub has none of the finished item listed, the sale price is Jita's current
           lowest sell, and fees and freight assume you sell it at Jita.</li>
         <li style={S.li}>A <strong>J</strong> next to a "sellable per day" number means there's no trading data for that hub
           yet, so you're seeing Jita's volume.</li>
@@ -219,15 +220,15 @@ const HelpTab: FC = () => (
         <li style={S.li}>If a hub's prices are still loading you'll see "loading" — FORGE never shows another hub's prices
           under the wrong name.</li>
       </ul>
-      <div style={S.tip}>💡 Importing from Jita costs money. Set your haulage costs in <strong>⚙ Mfg Setup → Haulage</strong>{' '}
+      <div style={S.tip}>💡 Importing from Jita costs money. Set your haulage costs in <strong>⚙ One-Time Setup → Haulage</strong>{' '}
         (the amber notice has a shortcut link) and True Profit will include the freight for the Jita leg
         using your <strong>Materials in</strong> rates.</div>
     </Section>
 
-    {/* ── Mfg Setup ── */}
-    <Section title="⚙ Manufacturing Setup">
+    {/* ── One-Time Setup ── */}
+    <Section title="⚙ One-Time Setup">
       <p style={S.p}>
-        Click <strong>⚙ Mfg Setup</strong> in the top bar to tell FORGE about your manufacturing structure.
+        Open <strong>⚙ One-Time Setup</strong> (second in the menu) to tell FORGE about your manufacturing structure.
         This is critical — the True Profit calculation changes significantly depending on where you build.
       </p>
       <ul style={S.ul}>
@@ -245,7 +246,7 @@ const HelpTab: FC = () => (
           (×1.9 in lowsec, ×2.1 in nullsec and wormholes), and the panel shows each rig's real value and whether it applies
           to the item you're looking at. A rig that can't apply is flagged instead of being counted.</li>
         <li style={S.li}><strong>Reactions</strong> — reactions run in a <em>refinery</em>, not an engineering complex, so they have
-          their own setup under <em>Reactions</em> in Mfg Setup: pick your Athanor or Tatara, its system, its tax and up to 3
+          their own setup under <em>Reactions</em> in One-Time Setup: pick your Athanor or Tatara, its system, its tax and up to 3
           reactor rigs. A Tatara runs reactions 25% faster (an Athanor gives no bonus); a reactor rig cuts reaction time (−20%) or
           materials (−2%), T2 a little more, ×1 in lowsec and ×1.1 in nullsec. Refineries and reactor rigs don't work in highsec,
           and a rig only helps the reactions it is built for (composite, hybrid or biochemical). Leave it empty and FORGE counts
@@ -253,12 +254,12 @@ const HelpTab: FC = () => (
         <li style={S.li}><strong>Facility tax</strong> — the structure owner's tax on top of the SCI. Often 0–3% in
           alliance structures; CCP caps it at 10%. NPC stations charge a fixed 0.25%, which FORGE adds for you.</li>
         <li style={S.li}><strong>Haulage</strong> — tick <em>Haulage Costs</em> and set your rates so freight is part of True Profit.
-          <em> Materials in</em> covers the run from your Buy in hub to your build system, and also any materials you have to
-          import from Jita when your Buy in hub doesn't stock them. <em>Goods out</em> covers the run to your Sell at hub.</li>
+          <em> Materials in</em> covers the run from your buying hub to your build system, and also any materials you have to
+          import from Jita when your buying hub doesn't stock them. <em>Goods out</em> covers the run to your selling hub.</li>
         <li style={S.li}><strong>Install-cost check</strong> — compares what CCP actually charged for your running jobs with FORGE's
           estimate, so you can spot a wrong system, structure or tax setting.</li>
-        <li style={S.li}><strong>Suggestions from other pilots</strong> — for a system and structure type, FORGE can show the rig sets
-          other pilots report, with a one-click <em>Use these</em>. It's anonymous, only appears once at least two pilots report
+        <li style={S.li}><strong>Suggestions from other pilots</strong> — for a system and structure type, FORGE shows the rig set
+          other pilots report and asks whether it is still correct. It's anonymous, only appears once at least two pilots report
           the same thing, and never changes your setup without you saving it. Always check it matches your structure.</li>
       </ul>
       <div style={S.tip}>💡 An Azbel with T2 ME rigs for your item category can improve profit by 5–15% vs an NPC
@@ -286,7 +287,7 @@ const HelpTab: FC = () => (
           but poor ISK/hr compared to a fast-building T2 module. <em>This is usually the best column to sort by.</em></li>
         <li style={S.li}><strong>Owned</strong> — whether you have a BPO or BPC for this item (shown in the right panel).</li>
       </ul>
-      <div style={S.tip}>💡 Use <strong>⚙ Mfg Setup</strong> to set your manufacturing structure before reading True Profit —
+      <div style={S.tip}>💡 Use <strong>⚙ One-Time Setup</strong> to set your manufacturing structure before reading True Profit —
         the number in the table is an estimate; the right panel is the accurate figure for your specific character and structure.</div>
 
       <p style={S.p}><strong>Reading the True Profit panel:</strong></p>
@@ -323,7 +324,7 @@ const HelpTab: FC = () => (
       <ul style={S.ul}>
         <li style={S.li}><strong>Can Build Now</strong> — only shows blueprints you could start building right now: either you
           already own <em>all</em> the materials (across your characters' combined assets), or you're missing some but your
-          wallet can afford to buy the rest. Missing materials are priced at the cheapest sell orders at your Buy in hub
+          wallet can afford to buy the rest. Missing materials are priced at the cheapest sell orders at your buying hub
           (Jita's price for anything the hub doesn't stock).</li>
         <li style={S.li}>It's a cautious estimate: it uses the ME 0 material list for a single run (so a researched blueprint
           needs less than it assumes), it doesn't check skills, install fees or freight, and items locked in Asset Safety don't
@@ -357,7 +358,7 @@ const HelpTab: FC = () => (
         job, so it's averaged over a 10-run job; small quantities often only save on bigger jobs). The time uses CCP's
         research table and your own Metallurgy and Advanced Industry skills.
       </p>
-      <div style={S.tip}>💡 Material prices come from your <strong>Sell at</strong> hub. Research job fees aren't included —
+      <div style={S.tip}>💡 Material prices come from your <strong>selling</strong> hub. Research job fees aren't included —
         they're small next to the saving on most blueprints.</div>
     </Section>
 
@@ -528,10 +529,10 @@ const HelpTab: FC = () => (
           the product name, run count, and expected ISK/hr.</li>
       </ul>
       <ul style={S.ul}>
-        <li style={S.li}>It prices materials with the same rules as True Profit: your <strong>Buy in</strong> hub first, anything it
+        <li style={S.li}>It prices materials with the same rules as True Profit: your <strong>buying</strong> hub first, anything it
           can't supply from Jita. Those materials are marked <strong>J</strong> in the shopping list and an amber note says how many
           you'd have to import. The plan figures don't include freight; open an item's True Profit for the figure with freight.</li>
-        <li style={S.li}>Reaction jobs are timed with your Reactions skill plus your refinery and reactor rigs from Mfg Setup →
+        <li style={S.li}>Reaction jobs are timed with your Reactions skill plus your refinery and reactor rigs from One-Time Setup →
           Reactions (Advanced Industry doesn't speed up reactions in game) and priced on the system's reaction cost index. Blueprints locked in Asset Safety are never offered.</li>
       </ul>
       <div style={S.tip}>💡 Queue Planner only recommends blueprints you own. Add more characters and their
@@ -646,7 +647,7 @@ const HelpTab: FC = () => (
       <ul style={S.ul}>
         <li style={S.li}>Select a faction to see its store. Items are sorted by <strong>ISK/LP</strong> — higher is better.</li>
         <li style={S.li}><strong>Can afford</strong> highlights — items where you have both enough LP and enough ISK to redeem right now.</li>
-        <li style={S.li}>ISK/LP calculations use your <strong>Sell at</strong> hub price. Switch hubs to see how redemption
+        <li style={S.li}>ISK/LP calculations use your <strong>selling</strong> hub price. Switch hubs to see how redemption
           value changes by market.</li>
         <li style={S.li}>Blueprint offers from LP stores are always BPCs — shown with the pale BPC icon.</li>
         <li style={S.li}>If a <strong>required item</strong> has no sell order at the hub it shows <em>(no price)</em>, and that
@@ -733,16 +734,16 @@ const HelpTab: FC = () => (
           assets, and jobs across all of them automatically.</li>
         <li style={S.li}>Idle slots are lost ISK. Turn on <strong>Job notifications</strong> (browser or Discord) and FORGE
           pings you the moment a job finishes, so the next one goes in straight away.</li>
-        <li style={S.li}>Set <strong>⚙ Mfg Setup</strong> to your actual structure before reading any profit numbers.
+        <li style={S.li}>Set <strong>⚙ One-Time Setup</strong> to your actual structure before reading any profit numbers.
           An Azbel with T2 ME rigs produces very different True Profit figures than an NPC station.</li>
         <li style={S.li}>The <strong>Market Opportunities</strong> table refreshes market prices automatically in the background.
           Leave FORGE open while you plan your queue — it will stay current.</li>
         <li style={S.li}>True Profit in the right panel uses your blueprint's actual ME level. If you see a worse number
           than the table estimate, your blueprint's ME is probably at 0 — research it or check your setup.</li>
-        <li style={S.li}>For T2 manufacturing, always set <strong>Buy in</strong> to Jita even if you sell elsewhere —
+        <li style={S.li}>For T2 manufacturing, always set <strong>buying hub</strong> to Jita even if you sell elsewhere —
           T2 materials (moon products, advanced components) are almost always cheapest at Jita.</li>
         <li style={S.li}>See an amber box in True Profit? It's telling you which part of the number is an assumption — usually
-          materials being imported from Jita. Add your haulage costs in Mfg Setup so the freight is counted.</li>
+          materials being imported from Jita. Add your haulage costs in One-Time Setup so the freight is counted.</li>
         <li style={S.li}>To value a stockpile: Ctrl+click rows in <strong>My Assets</strong>, then hit <strong>Appraise →</strong>.
           Switch hubs instantly — C-J6MT Keepstar prices are available if you're in the Imperium.</li>
         <li style={S.li}>For null-sec loot buyback quotes: open Appraise, hit <strong>Jita Buy</strong>, set the
