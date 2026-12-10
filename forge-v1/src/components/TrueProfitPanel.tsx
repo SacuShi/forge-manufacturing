@@ -325,12 +325,6 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
                           <span>×{(1 + trueCostData.invention_cost.decryptor.probMult / 100).toFixed(2)}</span>
                         </div>
                       )}
-                      {(trueCostData.invention_cost.rig_bonus > 0 || trueCostData.invention_cost.prob_bonus > 0) && (
-                        <div className="cost-tooltip-row">
-                          <span>Rig / bonus</span>
-                          <span>+{((trueCostData.invention_cost.rig_bonus + trueCostData.invention_cost.prob_bonus) * 100).toFixed(1)} pp</span>
-                        </div>
-                      )}
                       <div className="cost-tooltip-row">
                         <span style={{ fontWeight: 600 }}>Effective chance / attempt</span>
                         <span style={{ fontWeight: 600 }}>{(trueCostData.invention_cost.effective_probability * 100).toFixed(1)}%</span>

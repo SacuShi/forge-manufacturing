@@ -19,7 +19,6 @@ interface ItemMaterialsSectionProps {
   expandedChains: Set<number>;
   interHubContext: InterHubArbRow | null;
   inventionDecryptorType: string | null;
-  inventionProbBonus: number;
   isJita: boolean;
   itemNames: Map<number, string>;
   marketLabel: string;
@@ -28,7 +27,6 @@ interface ItemMaterialsSectionProps {
   meFactor: number;
   missing: { shortForRuns: number; materialId: number; name: string; needed: number; have: number; shortage: number; unitCost?: number | undefined; unitScope?: "hub" | "jita" | "history" | "none" | null | undefined; totalCost?: number | undefined; shortfallCost?: number | undefined; supply?: MaterialSupply | null | undefined; canManufacture?: boolean | undefined; piTier?: number | null | undefined; }[];
   onInventionDecryptorChange: (type: string | null) => void;
-  onInventionProbBonusChange: (bonus: number) => void;
   onSelectItem: (typeId: number, name: string) => void;
   ownedProductTypeIds: Set<number>;
   selectedMarket: Market;
@@ -40,7 +38,7 @@ interface ItemMaterialsSectionProps {
   walletISK: number;
 }
 
-const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, blueprints, buyFor, copiedShortfall, copyShortfall, detailLoading, displayRuns, expandedChains, interHubContext, inventionDecryptorType, inventionProbBonus, isJita, itemNames, marketLabel, materialMarketName, materialRegionId, meFactor, missing, onInventionDecryptorChange, onInventionProbBonusChange, onSelectItem, ownedProductTypeIds, selectedMarket, setStockCheckOpen, stockCheck, stockCheckOpen, toggleChain, trueCostData, walletISK }) => {
+const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, blueprints, buyFor, copiedShortfall, copyShortfall, detailLoading, displayRuns, expandedChains, interHubContext, inventionDecryptorType, isJita, itemNames, marketLabel, materialMarketName, materialRegionId, meFactor, missing, onInventionDecryptorChange, onSelectItem, ownedProductTypeIds, selectedMarket, setStockCheckOpen, stockCheck, stockCheckOpen, toggleChain, trueCostData, walletISK }) => {
   return (
     <>
 {!interHubContext && apiDetail && !detailLoading && (
@@ -468,7 +466,7 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
               // with science/encryption skills or invention rigs, which is nearly
               // every real T2 inventor.
               const skillProb  = trueCostData?.invention_cost?.effective_probability;
-              const naiveProb  = Math.min(1, (apiDetail.inventionInfo.skilledProbability ?? apiDetail.inventionInfo.baseProbability) * (1 + decr.probMult / 100) + (inventionProbBonus / 100));
+              const naiveProb  = Math.min(1, (apiDetail.inventionInfo.skilledProbability ?? apiDetail.inventionInfo.baseProbability) * (1 + decr.probMult / 100));
               const adjProb     = skillProb ?? naiveProb;
               const adjAttempts = 1 / adjProb;
               const hasSkillProb = skillProb != null;
@@ -578,19 +576,8 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                     </div>
                   )}
 
-                  {/* Probability bonus input */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                    <span style={{ fontSize: 10, color: '#ff9800', opacity: 0.7, flexShrink: 0 }}>Extra prob bonus %</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={1}
-                      value={inventionProbBonus}
-                      onChange={e => onInventionProbBonusChange(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
-                      style={{ width: 48, fontSize: 10, background: 'var(--color-bg-elevated)', color: 'var(--color-text-primary)', border: '0.5px solid rgba(255,152,0,0.3)', borderRadius: 'var(--radius-sm)', padding: '2px 4px', textAlign: 'right' }}
-                    />
-                    <span style={{ fontSize: 9, color: 'var(--color-text-tertiary)' }}>rigs / implants</span>
+                  <div style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginBottom: 8 }}>
+                    Chances include your skills and the decryptor — nothing else in the game changes them.
                   </div>
 
                   {/* Datacores */}
@@ -609,7 +596,7 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                   {/* T2 outcome list */}
                   <div style={{ fontSize: 10, color: '#ff9800', opacity: 0.7, marginBottom: 4 }}>T2 outcomes — click to view item:</div>
                   {apiDetail.inventionOptions.map(opt => {
-                    const adjProb = Math.min(1, (opt.skilledProbability ?? opt.baseProbability) * (1 + decr.probMult / 100) + (inventionProbBonus / 100));
+                    const adjProb = Math.min(1, (opt.skilledProbability ?? opt.baseProbability) * (1 + decr.probMult / 100));
                     const adjRuns = opt.outputRuns + decr.runs;
                     return (
                       <button type="button"

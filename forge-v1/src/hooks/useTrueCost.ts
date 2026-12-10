@@ -84,7 +84,6 @@ export function useTrueCost(
   runs:                number = 1,    // number of manufacturing runs
   implants:            number[] = [], // v1.17.1 — selected implant set (default none)
   decryptorType:       string | null = null, // v1.35.0 — invention decryptor
-  inventionProbBonus:  number = 0,    // v1.35.0 — flat probability bonus % (manual override)
   // Bumped by the caller whenever Manufacturing Setup (system/structure/rigs/
   // tax) is saved. The server reads rig_ids etc. fresh from the DB on every
   // call, so this isn't sent to the server — it exists purely to force this
@@ -100,7 +99,7 @@ export function useTrueCost(
   // Identifies one exact request. Anything that should trigger a refetch is in here.
   const requestKey = [
     productTypeId, sellRegionId, materialRegionId, token, me, te, requestRuns, implantsKey,
-    decryptorType, inventionProbBonus, settingsVersion,
+    decryptorType, settingsVersion,
   ].join('|');
 
   useEffect(() => {
@@ -120,7 +119,6 @@ export function useTrueCost(
           materialRegionId:     materialRegionId,
           implants:             implantsKey ? implantsKey.split(',').map(Number) : [],
           decryptor_type:       decryptorType || 'none',
-          invention_prob_bonus: inventionProbBonus,
         }, token);
         if (cancelled) return;
         setSettled({ item, key: requestKey, data: result, error: null });
@@ -146,7 +144,7 @@ export function useTrueCost(
       if (retryTimer) clearTimeout(retryTimer);
     };
   }, [productTypeId, sellRegionId, materialRegionId, token, me, te, requestRuns, implantsKey,
-    decryptorType, inventionProbBonus, settingsVersion, requestKey]);
+    decryptorType, settingsVersion, requestKey]);
 
   // Numbers belong to the item they were fetched for; another item's must never show under this one. A refetch
   // of the SAME item after a setup change keeps the last numbers visible while it loads.

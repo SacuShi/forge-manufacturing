@@ -294,9 +294,8 @@ const AppShell: FC = () => {
   const [buildRuns,       setBuildRuns]       = useState(1);
   // v1.17.1 — implant set the user chose to apply to True Profit ISK/hr (default none)
   const [selectedImplants, setSelectedImplants] = useState<number[]>([]);
-  // v1.35.0 — invention decryptor + manual probability bonus
+  // v1.35.0 — invention decryptor
   const [inventionDecryptorType, setInventionDecryptorType] = useState<string | null>(null);
-  const [inventionProbBonus,     setInventionProbBonus]     = useState(0);
 
   // Inter-Hub Arb — the full row of the last item clicked from the inter-hub tab.
   // Non-null → RightSidebar renders the trade view instead of the manufacturing view.
@@ -502,7 +501,6 @@ const AppShell: FC = () => {
     buildRuns,
     selectedImplants,
     inventionDecryptorType,
-    inventionProbBonus,
     settingsVersion,
   );
 
@@ -1214,8 +1212,6 @@ const AppShell: FC = () => {
           walletISK={totalWalletISK}
           inventionDecryptorType={inventionDecryptorType}
           onInventionDecryptorChange={setInventionDecryptorType}
-          inventionProbBonus={inventionProbBonus}
-          onInventionProbBonusChange={setInventionProbBonus}
           interHubContext={interHubContext}
           interHubHaulData={interHubHaulData}
           interHubHaulLoading={interHubHaulLoading}
