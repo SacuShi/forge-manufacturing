@@ -3062,10 +3062,8 @@
        },
        "product_id": "number",
        "yours": {
-        "build_seconds": "number",
-        "isk_per_hour": "number",
-        "margin": "number",
-        "profit": "number"
+        "material_factor": "number",
+        "time_factor": "number"
        }
       }
      ]
@@ -3096,10 +3094,8 @@
       },
       "product_id": 900001,
       "yours": {
-       "build_seconds": 384,
-       "isk_per_hour": 46727765.625,
-       "margin": 99.6859,
-       "profit": 4984295
+       "material_factor": 0.9,
+       "time_factor": 0.6400000000000001
       }
      }
     ]

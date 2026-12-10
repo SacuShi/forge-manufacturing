@@ -74,6 +74,7 @@ import HubBar                     from './components/HubBar';
 import MakeBuyProvider            from './components/MakeBuyProvider';
 import { useUseModes }            from './hooks/useUseModes';
 import { useYourFigures }         from './hooks/useYourFigures';
+import { betterBlueprint }        from './utils/blueprintChoice';
 import CharacterManagementModal  from './components/CharacterManagementModal';
 import HelpTab                   from './components/HelpTab';
 import TradingStandalone     from './components/TradingStandalone';
@@ -121,10 +122,7 @@ function mapToMarketItems(
     if (isBpo || !bpMap.has(bp.type_id)) {
       bpMap.set(bp.type_id, isBpo ? 'BPO' : 'BPC');
     }
-    const held = best.get(bp.type_id);
-    const better = !held || (isBpo && held.runs !== -1)
-      || (isBpo === (held.runs === -1) && bp.material_efficiency > held.material_efficiency);
-    if (better) best.set(bp.type_id, bp);
+    if (betterBlueprint(bp, best.get(bp.type_id))) best.set(bp.type_id, bp);
   });
 
   return results.map((item, index) => {
@@ -155,6 +153,8 @@ function mapToMarketItems(
       buildTimeMinutes: Math.round((item.build_time ?? 0) / 60),
       owned,
       blueprintId:      yours?.type_id,
+      matCost:          item.material_cost,
+      buildSeconds:     item.build_time ?? 0,
       bpMe:             yours?.material_efficiency,
       bpTe:             yours?.time_efficiency,
       // v1.33.1 — "can build" now means owned blueprint AND owned materials/ISK cover it
@@ -476,8 +476,8 @@ const AppShell: FC = () => {
     for (const bp of allBlueprints) {
       const bpName = itemNames.get(bp.type_id);
       if (!bpName || bpName.toLowerCase() !== bpNameTarget) continue;
-      // Prefer BPO (quantity === -1); among BPCs pick any
-      if (!best || bp.quantity === -1) best = bp;
+      // Same choice as the Market Opportunities row
+      if (betterBlueprint(bp, best)) best = bp;
     }
     return {
       selectedBlueprintME: best?.material_efficiency ?? 0,

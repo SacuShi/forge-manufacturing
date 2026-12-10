@@ -92,14 +92,22 @@ describe('make it or buy it', () => {
     expect(res.body.results[0].make_or_buy.verdict).toBe(body.make_or_buy.verdict);
   });
 
-  it('gives a row the profit and build time for your ME, TE and skills', async () => {
-    const { body } = await ask();
-    const res = await as(PILOT).post('/api/make-or-buy', {
-      items: [{ product_id: U.PRODUCT, me: ME, te: TE }], regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION,
-    });
-    const y = res.body.results[0].yours;
-    expect(near(y.profit, body.sell_price - body.total_material_cost)).toBe(true);
-    expect(y.build_seconds).toBe(body.time.effective_build_seconds);
+  const factors = async (me, te, pilot = PILOT, session) => {
+    await login(pilot, { session });
+    const res = await untilWarm(() => as(pilot).post('/api/make-or-buy', {
+      items: [{ product_id: U.PRODUCT, me, te }], regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION,
+    }));
+    return res.body.results[0].yours;
+  };
+
+  it('changes nothing on a row for an unresearched blueprint and no skills', async () => {
+    expect(await factors(0, 0, 1777, { skills: [] })   /* a pilot never seen with skills */).toEqual({ material_factor: 1, time_factor: 1 });
+  });
+
+  it('applies your ME, TE and skills to a row', async () => {
+    const y = await factors(ME, TE);
+    expect(near(y.material_factor, 0.9)).toBe(true);                 // ME 10: 900 + 450 + 90 of 1000 + 500 + 100
+    expect(near(y.time_factor, 0.8 * 0.8 * 0.85)).toBe(true);        // TE 20, Industry V, Advanced Industry V
   });
 
   it('refuses an empty or oversized list', async () => {

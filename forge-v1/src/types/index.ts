@@ -48,6 +48,9 @@ export interface MarketItem {
   liquidityRisk?: string | null;
   /** The blueprint you own for this item (an original if you have one, else your best copy) */
   blueprintId?: number;
+  /** The estimate's material cost and build time, which your figures are scaled from */
+  matCost?: number;
+  buildSeconds?: number;
   bpMe?: number;
   bpTe?: number;
   /** True once profit, margin, ISK/hr and build time are worked out from that blueprint and your skills */

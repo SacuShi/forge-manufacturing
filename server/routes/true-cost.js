@@ -22,10 +22,14 @@ const {
 
 const { nonBuiltSource } = require('../lib/item-origin');
 const { loadReactionSetup } = require('../lib/reaction-setup');
+const { listUnitCost, materialFactor } = require('../lib/list-figures');
 
 const router = express.Router();
 
-/** The True Profit calculation for one product. Returns { status, body }. */
+/**
+ * The True Profit calculation for one product. Returns { status, body }, plus `own`: the multipliers for the blueprint
+ * exactly as sent (a T2 copy you hold keeps its real ME/TE; `body` assumes a freshly invented one).
+ */
 async function trueCost(characterId, input) {
     const {
       product_id,
@@ -349,6 +353,15 @@ async function trueCost(characterId, input) {
     const buildHours  = effectiveBuildSeconds / 3600;
     const iskPerHour  = buildHours > 0 ? trueProfit / buildHours : 0;
 
+    const own = {
+      matRegionId,
+      materials,
+      materialMult: IM.blueprintMeMult(me) * mods.matMult,
+      timeMult: isReaction
+        ? mods.timeMult
+        : IM.timeMultiplier({ skillMap, requiredSkills, blueprintTe: te, modsTimeMult: mods.timeMult }),
+    };
+
     // Reprocessing implant (informational — FORGE prices materials at market, not reprocess yield)
     const reprocImplant = (implants || [])
       .map(id => INDUSTRY_IMPLANTS[id])
@@ -361,7 +374,7 @@ async function trueCost(characterId, input) {
       ? (IM.STRUCTURES[shownStructureId]?.name || (isReaction ? 'Refinery' : 'Engineering Complex'))
       : 'NPC Station';
 
-    return { status: 200, body: {
+    return { status: 200, own, body: {
       make_or_buy: makeOrBuy,
       product_id,
       runs,
@@ -546,23 +559,6 @@ router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, asyn
   }
 });
 
-/**
- * What a list row shows for a blueprint the pilot owns: gross profit (sale less materials, like the rest of the list)
- * and build time, with their ME/TE, skills, structure and rigs. Null when a price is missing, so the row keeps its estimate.
- */
-function yourFigures(body) {
-  const lines = body.material_sourcing?.lines;
-  if (!body.prices_warm || !(body.sell_price > 0) || !lines || !lines.every(l => l.cost > 0)) return null;
-  const profit  = body.sell_price - body.total_material_cost;
-  const seconds = body.time.effective_build_seconds;
-  return {
-    profit,
-    margin:        (profit / body.sell_price) * 100,
-    isk_per_hour:  seconds > 0 ? profit / (seconds / 3600) : 0,
-    build_seconds: seconds,
-  };
-}
-
 // The "Make / Buy" labels on item lists: the same calculation, one run of each item, for the rows on screen.
 const MAKE_OR_BUY_LIMIT = 50;
 
@@ -574,6 +570,7 @@ router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, as
     }
     const results = [];
     let warm = true;
+    let unitCost = null;   // the list's material prices, loaded once per request
     for (const item of items) {
       let productId = Number(item?.product_id) || null;
       const blueprintId = Number(item?.blueprint_id) || null;
@@ -582,12 +579,18 @@ router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, as
         productId = row?.product_id || null;
       }
       if (!productId) continue;
-      const { status, body } = await trueCost(req.characterId, {
+      const { status, body, own } = await trueCost(req.characterId, {
         product_id: productId, me: item.me, te: item.te, runs: 1, regionId, materialRegionId,
       });
       if (status !== 200) continue;
       if (!body.prices_warm) warm = false;
-      results.push({ product_id: productId, blueprint_id: blueprintId, make_or_buy: body.make_or_buy, yours: yourFigures(body) });
+      let yours = null;
+      if (body.prices_warm) {
+        unitCost = unitCost || await listUnitCost(own.matRegionId);
+        const factor = unitCost && materialFactor(own.materials, own.materialMult, unitCost);
+        if (factor) yours = { material_factor: factor, time_factor: own.timeMult };
+      }
+      results.push({ product_id: productId, blueprint_id: blueprintId, make_or_buy: body.make_or_buy, yours });
     }
     res.json({ results, prices_warm: warm });
   } catch (err) {
