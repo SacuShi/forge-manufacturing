@@ -22,7 +22,7 @@ import TickerPinButton from './TickerPinButton';
 import {
   IconMarket, IconBlueprint, IconResearch, IconAssets, IconJobs,
   IconQueue, IconPI, IconPIPlanner, IconCorp, IconTrading, IconInterhub, IconLPStore, IconHelp,
-  IconAppraise,
+  IconAppraise, IconSetup,
 } from './NavIcons';
 import { onActivateKey } from '../utils/a11y';
 
@@ -60,6 +60,7 @@ const PORTRAIT_BASE = 'https://images.evetech.net/characters';
 
 const NAV_ITEMS = [
   { key: 'help',       Icon: IconHelp,      label: "Pilot's Guide" },
+  { key: 'setup',      Icon: IconSetup,     label: 'One-Time Setup' },
   { key: 'market',     Icon: IconMarket,    label: 'Market Opportunities' },
   { key: 'blueprints', Icon: IconBlueprint, label: 'My Blueprints' },
   { key: 'research',   Icon: IconResearch,  label: 'Research ROI' },

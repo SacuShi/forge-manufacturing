@@ -183,13 +183,13 @@ const TrueProfitBox: FC<TrueProfitBoxProps> = ({ trueCostData }) => {
                             ' Haulage costs are included, covering both the inbound materials run and the outbound finished-goods run.'
                           }
                           {!haulConfigured &&
-                            ' Haulage is not configured — open ⚙ Mfg Setup → Haulage to include freight costs.'
+                            ' Haulage is not configured — open ⚙ One-Time Setup → Haulage to include freight costs.'
                           }
                         </div>
                         {!trueCostData.setup_configured && (
                           <div className="cost-tooltip-setup">
                             Manufacturing fees not included — configure your
-                            structure and system in ⚙ Mfg Setup for a complete
+                            structure and system in ⚙ One-Time Setup for a complete
                             picture.
                           </div>
                         )}

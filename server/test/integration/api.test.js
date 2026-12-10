@@ -52,6 +52,70 @@ describe('industry settings', () => {
   });
 });
 
+describe('saving part of the setup', () => {
+  beforeAll(() => login(PILOT));
+
+  it('keeps everything the request leaves out', async () => {
+    await as(PILOT).post('/api/industry-settings', { system_id: U.JITA_SYSTEM, system_name: 'Jita', structure_type_id: 35827, rig_ids: [], facility_tax: 3, haul_enabled: true, leg1_haul_rate: 500 });
+    await as(PILOT).post('/api/industry-settings', { interhub_haul_enabled: true, interhub_haul_rate: 250 });
+    await as(PILOT).post('/api/industry-settings', { facility_tax: 2 });
+    const res = await as(PILOT).get('/api/industry-settings');
+    expect(res.body).toMatchObject({
+      system_id: U.JITA_SYSTEM, system_name: 'Jita', structure_type_id: 35827, facility_tax: 2,
+      haul_enabled: 1, leg1_haul_rate: 500, interhub_haul_enabled: 1, interhub_haul_rate: 250,
+    });
+    await login(PILOT);
+  });
+});
+
+describe('make it or buy it', () => {
+  beforeAll(() => login(PILOT));
+  const ask = () => untilWarm(() => as(PILOT).post('/api/true-cost', {
+    product_id: U.PRODUCT, me: ME, te: TE, runs: RUNS, regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION,
+  }));
+
+  it('compares building it with buying the same units at the hub', async () => {
+    const { body } = await ask();
+    const m = body.make_or_buy;
+    expect(near(m.make.total, body.total_material_cost + body.mfg_fees.total)).toBe(true);
+    expect(near(m.buy.total, body.sell_price)).toBe(true);
+    expect(m.verdict).toBe(m.make.total < m.buy.total ? 'make' : 'buy');
+    expect(near(m.saves, Math.abs(m.buy.total - m.make.total))).toBe(true);
+  });
+
+  it('gives list rows the same answer as the item panel', async () => {
+    const { body } = await ask();
+    const res = await as(PILOT).post('/api/make-or-buy', {
+      items: [{ product_id: U.PRODUCT, me: ME, te: TE }], regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.results[0].make_or_buy.verdict).toBe(body.make_or_buy.verdict);
+  });
+
+  const factors = async (me, te, pilot = PILOT, session) => {
+    await login(pilot, { session });
+    const res = await untilWarm(() => as(pilot).post('/api/make-or-buy', {
+      items: [{ product_id: U.PRODUCT, me, te }], regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION,
+    }));
+    return res.body.results[0].yours;
+  };
+
+  it('changes nothing on a row for an unresearched blueprint and no skills', async () => {
+    expect(await factors(0, 0, 1777, { skills: [] })   /* a pilot never seen with skills */).toEqual({ material_factor: 1, time_factor: 1 });
+  });
+
+  it('applies your ME, TE and skills to a row', async () => {
+    const y = await factors(ME, TE);
+    expect(near(y.material_factor, 0.9)).toBe(true);                 // ME 10: 900 + 450 + 90 of 1000 + 500 + 100
+    expect(near(y.time_factor, 0.8 * 0.8 * 0.85)).toBe(true);        // TE 20, Industry V, Advanced Industry V
+  });
+
+  it('refuses an empty or oversized list', async () => {
+    expect((await as(PILOT).post('/api/make-or-buy', { items: [] })).status).toBe(400);
+    expect((await as(PILOT).post('/api/make-or-buy', { items: Array(51).fill({ product_id: 1 }) })).status).toBe(400);
+  });
+});
+
 describe('true profit for the test product (no structure, no rigs)', () => {
   let body;
   beforeAll(async () => {

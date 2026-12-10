@@ -115,7 +115,7 @@ const HaulBoxRow: FC<HaulBoxRowProps> = ({ trueCostData, trueCostLoading }) => {
                         </div>
                       )}
                       <div className="cost-tooltip-setup">
-                        Haul cost deducted from True Profit. Adjust in ⚙ Mfg Setup → Haulage.
+                        Haul cost deducted from True Profit. Adjust in ⚙ One-Time Setup → Haulage.
                       </div>
                     </div>
                   </div>

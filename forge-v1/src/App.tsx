@@ -69,7 +69,12 @@ import RightSidebar          from './components/RightSidebar';
 import ChatPanel             from './components/ChatPanel';
 import LoginScreen           from './components/LoginScreen';
 import LoadingScreen         from './components/LoadingScreen';
-import IndustrySettingsModal      from './components/IndustrySettings';
+import OneTimeSetupPage           from './components/IndustrySettings';
+import HubBar                     from './components/HubBar';
+import MakeBuyProvider            from './components/MakeBuyProvider';
+import { useUseModes }            from './hooks/useUseModes';
+import { useYourFigures }         from './hooks/useYourFigures';
+import { betterBlueprint }        from './utils/blueprintChoice';
 import CharacterManagementModal  from './components/CharacterManagementModal';
 import HelpTab                   from './components/HelpTab';
 import TradingStandalone     from './components/TradingStandalone';
@@ -109,17 +114,21 @@ function mapToMarketItems(
   canBuildNowMap: Map<number, boolean>,
   rankOffset = 0
 ): MarketItem[] {
-  // Map blueprint type_id → owned status (BPO wins over BPC)
+  // Map blueprint type_id → owned status (BPO wins over BPC), and the copy whose ME/TE the row uses
   const bpMap = new Map<number, 'BPO' | 'BPC'>();
+  const best  = new Map<number, EsiBlueprint>();
   esiBlueprints.forEach((bp) => {
     const isBpo = bp.runs === -1;
     if (isBpo || !bpMap.has(bp.type_id)) {
       bpMap.set(bp.type_id, isBpo ? 'BPO' : 'BPC');
     }
+    if (betterBlueprint(bp, best.get(bp.type_id))) best.set(bp.type_id, bp);
   });
 
   return results.map((item, index) => {
     const owned = bpMap.get(item.blueprint_id) ?? '—';
+
+    const yours = best.get(item.blueprint_id);
 
     // v1.19.0 — SINGLE BASELINE: the table shows the RAW precomputed estimate
     // (gross spread, unresearched BP, before your fees/haul). This is identical to
@@ -143,6 +152,11 @@ function mapToMarketItems(
       buildTime:        formatBuildTime(item.build_time ?? 0),
       buildTimeMinutes: Math.round((item.build_time ?? 0) / 60),
       owned,
+      blueprintId:      yours?.type_id,
+      matCost:          item.material_cost,
+      buildSeconds:     item.build_time ?? 0,
+      bpMe:             yours?.material_efficiency,
+      bpTe:             yours?.time_efficiency,
       // v1.33.1 — "can build" now means owned blueprint AND owned materials/ISK cover it
       // (not just blueprint ownership). Unknown (map not yet loaded) = not buildable yet.
       canBuild:         owned !== '—' && (canBuildNowMap.get(item.blueprint_id) ?? false),
@@ -213,11 +227,16 @@ const AppShell: FC = () => {
   const { appBodyRef, leftWidth, rightWidth, startPanelDrag } = usePanelLayout();
 
 
-  // v1.2.0 — Industry settings + settings modal
+  // v1.2.0 — Industry settings (edited on the One-Time Setup page)
   const [industrySettings, setIndustrySettings] = useState<IndustrySettings | null>(null);
-  const [settingsOpen,     setSettingsOpen]     = useState(false);
-  // Which part of Mfg Setup to scroll to when it opens (e.g. the haulage notice links straight to it)
+  // Which part of One-Time Setup to scroll to when it opens (e.g. the haulage notice links straight to it)
   const [settingsFocus,    setSettingsFocus]    = useState<'haulage' | null>(null);
+  const [useModes, setUseMode] = useUseModes();
+  const openSetup = (section?: 'haulage') => {
+    setSettingsFocus(section ?? null);
+    setActiveTab('setup');
+    setDrawerOpen(false);
+  };
   // Bumped on every settings save (system/structure/rigs/tax) so useTrueCost's
   // effect re-fires — /api/true-cost reads rig_ids etc. fresh from the DB per
   // request, but none of useTrueCost's other params change on a rig pick alone,
@@ -390,11 +409,13 @@ const AppShell: FC = () => {
   // When feeRates are loaded, profit/margin/ISK-hr are recalculated with the same
   // formula as True Profit so both panels show consistent figures.
   // Uses allBlueprints so owned status reflects all in-scope characters.
-  const marketItems = useMemo<MarketItem[]>(() => {
+  const estimatedItems = useMemo<MarketItem[]>(() => {
     const source = marketSearchResults ?? rawResults;
     if (!source.length) return [];
     return mapToMarketItems(source, allBlueprints, canBuildNowMap);
   }, [rawResults, marketSearchResults, allBlueprints, canBuildNowMap]);
+  // Rows you own a blueprint for are then recalculated with its ME/TE and your skills.
+  const marketItems = useYourFigures(estimatedItems, auth.token, selectedMarket.id, selectedSourceMarket.id, settingsVersion);
 
   // Clear inter-hub context whenever the user navigates away from the arb tab (adjusted while rendering).
   const [tabSeen, setTabSeen] = useState(activeTab);
@@ -455,8 +476,8 @@ const AppShell: FC = () => {
     for (const bp of allBlueprints) {
       const bpName = itemNames.get(bp.type_id);
       if (!bpName || bpName.toLowerCase() !== bpNameTarget) continue;
-      // Prefer BPO (quantity === -1); among BPCs pick any
-      if (!best || bp.quantity === -1) best = bp;
+      // Same choice as the Market Opportunities row
+      if (betterBlueprint(bp, best)) best = bp;
     }
     return {
       selectedBlueprintME: best?.material_efficiency ?? 0,
@@ -925,15 +946,19 @@ const AppShell: FC = () => {
 
   return (
     <TickerContext.Provider value={tickerCtx}>
+    <MakeBuyProvider
+      active={!!useModes[activeTab] && (activeTab === 'market' || activeTab === 'blueprints')}
+      token={auth.token}
+      regionId={selectedMarket.id}
+      materialRegionId={selectedSourceMarket.id}
+      settingsVersion={settingsVersion}
+    >
     <div className="app" data-theme={theme}>
       <Header
         character={character}
         chatOpen={chatOpen}
         theme={theme}
         font={font}
-        selectedMarket={selectedMarket}
-        selectedSourceMarket={selectedSourceMarket}
-        regionLoading={marketLoading}
         mfgSystemName={industrySettings?.system_name ?? null}
         onToggleChat={handleToggleChat}
         onMenuToggle={() => setDrawerOpen((o) => !o)}
@@ -942,10 +967,7 @@ const AppShell: FC = () => {
         fontSize={fontSize}
         onFontSizeChange={setFontSize}
         onLogout={auth.logout}
-        onMarketChange={market => loadMarket(market, selectedSourceMarket)}
-        onSourceMarketChange={market => loadMarket(selectedMarket, market)}
-        onOpenSettings={() => { setSettingsFocus(null); setSettingsOpen(true); }}
-        canDockKeestar={auth.canDockKeestar}
+        onOpenSettings={() => openSetup()}
       />
 
       {/* Re-auth banner: shown if standings scope not yet granted */}
@@ -1056,7 +1078,36 @@ const AppShell: FC = () => {
 
         <MainContent
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={(tab) => { setSettingsFocus(null); setActiveTab(tab); }}
+          hubBar={
+            <HubBar
+              activeTab={activeTab}
+              sourceMarket={selectedSourceMarket}
+              sellMarket={selectedMarket}
+              loading={marketLoading}
+              canDockKeestar={auth.canDockKeestar}
+              mfgSystemName={industrySettings?.system_name ?? null}
+              using={!!useModes[activeTab]}
+              onUsingChange={(using) => setUseMode(activeTab, using)}
+              onSourceChange={market => loadMarket(selectedMarket, market)}
+              onSellChange={market => loadMarket(market, selectedSourceMarket)}
+              onOpenSetup={() => openSetup()}
+            />
+          }
+          setupPage={
+            <OneTimeSetupPage
+              focusSection={settingsFocus}
+              token={auth.token}
+              initial={industrySettings}
+              sourceMarket={selectedSourceMarket}
+              sellMarket={selectedMarket}
+              onSaved={(settings) => {
+                setIndustrySettings(settings);
+                setSettingsVersion((v) => v + 1);
+              }}
+              characters={haulCharacters}
+            />
+          }
           marketItems={marketItems}
           marketLoading={marketLoading}
           marketError={marketError}
@@ -1077,7 +1128,7 @@ const AppShell: FC = () => {
           onSelectArbItem={handleSelectArbItem}
           regionId={selectedMarket.id}
           materialRegionId={selectedSourceMarket.id}
-          onOpenSettings={(section) => { setSettingsFocus(section ?? null); setSettingsOpen(true); }}
+          onOpenSettings={openSetup}
           importHaulConfigured={!!industrySettings?.haul_enabled && ((industrySettings.leg1_method ?? 'user_defined') !== 'user_defined'
             || (industrySettings.leg1_haul_rate ?? 0) > 0 || (industrySettings.leg1_isk_per_jump ?? 0) > 0 || (industrySettings.leg1_flat_total ?? 0) > 0)}
           onMarketSelect={handleItemSelect}
@@ -1140,7 +1191,7 @@ const AppShell: FC = () => {
           trueCostLoading={trueCostLoading}
           trueCostError={trueCostError}
           onClose={handleCloseDetail}
-          onOpenSettings={(section) => { setSettingsFocus(section ?? null); setSettingsOpen(true); }}
+          onOpenSettings={openSetup}
           onSelectItem={handleSelectItem}
           onBack={handlePanelBack}
           canGoBack={panelHistory.length > 0}
@@ -1195,28 +1246,11 @@ const AppShell: FC = () => {
         onToggleDualRow={ticker.toggleDualRow}
       />
 
-      {/* v1.2.0 — Manufacturing Setup modal */}
-      <IndustrySettingsModal
-        open={settingsOpen}
-        focusSection={settingsFocus}
-        token={auth.token}
-        initial={industrySettings}
-        sourceMarket={selectedSourceMarket}
-        sellMarket={selectedMarket}
-        onClose={() => { setSettingsOpen(false); setSettingsFocus(null); }}
-        onSaved={(settings) => {
-          setIndustrySettings(settings);
-          setSettingsVersion((v) => v + 1);
-          setSettingsOpen(false);
-          setSettingsFocus(null);
-        }}
-        characters={haulCharacters}
-      />
-
     </div>
 
     {showTickerIntro && <TickerIntro onClose={() => setShowTickerIntro(false)} />}
 
+    </MakeBuyProvider>
     </TickerContext.Provider>
   );
 };

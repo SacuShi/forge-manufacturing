@@ -1,5 +1,5 @@
 /**
- * FORGE v1.2.0 — IndustrySettings modal
+ * One-Time Setup page (formerly the Mfg Setup modal)
  *
  * Lets the user configure their manufacturing setup so True Profit can be
  * calculated accurately:
@@ -22,7 +22,8 @@ import { apiGet, apiPost } from '../api/client';
 import HaulMethodFields from './HaulMethodFields';
 import ReactionSetupSection from './ReactionSetupSection';
 import { EMPTY_REACTION_SETUP, type ReactionSetupState } from '../utils/reactionSetup';
-import { useEscapeKey } from '../hooks/useEscapeKey';
+import SetupCosts from './SetupCosts';
+import FitPrompt from './FitPrompt';
 import { fmtISK, type CharacterSkillData } from '../data/haulProviders';
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -192,16 +193,14 @@ const HUB_SYSTEM_IDS: Record<number, number> = {
 // verification notes (both skillId/skillName and cargoAtLevel are verified).
 
 interface IndustrySettingsProps {
-  open:         boolean;
   token:        string | null;
   initial:      IndustrySettings | null;
   sourceMarket: Market;
   sellMarket:   Market;
-  onClose:      () => void;
   onSaved:      (settings: IndustrySettings) => void;
   /** v1.7 — primary + alt characters with skill data for self-haul ship selection */
   characters?:  CharacterSkillData[];
-  /** Section to scroll to when the modal opens (the haulage notices in the item panel link here) */
+  /** Section to scroll to when the page opens (the haulage notices in the item panel link here) */
   focusSection?: 'haulage' | null;
 }
 
@@ -209,20 +208,21 @@ interface IndustrySettingsProps {
 
 const NO_SUGGESTIONS: StructureFitSuggestion[] = [];
 
-const IndustrySettingsModal: FC<IndustrySettingsProps> = ({
-  open, token, initial, sourceMarket, sellMarket, onClose, onSaved,
+const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
+  token, initial, sourceMarket, sellMarket, onSaved,
   characters = [], focusSection = null,
 }) => {
-  useEscapeKey(onClose, open);
+  // Bumped by "Discard changes" to fill the form from the saved settings again.
+  const [resetCount, setResetCount] = useState(0);
 
   // Scroll straight to the haulage section when opened from a haulage notice.
   useEffect(() => {
-    if (!open || focusSection !== 'haulage') return;
+    if (focusSection !== 'haulage') return;
     const t = setTimeout(() => {
       document.getElementById('settings-haulage')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }, 120);
     return () => clearTimeout(t);
-  }, [open, focusSection]);
+  }, [focusSection]);
   // ── Form state ─────────────────────────────────────────────────────────────
   const [systemQuery,    setSystemQuery]    = useState('');
   const [systemId,       setSystemId]       = useState<number | null>(null);
@@ -241,8 +241,8 @@ const IndustrySettingsModal: FC<IndustrySettingsProps> = ({
   const [rigStats,       setRigStats]       = useState<IndustryRigsResponse | null>(null);
   const [fitResult, setFitResult] = useState<{ key: string; suggestions: StructureFitSuggestion[] } | null>(null);
   const [jobCheckResult, setJobCheckResult] = useState<{ initial: IndustrySettings | null; data: JobCostCheck | null } | null>(null);
-  // Shown only while the modal is open and only for the saved setup it was computed for (derived, not cleared by an effect).
-  const jobCheck = open && token && jobCheckResult?.initial === initial ? jobCheckResult.data : null;
+  // Shown only for the saved setup it was computed for (derived, not cleared by an effect).
+  const jobCheck = token && jobCheckResult?.initial === initial ? jobCheckResult.data : null;
   const [expandedCats,   setExpandedCats]   = useState<Set<string>>(new Set());
 
   // ── Haulage state (Phase 1 + Phase 2) ─────────────────────────────────────
@@ -282,11 +282,9 @@ const IndustrySettingsModal: FC<IndustrySettingsProps> = ({
   const [saved,  setSaved]  = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Populate form from saved settings when modal opens
+  // Populate form from saved settings when the page opens, after a save, and on "Discard changes"
   useEffect(() => {
-    if (!open) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the form is (re)seeded from the saved settings each time the modal opens
-    setSaved(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the form is (re)seeded from the saved settings
     setSaveError(null);
     if (initial) {
       setSystemId(initial.system_id);
@@ -360,32 +358,32 @@ const IndustrySettingsModal: FC<IndustrySettingsProps> = ({
       setLeg1SelfShip('');    setLeg2SelfShip('');
       setLeg1SelfFuel(0);     setLeg2SelfFuel(0);
     }
-  }, [open, initial]);
+  }, [initial, resetCount]);
 
   // CCP's published rig values (static game data) — fetched once, shown next to each rig.
   useEffect(() => {
-    if (!open || !token || rigStats) return;
+    if (!token || rigStats) return;
     let cancelled = false;
     apiGet<IndustryRigsResponse>('/api/industry-rigs', token)
       .then((r) => { if (!cancelled) setRigStats(r); })
       .catch(() => { /* optional enhancement — picker works without it */ });
     return () => { cancelled = true; };
-  }, [open, token, rigStats]);
+  }, [token, rigStats]);
 
   // FORGE's install-cost estimate vs what CCP actually charged for the character's running jobs.
   useEffect(() => {
-    if (!open || !token) return;
+    if (!token) return;
     let cancelled = false;
     apiGet<JobCostCheck>('/api/job-cost-check', token)
       .then((r) => { if (!cancelled) setJobCheckResult({ initial, data: r }); })
       .catch(() => { if (!cancelled) setJobCheckResult({ initial, data: null }); });
     return () => { cancelled = true; };
-  }, [open, token, initial]);
+  }, [token, initial]);
 
   // What other FORGE pilots report for this system + structure type (anonymous).
   // Suggestions are stored with the system + structure type they answer; those for a previous selection are
   // never shown (or applied) while the new request is in flight.
-  const fitKey = open && token && systemId && structureId !== null ? `${systemId}|${structureId}` : null;
+  const fitKey = token && systemId && structureId !== null ? `${systemId}|${structureId}` : null;
   const fitSuggestions = fitKey !== null && fitResult?.key === fitKey ? fitResult.suggestions : NO_SUGGESTIONS;
   useEffect(() => {
     if (fitKey === null || !token) return;
@@ -595,22 +593,16 @@ const IndustrySettingsModal: FC<IndustrySettingsProps> = ({
       leg1SelfCharId, leg1SelfShip, leg1SelfFuel,
       leg2SelfCharId, leg2SelfShip, leg2SelfFuel, onSaved]);
 
-  if (!open) return null;
-
   return (
-    <div className="modal-overlay" role="presentation" onClick={(e) => { if (e.target !== e.currentTarget) e.stopPropagation(); }}>
-      <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Manufacturing Setup">
-
-        {/* ── Header ────────────────────────────────────────────────────── */}
-        <div className="modal-header">
-          <span className="modal-title">⚙ Manufacturing Setup</span>
-          <button className="modal-close-btn" onClick={onClose} aria-label="Close">×</button>
-        </div>
-
-        <div className="modal-body">
+    <div className="setup-page">
+      <div className="setup-page-body">
+          <h2 className="setup-title">⚙ One-Time Setup</h2>
           <p className="modal-hint">
-            Configure your manufacturing location and structure. Used to calculate accurate job fees (System Cost Index × EIV + SCC surcharge + facility tax).
+            Set these once: where you build, your rigs, taxes and haulage. They feed every profit figure.
+            Buy and sell hubs are chosen on each page.
           </p>
+
+          <SetupCosts token={token} sellMarket={sellMarket} saved={initial} />
 
           {/* ── Manufacturing System ─────────────────────────────────────── */}
           <div className="settings-section">
@@ -736,42 +728,21 @@ const IndustrySettingsModal: FC<IndustrySettingsProps> = ({
                 bonuses are scaled for it, as shown next to each rig. A rig only affects the item types it is built for.
               </div>
             )}
-            {!isNpc && fitSuggestions.length > 0 && (
-              <div style={{ border: '1px solid var(--color-border-medium)', borderRadius: 6,
-                            padding: '8px 10px', marginBottom: 8, fontSize: 12 }}>
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                  Other FORGE pilots report this for {systemName ?? 'this system'}:
-                </div>
-                {fitSuggestions.slice(0, 3).map((s, i) => (
-                  <div key={`${s.rig_ids.join('-')}-${i}`}
-                       style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
-                    <div style={{ flex: 1 }}>
-                      {s.same_structure ? <strong>Your structure: </strong> : null}
-                      {s.rig_names.map((n) => n.replace(/^Standup /, '')).join(' · ')}
-                      <span style={{ opacity: 0.7 }}>
-                        {' '}— {s.reports} pilot{s.reports > 1 ? 's' : ''}, {s.facility_tax}% tax
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={!rigSize}
-                      onClick={() => {
-                        const allowed = new Set(
-                          MANUFACTURING_RIGS.filter((r) => r.size === rigSize).map((r) => r.type_id)
-                        );
-                        setSelectedRigs(s.rig_ids.filter((id) => allowed.has(id)).slice(0, MAX_RIGS));
-                        setFacilityTax(s.facility_tax);
-                      }}
-                    >
-                      Use these
-                    </button>
-                  </div>
-                ))}
-                <div style={{ fontSize: 11, opacity: 0.7 }}>
-                  Reported by other users — check it matches your structure before saving.
-                </div>
-              </div>
+            {!isNpc && rigSize && (
+              <FitPrompt
+                key={fitKey ?? ''}
+                suggestions={fitSuggestions}
+                systemName={systemName}
+                rigs={selectedRigs}
+                tax={facilityTax}
+                onUse={(s) => {
+                  const allowed = new Set(
+                    MANUFACTURING_RIGS.filter((r) => r.size === rigSize).map((r) => r.type_id)
+                  );
+                  setSelectedRigs(s.rig_ids.filter((id) => allowed.has(id)).slice(0, MAX_RIGS));
+                  setFacilityTax(s.facility_tax);
+                }}
+              />
             )}
             {RIG_CATEGORIES.map(({ category, rigs }) => (
               <div key={category} className="rig-category">
@@ -939,7 +910,7 @@ const IndustrySettingsModal: FC<IndustrySettingsProps> = ({
         </div>
 
         {/* ── Footer ────────────────────────────────────────────────────── */}
-        <div className="modal-footer">
+        <div className="setup-savebar">
           {saveError && (
             <div className="settings-save-error">⚠ {saveError}</div>
           )}
@@ -947,8 +918,8 @@ const IndustrySettingsModal: FC<IndustrySettingsProps> = ({
             <div className="settings-save-ok">✓ Saved</div>
           )}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <button type="button" className="btn" onClick={onClose}>
-              Cancel
+            <button type="button" className="btn" onClick={() => { setSaved(false); setResetCount((n) => n + 1); }}>
+              Discard changes
             </button>
             <button
               type="button"
@@ -956,13 +927,12 @@ const IndustrySettingsModal: FC<IndustrySettingsProps> = ({
               disabled={!canSave || saving}
               onClick={handleSave}
             >
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? 'Saving…' : 'Save setup'}
             </button>
           </div>
         </div>
-      </div>
     </div>
   );
 };
 
-export default IndustrySettingsModal;
+export default OneTimeSetupPage;

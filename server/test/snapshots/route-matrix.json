@@ -3032,6 +3032,83 @@
    }
   }
  },
+ "POST /api/make-or-buy": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "prices_warm": "boolean",
+    "results": {
+     "array": [
+      {
+       "blueprint_id": "null",
+       "make_or_buy": {
+        "buy": {
+         "from_jita": "boolean",
+         "goods": "number",
+         "haul": "number",
+         "total": "number"
+        },
+        "haul_included": "boolean",
+        "make": {
+         "goods": "number",
+         "haul": "number",
+         "total": "number"
+        },
+        "saves": "number",
+        "units": "number",
+        "used_in": "array(empty)",
+        "verdict": "string"
+       },
+       "product_id": "number",
+       "yours": {
+        "material_factor": "number",
+        "time_factor": "number"
+       }
+      }
+     ]
+    }
+   },
+   "values": {
+    "prices_warm": true,
+    "results": [
+     {
+      "blueprint_id": null,
+      "make_or_buy": {
+       "buy": {
+        "from_jita": false,
+        "goods": 5000000,
+        "haul": 0,
+        "total": 5000000
+       },
+       "haul_included": false,
+       "make": {
+        "goods": 17343.175,
+        "haul": 0,
+        "total": 17343.175
+       },
+       "saves": 4982656.825,
+       "units": 1,
+       "used_in": [],
+       "verdict": "make"
+      },
+      "product_id": 900001,
+      "yours": {
+       "material_factor": 0.9,
+       "time_factor": 0.6400000000000001
+      }
+     }
+    ]
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
  "POST /api/true-cost": {
   "signedIn": {
    "status": 200,
@@ -3071,6 +3148,24 @@
      "total": "number"
     },
     "invention_cost": "null",
+    "make_or_buy": {
+     "buy": {
+      "from_jita": "boolean",
+      "goods": "number",
+      "haul": "number",
+      "total": "number"
+     },
+     "haul_included": "boolean",
+     "make": {
+      "goods": "number",
+      "haul": "number",
+      "total": "number"
+     },
+     "saves": "number",
+     "units": "number",
+     "used_in": "array(empty)",
+     "verdict": "string"
+    },
     "manufacturing_setup": {
      "blueprint_me": "number",
      "decryptor_me_bonus": "null",
@@ -3213,6 +3308,24 @@
      "total": 0
     },
     "invention_cost": null,
+    "make_or_buy": {
+     "buy": {
+      "from_jita": false,
+      "goods": 5000000,
+      "haul": 0,
+      "total": 5000000
+     },
+     "haul_included": false,
+     "make": {
+      "goods": 17343.175,
+      "haul": 0,
+      "total": 17343.175
+     },
+     "saves": 4982656.825,
+     "units": 1,
+     "used_in": [],
+     "verdict": "make"
+    },
     "manufacturing_setup": {
      "blueprint_me": 10,
      "decryptor_me_bonus": null,

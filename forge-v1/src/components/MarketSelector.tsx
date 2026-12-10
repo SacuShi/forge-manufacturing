@@ -32,29 +32,6 @@ interface MarketSelectorProps {
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-/**
- * Returns a tooltip explaining which price is used for this selector role.
- * Both hubs use the lowest sell (ask) price — the tooltip clarifies what
- * that means practically for Source vs Market so the user isn't surprised.
- */
-function getTooltip(label: string | undefined, hubName: string): string {
-  if (label === 'Buy in') {
-    return (
-      `Material costs use ${hubName} sell price (lowest ask) — ` +
-      `the price you pay to buy ingredients immediately from sell orders. ` +
-      `Using buy-order prices would be cheaper but assumes you wait for fills.`
-    );
-  }
-  if (label === 'Sell at') {
-    return (
-      `Revenue uses ${hubName} sell price (lowest ask) — ` +
-      `assumes you list finished goods at the current cheapest price. ` +
-      `Actual revenue depends on how aggressively you undercut.`
-    );
-  }
-  return `${hubName} market hub`;
-}
-
 export const MarketSelector: FC<MarketSelectorProps> = ({
   selectedMarket,
   onMarketChange,
@@ -67,7 +44,7 @@ export const MarketSelector: FC<MarketSelectorProps> = ({
   return (
   <div
     className="market-selector"
-    title={getTooltip(label, selectedMarket.name)}
+    title={`${selectedMarket.name} market hub`}
   >
 
     {/* Optional role label — "Source:" or "Market:" */}

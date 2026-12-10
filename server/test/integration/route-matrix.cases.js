@@ -70,6 +70,7 @@ export const CASES = [
   { route: 'POST /api/warm-blueprint-icons', url: '/api/warm-blueprint-icons', body: { blueprints: owned } },
 
   // --- blueprints and profit
+  { route: 'POST /api/make-or-buy', url: '/api/make-or-buy', body: { items: [{ product_id: U.PRODUCT, me: 10, te: 20 }], regionId: REGION, materialRegionId: REGION }, exact: true },
   { route: 'POST /api/true-cost', url: '/api/true-cost', body: { product_id: U.PRODUCT, me: 10, te: 20, runs: 1, regionId: REGION, materialRegionId: REGION }, exact: true },
   { route: 'POST /api/true-cost', url: '/api/true-cost', body: {}, label: 'missing product' },
   { route: 'POST /api/material-breakdown', url: '/api/material-breakdown', body: { typeId: U.PRODUCT, regionId: REGION, ownedBlueprints } },

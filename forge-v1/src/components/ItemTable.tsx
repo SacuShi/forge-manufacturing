@@ -1,4 +1,5 @@
 import { GROSS_HINT } from '../utils/profitHints';
+import MakeBuyTag from './MakeBuyTag';
 /**
  * FORGE v1.0 — ItemTable component
  *
@@ -202,6 +203,12 @@ const ItemTable: FC<ItemTableProps> = ({
                   <div>
                     <span className="item-cell-name">{item.name}</span>
                     <span className="item-cell-category">{item.category}</span>
+                    {item.yourFigures && (
+                      <span className="your-bp-note" title="Profit, margin, ISK/hr and build time use your blueprint, skills, structure and rigs">
+                        Your BP · ME {item.bpMe} TE {item.bpTe}
+                      </span>
+                    )}
+                    <MakeBuyTag product_id={item.typeId} me={item.bpMe} te={item.bpTe} />
                   </div>
                 </div>
               </td>

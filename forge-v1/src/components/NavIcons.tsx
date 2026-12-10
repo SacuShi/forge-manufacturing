@@ -92,6 +92,11 @@ export const IconAppraise: FC = () => <Ico>
   <path d="M10.5 5 C 10.5 8.5 14.5 8.5 14.5 5"/>
 </Ico>;
 
+export const IconSetup: FC = () => <Ico>
+  <circle cx="8" cy="8" r="2.2"/>
+  <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>
+</Ico>;
+
 export const IconHelp: FC = () => <Ico>
   <circle cx="8" cy="8" r="6.5"/>
   <path d="M5.8 6.2a2.2 2.2 0 0 1 4.3.7c0 1.5-2.1 1.8-2.1 3.1"/>

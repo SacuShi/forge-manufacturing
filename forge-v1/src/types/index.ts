@@ -46,6 +46,15 @@ export interface MarketItem {
   volumeSource?: 'hub' | 'jita' | null;
   /** v1.20 — liquidity classification from the precompute: 'low_volume' | 'contract_only' | 'extreme_margin' | 'no_buy_orders' | 'suspicious_spread' | null (liquid) */
   liquidityRisk?: string | null;
+  /** The blueprint you own for this item (an original if you have one, else your best copy) */
+  blueprintId?: number;
+  /** The estimate's material cost and build time, which your figures are scaled from */
+  matCost?: number;
+  buildSeconds?: number;
+  bpMe?: number;
+  bpTe?: number;
+  /** True once profit, margin, ISK/hr and build time are worked out from that blueprint and your skills */
+  yourFigures?: boolean;
   /** v1.7 — haul cost for 1 finished unit (goods-out leg) */
   haulCostPerUnit?: number;
   /** v1.7 — effective ISK/m³ for the goods-out leg */
@@ -871,7 +880,19 @@ export interface CorpJobsResponse {
 }
 
 /** Full response from POST /api/true-cost */
+/** Building a batch compared with buying the same units at the sell hub and hauling them in. */
+export interface MakeOrBuy {
+  units:         number;
+  make:          { goods: number; haul: number; total: number };
+  buy:           { goods: number; haul: number; total: number; from_jita: boolean };
+  verdict:       'make' | 'buy';
+  saves:         number;
+  used_in:       string[];
+  haul_included: boolean;
+}
+
 export interface TrueCostResponse {
+  make_or_buy?:        MakeOrBuy | null;
   product_id:          number;
   runs:                number;
   sell_price:          number;

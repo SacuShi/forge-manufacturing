@@ -1,5 +1,5 @@
 /**
- * The "Reactions" part of ⚙ Mfg Setup: the refinery (Athanor / Tatara), its system, its tax and up to 3 reactor rigs.
+ * The "Reactions" part of ⚙ One-Time Setup: the refinery (Athanor / Tatara), its system, its tax and up to 3 reactor rigs.
  * Reactions run in refineries, not engineering complexes, so this is a separate, optional setup. Leave it empty and
  * FORGE counts only the Reactions skill (as before). Rig names, values and sizes come from CCP's data via
  * /api/industry-rigs — nothing is hand-typed here.

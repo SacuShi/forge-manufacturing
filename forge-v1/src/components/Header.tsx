@@ -7,11 +7,9 @@
  *     [☰ menu btn (mobile only)]  [◈ FORGE logo]  [F.O.R.G.E. AI toggle]
  *
  *   RIGHT:
- *     [Source: ◎ <hub>]  [Market: ◎ <hub>]  [⚙ Mfg Setup]  [☀/🌙]  [Character pill]  [Logout]
+ *     [Mfg Location: <system> → One-Time Setup]  [☀/🌙]  [Character pill]  [Logout]
  *
- * v1.3.0: Two MarketSelector dropdowns — Source (material purchase hub) and
- * Market (sell hub). They are independent: Source defaults to Jita and is
- * persisted in localStorage; Market drives the Market Opportunities table.
+ *   The buy / sell hub selectors live on the pages that use them (HubBar).
  *
  * Security:
  *   - Portrait URL uses numeric characterId only.
@@ -19,8 +17,7 @@
  */
 
 import type { FC } from 'react';
-import type { CharacterInfo, Market } from '../types';
-import { MarketSelector } from './MarketSelector';
+import type { CharacterInfo } from '../types';
 import forgeLogo from '../assets/forge-logo.png';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -31,11 +28,6 @@ interface HeaderProps {
   theme:                 string;
   font:                  string;
   fontSize:              string;
-  /** Sell hub — drives Market Opportunities table and sell-price calculations */
-  selectedMarket:        Market;
-  regionLoading:         boolean;
-  /** Source hub — where raw materials are purchased */
-  selectedSourceMarket:  Market;
   /**
    * Name of the manufacturing solar system saved in Industry Settings.
    * Null when the user hasn't configured a system yet.
@@ -48,10 +40,7 @@ interface HeaderProps {
   onFontChange:          (font: string) => void;
   onFontSizeChange:      (size: string) => void;
   onLogout:              () => void;
-  onMarketChange:        (market: Market) => void;
-  onSourceMarketChange:  (market: Market) => void;
   onOpenSettings:        () => void;
-  canDockKeestar:        boolean;
 }
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -66,9 +55,6 @@ const Header: FC<HeaderProps> = ({
   theme,
   font,
   fontSize,
-  selectedMarket,
-  regionLoading,
-  selectedSourceMarket,
   mfgSystemName,
   onToggleChat,
   onMenuToggle,
@@ -76,10 +62,7 @@ const Header: FC<HeaderProps> = ({
   onFontChange,
   onFontSizeChange,
   onLogout,
-  onMarketChange,
-  onSourceMarketChange,
   onOpenSettings,
-  canDockKeestar,
 }) => {
   const portraitUrl = `${PORTRAIT_BASE}/${character.characterId}/portrait?size=32`;
 
@@ -130,55 +113,18 @@ const Header: FC<HeaderProps> = ({
       {/* ── Right group ─────────────────────────────────────────────────────── */}
       <div className="header-right">
 
-        {/* ── Hub selectors ───────────────────────────────────────────────
-             Source = where materials are purchased (default Jita)
-             Market = where finished goods are sold (drives the table)      */}
-        <div className="market-selector-group"
-             title="Materials: where you buy ingredients · Market: where you sell finished goods">
-          <MarketSelector
-            label="Buy in"
-            ariaLabel="Materials procurement hub"
-            selectedMarket={selectedSourceMarket}
-            onMarketChange={onSourceMarketChange}
-            hideKeestar={!canDockKeestar}
-          />
-          <MarketSelector
-            label="Sell at"
-            ariaLabel="Sell market hub"
-            selectedMarket={selectedMarket}
-            onMarketChange={onMarketChange}
-            loading={regionLoading}
-            hideKeestar={!canDockKeestar}
-          />
-        </div>
-
-        {/* ── Manufacturing location display ──────────────────────────────
-             Read-only indicator of the system saved in Industry Settings.
-             Clicking the adjacent ⚙ Mfg Setup button lets the user change it. */}
-        <div
+        {/* Manufacturing location: always visible, and the way into One-Time Setup */}
+        <button
+          type="button"
           className="mfg-location-display"
-          title={mfgSystemName
-            ? `Manufacturing location: ${mfgSystemName} — click ⚙ Mfg Setup to change`
-            : 'No manufacturing system configured — click ⚙ Mfg Setup to set one'}
-          aria-label={mfgSystemName
-            ? `Manufacturing location: ${mfgSystemName}`
-            : 'Manufacturing location: not configured'}
+          onClick={onOpenSettings}
+          title="Open One-Time Setup"
+          aria-label={`Manufacturing location: ${mfgSystemName ?? 'not configured'}. Open One-Time Setup`}
         >
           <span className="mfg-location-label">Mfg Location:</span>
           <span className={`mfg-location-value${mfgSystemName ? '' : ' mfg-location-unset'}`}>
             {mfgSystemName ?? 'Not set'}
           </span>
-        </div>
-
-        {/* Manufacturing setup — opens IndustrySettings modal */}
-        <button
-          type="button"
-          className="settings-btn"
-          onClick={onOpenSettings}
-          title="Configure your manufacturing system, structure type, rigs and facility tax for accurate True Profit"
-          aria-label="Open manufacturing setup"
-        >
-          ⚙ Mfg Setup
         </button>
 
         {/* Display controls — theme + font */}

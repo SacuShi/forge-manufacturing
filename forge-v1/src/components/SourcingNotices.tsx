@@ -32,7 +32,7 @@ const SourcingNotices: FC<SourcingNoticesProps> = ({ apiDetail, displayName, ite
                 <button type="button" onClick={() => onOpenSettings('haulage')}
                   style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit',
                            textDecoration: 'underline', cursor: 'pointer' }}>
-                  ⚙ Mfg Setup → Haulage
+                  ⚙ One-Time Setup → Haulage
                 </button>
               );
               const notes: ReactElement[] = [];
