@@ -7,6 +7,7 @@ const express = require('express');
 const fetch = require('node-fetch');
 const config = require('../lib/config');
 const logger = require('../lib/logger');
+const { readSsoReply } = require('../lib/eve-sso');
 const security = require('../forge-security');
 const { dbAll, dbGet, dbRun } = require('../lib/db');
 const { esiFetch } = require('../lib/esi');
@@ -113,7 +114,7 @@ router.post('/api/corp/setup', security.adminLimiter, async (req, res) => {
       body: `grant_type=authorization_code&code=${encodeURIComponent(String(code))}&redirect_uri=${encodeURIComponent(redirect_uri)}`,
     });
 
-    const tokenData = await tokenRes.json();
+    const tokenData = await readSsoReply(tokenRes);
     if (!tokenRes.ok) {
       return res.status(400).json({ error: tokenData.error_description || 'Token exchange failed' });
     }

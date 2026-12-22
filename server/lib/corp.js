@@ -4,6 +4,7 @@
 
 const config = require('./config');
 const logger = require('./logger');
+const { readSsoReply } = require('./eve-sso');
 const { dbGet, dbRun } = require('./db');
 const { esiFetch } = require('./esi');
 const { getCached, setCached } = require('./cache');
@@ -40,7 +41,7 @@ async function refreshCorpAccessToken(corpId) {
     body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`,
   });
 
-  const data = await res.json();
+  const data = await readSsoReply(res);
   if (!res.ok) {
     throw new Error(`Token refresh failed: ${data.error_description || data.error || res.status}`);
   }

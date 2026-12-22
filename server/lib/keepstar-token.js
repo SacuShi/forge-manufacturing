@@ -5,6 +5,7 @@
 const fetch = require('node-fetch');
 const config = require('./config');
 const logger = require('./logger');
+const { readSsoReply } = require('./eve-sso');
 const { dbAll, dbGet, dbRun } = require('./db');
 const { encryptToken, decryptToken } = require('./token-crypto');
 const { KEEPSTAR_STRUCTURE_ID, KEEPSTAR_REGION_ID } = require('./hubs');
@@ -79,7 +80,7 @@ async function refreshStructureToken(structureId) {
     headers: { 'Authorization': authHdr, 'Content-Type': 'application/x-www-form-urlencoded', 'Host': 'login.eveonline.com' },
     body:    `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`,
   });
-  const data = await res.json();
+  const data = await readSsoReply(res);
   if (!res.ok || !data.access_token) {
     logger.error(`[KS poll] Token refresh failed (${res.status}):`, data.error_description || data.error);
     return null;

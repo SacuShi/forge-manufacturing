@@ -15,7 +15,8 @@ beforeAll(async () => {
   // Replace node-fetch BEFORE the library loads it, so nothing leaves the machine.
   const fakeFetch = async (url, opts) => {
     requests.push({ url, opts });
-    return { status: 200, ok: true, headers: { get: () => null }, json: async () => ({ access_token: 'new-access', refresh_token: 'rotated-refresh' }) };
+    const body = { access_token: 'new-access', refresh_token: 'rotated-refresh' };
+    return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
   };
   const fetchPath = require.resolve('node-fetch');
   require.cache[fetchPath] = { id: fetchPath, filename: fetchPath, loaded: true, exports: fakeFetch };

@@ -4,6 +4,7 @@
 
 const express = require('express');
 const logger = require('../lib/logger');
+const { readSsoReply } = require('../lib/eve-sso');
 const security = require('../forge-security');
 const crypto = require('crypto'); // built-in
 const fetch = require('node-fetch');
@@ -101,7 +102,7 @@ router.get('/api/ks-test-callback', async (req, res) => {
       headers: { 'Authorization': authHdr, 'Content-Type': 'application/x-www-form-urlencoded', 'Host': 'login.eveonline.com' },
       body:    `grant_type=authorization_code&code=${encodeURIComponent(code)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
     });
-    const tokenData = await tokenRes.json();
+    const tokenData = await readSsoReply(tokenRes);
     if (!tokenRes.ok || !tokenData.refresh_token) {
       return res.status(400).json({ error: `Token exchange failed: ${tokenData.error_description || tokenData.error || tokenRes.status}` });
     }
