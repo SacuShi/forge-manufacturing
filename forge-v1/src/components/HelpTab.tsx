@@ -275,7 +275,7 @@ const HelpTab: FC = () => (
           materials, components included, at the hub. That is the same assumption True Profit starts from, so the two agree.</li>
         <li style={S.li}><strong>Rows marked <em>Your BP</em></strong> use your own blueprint&apos;s ME and TE, your skills, structure
           and rigs. All other rows assume an unresearched blueprint.</li>
-        <li style={S.li}><strong>Rows marked <em>your build choices</em></strong> include components you ticked to build yourself
+        <li style={S.li}><strong>Rows marked <em>your build choices</em></strong> include components you set to Build yourself
           (see below). Hover the marker to see which ones. Their build time is added to the hours behind ISK/hr.</li>
         <li style={S.li}><strong>Profit/run</strong>: sale price minus materials, for everything one run makes.</li>
         <li style={S.li}><strong>Margin %</strong>: profit as a share of the sale price. Higher means more room if prices drop.</li>
@@ -287,11 +287,11 @@ const HelpTab: FC = () => (
 
       <p style={S.p}><strong>Build it or buy it, component by component:</strong></p>
       <ul style={S.ul}>
-        <li style={S.li}>In an item&apos;s materials list, every component you hold a blueprint for has a small <strong>buy / build</strong>
-          tick box. Hover it to see what one unit costs to buy at the hub and to build. Without a blueprint it is greyed out
+        <li style={S.li}>In an item&apos;s materials list, every component you hold a blueprint for has a small <strong>Buy | Build</strong>
+          switch (Buy is lit in blue by default, Build in amber). Hover it to see what one unit costs to buy at the hub and to build. Without a blueprint it is greyed out
           (&quot;no blueprint&quot;) and the component is bought.</li>
-        <li style={S.li}>Tick <em>build</em> and that component&apos;s own materials, its job fee and its build time count instead of its
-          price. Open the <strong>▸ chain</strong> to tick the components inside it too, as deep as it goes.</li>
+        <li style={S.li}>Switch to <em>Build</em> and that component&apos;s own materials, its job fee and its build time count instead of its
+          price. Open the <strong>▸ chain</strong> to switch the components inside it too, as deep as it goes.</li>
         <li style={S.li}>It uses <strong>your blueprint&apos;s ME and TE</strong> for that component (ME 0 if it is unresearched), your skills and
           your structure, and counts whole job runs.</li>
         <li style={S.li}>The choice is remembered <strong>per component, not per item</strong>: tick Photon Microprocessor once and it

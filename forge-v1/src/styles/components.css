@@ -5808,10 +5808,15 @@ tr:hover .ticker-pin-btn,
 
 .your-bp-note { display: block; font-size: 10px; color: var(--color-accent-primary); }
 .your-build-note { color: var(--color-text-secondary); font-style: italic; cursor: help; }
-.build-choice { flex-shrink: 0; margin-right: 4px; display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 10px; color: var(--color-text-secondary); cursor: pointer; white-space: nowrap; }
-.build-choice input { margin: 0; cursor: pointer; }
-.build-choice-off { opacity: 0.55; cursor: not-allowed; }
-.build-choice-off input { cursor: not-allowed; }
+/* Buy | Build switch: the chosen side lights up with a soft glow, the other dims. Buy = baby blue, Build = amber. */
+.build-switch { flex-shrink: 0; display: inline-flex; margin: 0 4px 0 6px; border: 1px solid var(--color-border); border-radius: 999px; overflow: hidden; }
+.bs-opt { font: inherit; font-size: 10px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 9px; background: transparent; border: 0;
+  color: var(--color-text-tertiary); opacity: 0.55; cursor: pointer; transition: opacity .15s, background .15s, box-shadow .15s; }
+.bs-opt:hover:not(:disabled):not([aria-pressed='true']) { opacity: 0.85; }
+.bs-opt:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.bs-buy[aria-pressed='true']   { opacity: 1; color: #89cff0; background: rgba(137, 207, 240, 0.16); box-shadow: 0 0 8px rgba(137, 207, 240, 0.55); }
+.bs-build[aria-pressed='true'] { opacity: 1; color: #ffb000; background: rgba(255, 176, 0, 0.16);  box-shadow: 0 0 8px rgba(255, 176, 0, 0.55); }
+.bs-opt:disabled { cursor: not-allowed; opacity: 0.3; }
 .build-chain-note { font-size: 11px; line-height: 1.4; }
 
 /* Invention box: collapsed by default, a big heading that reads as a button */

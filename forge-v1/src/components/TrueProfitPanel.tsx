@@ -53,7 +53,7 @@ const BuildTimeTile: FC<{ trueCostData: TrueCostResponse }> = ({ trueCostData })
     `Applied: TE ${t.te_pct}%, Industry L${t.industry_level} (−${4 * t.industry_level}%), ` +
     `Adv. Industry L${t.advanced_industry_level} (−${3 * t.advanced_industry_level}%), structure TE −${t.structure_te_bonus_pct}%` +
     (t.mfg_implant ? `, ${t.mfg_implant.name} (−${t.mfg_implant.pct}%)` : ', no mfg-time implant') + '.\n' +
-    (chain > 0 ? `Plus ${formatBuildTime(chain)} building the components you ticked: ${formatBuildTime(total)} in all.\n` : '') +
+    (chain > 0 ? `Plus ${formatBuildTime(chain)} building the components you set to Build: ${formatBuildTime(total)} in all.\n` : '') +
     'ISK/hr = True Profit ÷ build hours' + (chain > 0 ? ' (the whole chain).' : '.') +
     (t.reproc_implant ? `\nAlso plugged in: ${t.reproc_implant.name} (+${t.reproc_implant.pct}% reprocessing).` : '');
   return (
@@ -211,7 +211,7 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
                 {trueCostData.build_chain.built.map((b) => `${b.name} ×${b.units.toLocaleString()} (${b.runs.toLocaleString()} run${b.runs === 1 ? '' : 's'}, ME ${b.me})`).join(' · ')}.
                 {' '}Their materials, job fees ({formatISK(trueCostData.build_chain.job_fees)}) and build time are counted;
                 {' '}<strong>every other component is bought</strong>.
-                {trueCostData.build_chain.ignored_ids.length > 0 && ` ${trueCostData.build_chain.ignored_ids.length} ticked component(s) have no blueprint of yours and stay bought.`}
+                {trueCostData.build_chain.ignored_ids.length > 0 && ` ${trueCostData.build_chain.ignored_ids.length} component(s) set to Build have no blueprint of yours and stay bought.`}
               </div>
             )}
 

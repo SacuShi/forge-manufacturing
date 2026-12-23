@@ -13,7 +13,7 @@ interface BuildToggleProps {
 }
 
 /**
- * "I build this": every component is BOUGHT unless ticked here. The choice is remembered for this component (not this
+ * Buy | Build switch: every component is BOUGHT unless switched to Build here. The choice is remembered for this component (not this
  * item) in this browser, and applies to True Profit and the lists for every item that uses it.
  */
 export const BuildToggle: FC<BuildToggleProps> = ({ typeId, name, owned, buy, build }) => {
@@ -24,22 +24,23 @@ export const BuildToggle: FC<BuildToggleProps> = ({ typeId, name, owned, buy, bu
     : '';
   const title = !owned
     ? `No blueprint — you don't hold a blueprint for ${name}, so it is bought.`
-    : `${hint}Tick to build ${name} yourself: its materials, job fee and build time then count in True Profit and the lists, for every item that uses it. Unticked = buy (hub).`;
+    : `${hint}Choose Build to make ${name} yourself: its materials, job fee and build time then count in True Profit and the lists, for every item that uses it. Buy (the default) purchases it at the hub.`;
   return (
-    <label
-      className={`build-choice${owned ? '' : ' build-choice-off'}`}
+    <span
+      className={`build-switch${owned ? '' : ' build-switch-off'}`}
+      role="group"
+      aria-label={`${name}: buy or build`}
       title={title}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={!owned}
-        aria-label={owned ? `Build ${name} yourself instead of buying it` : `${name}: no blueprint, so it is bought`}
-        onChange={(e) => choices.set(typeId, e.target.checked)}
-      />
-      {owned ? (checked ? 'build' : 'buy') : 'no BP'}
-    </label>
+      <button type="button" className="bs-opt bs-buy" aria-pressed={!checked} onClick={() => choices.set(typeId, false)}>
+        Buy
+      </button>
+      <button type="button" className="bs-opt bs-build" aria-pressed={checked} disabled={!owned}
+        onClick={() => choices.set(typeId, true)}>
+        Build
+      </button>
+    </span>
   );
 };

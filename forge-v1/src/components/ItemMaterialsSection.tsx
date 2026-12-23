@@ -41,7 +41,7 @@ interface ItemMaterialsSectionProps {
 }
 
 const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, blueprints, buyFor, copiedShortfall, copyShortfall, detailLoading, displayRuns, expandedChains, interHubContext, inventionDecryptorType, isJita, itemNames, marketLabel, materialMarketName, materialRegionId, meFactor, missing, onInventionDecryptorChange, onSelectItem, ownedProductTypeIds, selectedMarket, setStockCheckOpen, stockCheck, stockCheckOpen, toggleChain, trueCostData, walletISK }) => {
-  // Per-unit buy-vs-build hints for the tick boxes (the same one-level breakdown the chain tree uses).
+  // Per-unit buy-vs-build hints for the Buy | Build switches (the same one-level breakdown the chain tree uses).
   const hintFor = useMaterialBreakdown(trueCostData?.product_id ?? null, selectedMarket.id, blueprints).data;
   const hintOf = (id: number) => hintFor?.materials.find((m) => m.materialId === id);
   // The Invention box starts collapsed for every item; opening it applies to the item on screen only.
