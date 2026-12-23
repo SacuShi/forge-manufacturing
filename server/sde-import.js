@@ -432,6 +432,13 @@ async function ensureAllBlueprintItems(typesData) {
 // clothing, SKINs, SKINR components, implants, boosters, LP store items, etc.
 // Uses INSERT OR IGNORE so existing entries (with correct names) are never clobbered.
 
+// Dogma attribute 790 (reprocessingSkillType) names the ore/ice processing skill that lifts an item's refining yield.
+function reprocessSkillId(type) {
+  const a = type.dogma_attributes?.['790'] ?? type.dogma_attributes?.[790];
+  const v = a && typeof a === 'object' ? a.value : a;
+  return Number.isInteger(v) && v > 0 ? v : null;
+}
+
 async function importAllTypes(typesData) {
   console.log('\n═══ Step 6: bulk import all types from types.json ═══');
 
@@ -464,13 +471,14 @@ async function importAllTypes(typesData) {
       const packagedVolume = type.packaged_volume ?? type.volume ?? null;
       try {
         const r = await dbRun(
-          `INSERT INTO items (type_id, name, meta_level, packaged_volume, portion_size) VALUES (?, ?, ?, ?, ?)
+          `INSERT INTO items (type_id, name, meta_level, packaged_volume, portion_size, reprocess_skill_id) VALUES (?, ?, ?, ?, ?, ?)
            ON CONFLICT(type_id) DO UPDATE SET
              name             = CASE WHEN excluded.name IS NOT NULL THEN excluded.name ELSE name END,
              meta_level       = excluded.meta_level,
              packaged_volume  = excluded.packaged_volume,
-             portion_size     = excluded.portion_size`,
-          [type.type_id, name, metaLevel, packagedVolume, type.portion_size ?? null]
+             portion_size     = excluded.portion_size,
+             reprocess_skill_id = excluded.reprocess_skill_id`,
+          [type.type_id, name, metaLevel, packagedVolume, type.portion_size ?? null, reprocessSkillId(type)]
         );
         if (r.changes === 1) inserted++;
         else updated++;
@@ -490,6 +498,7 @@ async function importAllTypes(typesData) {
 
 async function ensureReprocessSchema() {
   try { await dbRun('ALTER TABLE items ADD COLUMN portion_size INTEGER DEFAULT NULL'); } catch (_) {}
+  try { await dbRun('ALTER TABLE items ADD COLUMN reprocess_skill_id INTEGER DEFAULT NULL'); } catch (_) {}
   await dbRun(`CREATE TABLE IF NOT EXISTS item_reprocess (
     type_id INTEGER NOT NULL, material_id INTEGER NOT NULL, quantity INTEGER NOT NULL, PRIMARY KEY (type_id, material_id))`);
 }

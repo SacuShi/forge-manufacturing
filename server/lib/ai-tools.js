@@ -43,7 +43,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
     return out.sort((a, b) => (b[sortCol] ?? -Infinity) - (a[sortCol] ?? -Infinity));
   }
 
-  async function executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets, buildIds = [] }) {
+  async function executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets, buildIds = [], skills, implants }) {
     let toolResult;
     const AI_MINE_NOTE = mineNote(buildIds);
 
@@ -785,7 +785,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
         }
 
         case "get_item_info":
-          toolResult = await itemFacts(dbAll, toolUse.input).catch((err) => ({ error: `Item lookup failed: ${err.message}` }));
+          toolResult = await itemFacts(dbAll, toolUse.input, { skills, implants }).catch((err) => ({ error: `Item lookup failed: ${err.message}` }));
           break;
 
         case "get_station_trading_scan": {

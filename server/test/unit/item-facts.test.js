@@ -21,9 +21,11 @@ const ITEMS = [
 const ICE = [[16272, 69], [16273, 35], [16275, 1], [17887, 414]];
 
 beforeAll(async () => {
-  await run('CREATE TABLE items (type_id INTEGER PRIMARY KEY, name TEXT, packaged_volume REAL, portion_size INTEGER)');
+  await run('CREATE TABLE items (type_id INTEGER PRIMARY KEY, name TEXT, packaged_volume REAL, portion_size INTEGER, reprocess_skill_id INTEGER)');
   await run('CREATE TABLE item_reprocess (type_id INT, material_id INT, quantity INT, PRIMARY KEY (type_id, material_id))');
-  for (const i of ITEMS) await run('INSERT INTO items VALUES (?,?,?,?)', i);
+  const SKILL = { 16264: 18025, 28433: 18025, 1230: 60377, 28430: 60377 };   // Ice Processing / Simple Ore Processing
+  for (const i of ITEMS) await run('INSERT INTO items VALUES (?,?,?,?,?)', [...i, SKILL[i[0]] ?? null]);
+  await run("INSERT INTO items VALUES (18025,'Ice Processing',0.01,1,NULL), (60377,'Simple Ore Processing',0.01,1,NULL)");
   for (const id of [16264, 28433]) for (const [m, q] of ICE) await run('INSERT INTO item_reprocess VALUES (?,?,?)', [id, m, q]);
   for (const id of [1230, 28430]) await run('INSERT INTO item_reprocess VALUES (?,?,?)', [id, 34, 400]);
 });
@@ -73,6 +75,47 @@ describe('itemFacts', () => {
     expect(ice.reprocessing).toBeUndefined();
   });
 });
+
+describe('refining yield from the pilot\'s skills', () => {
+  const pilot = (R, Re, Op, skillId, implants = []) => ({
+    skills: [{ skill_id: 3385, active_skill_level: R }, { skill_id: 3389, active_skill_level: Re }, { skill_id: skillId, active_skill_level: Op }],
+    implants,
+  });
+  const yieldOf = async (name, p, extra = {}) => (await itemFacts(dbAll, { name, ...extra }, p)).items[0].reprocessing;
+
+  it('matches the published numbers: 63.25% (R5, Re5, ore 0) and 69.575% (all 5) at a 50% plant', async () => {
+    expect((await yieldOf('Veldspar', pilot(5, 5, 0, 60377))).yield_pct).toBe(63.25);
+    expect((await yieldOf('Veldspar', pilot(5, 5, 5, 60377))).yield_pct).toBe(69.58);
+  });
+
+  it('uses the ore or ice skill that belongs to the item, and shows what it used', async () => {
+    const r = await yieldOf('Blue Ice', pilot(4, 3, 2, 18025));
+    expect(r.yield_pct).toBe(round2(50 * 1.12 * 1.06 * 1.04));
+    expect(r.yield_basis.skills_used).toEqual({ Reprocessing: 4, 'Reprocessing Efficiency': 3, 'Ice Processing': 2 });
+    expect(r.yield_basis.facility_assumed).toMatch(/NPC station/);
+  });
+
+  it('a perfect pilot in a T2-rigged nullsec Tatara with an RX-804 is 90.63%', async () => {
+    const r = await yieldOf('Veldspar', pilot(5, 5, 5, 60377, [27174]), { facility: 'tatara', rig: 't2', security: 'null' });
+    expect(r.yield_pct).toBe(90.63);
+  });
+
+  it('applies the structure bonus but not the security bonus when there is no rig', async () => {
+    expect((await yieldOf('Veldspar', pilot(0, 0, 0, 60377), { facility: 'athanor', security: 'null' })).yield_pct).toBe(51);
+  });
+
+  it('a pilot with no skills trained gets the plain 50%', async () => {
+    expect((await yieldOf('Veldspar', pilot(0, 0, 0, 60377))).yield_pct).toBe(50);
+  });
+
+  it('a yield the pilot states wins over the computed one, and without a pilot it stays at the 100% base', async () => {
+    expect((await yieldOf('Veldspar', pilot(5, 5, 5, 60377), { yield_pct: 80 })).yield_pct).toBe(80);
+    const none = await yieldOf('Veldspar', undefined);
+    expect(none.yield_pct).toBe(100);
+    expect(none.yield_basis.source).toMatch(/no pilot skills/);
+  });
+});
+const round2 = (n) => Number(n.toFixed(2));
 
 describe('auditGameData', () => {
   const types = {

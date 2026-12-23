@@ -249,6 +249,7 @@ async function runMigrations() {
 
   // Reprocessing outputs from the game data (filled by sde-import.js): what one batch of an item turns into, at 100% yield.
   await addColumn('items', 'portion_size INTEGER DEFAULT NULL');
+  await addColumn('items', 'reprocess_skill_id INTEGER DEFAULT NULL');   // the ore/ice processing skill that improves this item's yield
   await dbRun(`CREATE TABLE IF NOT EXISTS item_reprocess (
     type_id     INTEGER NOT NULL,
     material_id INTEGER NOT NULL,
