@@ -243,7 +243,7 @@ router.post('/api/ai-chat',
       for (const toolUse of toolUses) {
         logger.info(`  → ${toolUse.name}(${JSON.stringify(toolUse.input).substring(0, 100)}...)`);
 
-        const toolResult = await executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets, buildIds, skills, implants });
+        const toolResult = await executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets, buildIds });
 
         toolResults.push({
           type: "tool_result",

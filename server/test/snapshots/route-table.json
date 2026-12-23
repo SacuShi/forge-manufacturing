@@ -45,6 +45,8 @@
     "GET /api/pi/market  [3 handlers]",
     "GET /api/prices/:regionId  [2 handlers]",
     "GET /api/push/vapid-public-key  [1 handlers]",
+    "GET /api/refining-setup  [3 handlers]",
+    "GET /api/refining/item/:typeId  [3 handlers]",
     "GET /api/remember/list  [3 handlers]",
     "GET /api/remember/status  [3 handlers]",
     "GET /api/resolve-structures  [3 handlers]",
@@ -91,6 +93,7 @@
     "POST /api/push/sync-jobs  [3 handlers]",
     "POST /api/push/unsubscribe  [3 handlers]",
     "POST /api/queue-planner  [3 handlers]",
+    "POST /api/refining-setup  [3 handlers]",
     "POST /api/remember/forget  [3 handlers]",
     "POST /api/remember/restore  [3 handlers]",
     "POST /api/remember/status  [3 handlers]",
@@ -131,11 +134,11 @@
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 103
+      "routesBefore": 106
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 103
+      "routesBefore": 106
     }
   ],
   "orderMatters": []

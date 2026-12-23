@@ -53,6 +53,13 @@ export const CASES = [
   { route: 'POST /api/remember/restore', url: '/api/remember/restore', body: { characterIds: [] } },
   { route: 'POST /api/remember/forget', url: '/api/remember/forget', body: { all: true } },
 
+  // --- refining setup
+  { route: 'GET /api/refining-setup', url: '/api/refining-setup' },
+  { route: 'POST /api/refining-setup', url: '/api/refining-setup', body: { facilities: [{ kind: 'npc', name: 'Jita 4-4', plant_pct: 50 }], default_index: 0 } },
+  { route: 'POST /api/refining-setup', url: '/api/refining-setup', body: { facilities: 'x' }, label: 'facilities not a list' },
+  { route: 'GET /api/refining/item/:typeId', url: `/api/refining/item/${U.TRIT}` },
+  { route: 'GET /api/refining/item/:typeId', url: '/api/refining/item/abc', label: 'bad type id' },
+
   // --- industry settings
   { route: 'GET /api/industry-settings', url: '/api/industry-settings' },
   { route: 'POST /api/industry-settings', url: '/api/industry-settings', body: { system_id: U.JITA_SYSTEM, system_name: 'Jita', structure_type_id: null, rig_ids: [], facility_tax: 0 } },

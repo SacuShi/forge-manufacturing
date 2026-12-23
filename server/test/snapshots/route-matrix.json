@@ -2892,6 +2892,309 @@
    }
   }
  },
+ "GET /api/refining-setup": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "default_index": "number",
+    "facilities": "array(empty)",
+    "max_locations": "number",
+    "refiner_character_id": "null",
+    "refiner_name": "null",
+    "rigs": {
+     "46633": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     },
+     "46634": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     },
+     "46635": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     },
+     "46636": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     },
+     "46637": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     },
+     "46638": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     },
+     "46639": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     },
+     "46640": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     },
+     "46641": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     },
+     "46642": {
+      "classes": {
+       "array": [
+        "string"
+       ]
+      },
+      "group": "number",
+      "name": "string",
+      "rigPct": "number",
+      "sec": {
+       "hi": "number",
+       "low": "number",
+       "null": "number"
+      },
+      "size": "string"
+     }
+    },
+    "structures": {
+     "35825": {
+      "bonusPct": "number",
+      "name": "string",
+      "size": "string"
+     },
+     "35826": {
+      "bonusPct": "number",
+      "name": "string",
+      "size": "string"
+     },
+     "35827": {
+      "bonusPct": "number",
+      "name": "string",
+      "size": "string"
+     },
+     "35832": {
+      "bonusPct": "number",
+      "name": "string",
+      "size": "string"
+     },
+     "35833": {
+      "bonusPct": "number",
+      "name": "string",
+      "size": "string"
+     },
+     "35834": {
+      "bonusPct": "number",
+      "name": "string",
+      "size": "string"
+     },
+     "35835": {
+      "bonusPct": "number",
+      "name": "string",
+      "size": "string"
+     },
+     "35836": {
+      "bonusPct": "number",
+      "name": "string",
+      "size": "string"
+     }
+    }
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
+ "POST /api/refining-setup": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "default_index": "number",
+    "facilities": {
+     "array": [
+      {
+       "kind": "string",
+       "name": "string",
+       "plant_pct": "number",
+       "system_id": "null",
+       "system_name": "null",
+       "tax_pct": "number"
+      }
+     ]
+    },
+    "ok": "boolean",
+    "refiner_character_id": "null",
+    "refiner_name": "null"
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
+ "POST /api/refining-setup  (facilities not a list)": {
+  "signedIn": {
+   "status": 400,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
+ "GET /api/refining/item/:typeId": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "refinable": "boolean"
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
+ "GET /api/refining/item/:typeId  (bad type id)": {
+  "signedIn": {
+   "status": 400,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
  "GET /api/industry-settings": {
   "signedIn": {
    "status": 200,

@@ -94,11 +94,6 @@ async function buildPlayerContext({ blueprints, assets, wallet, jobs, skills, to
     + (skillLevelMap[16596] || 0) * 16
     + (skillLevelMap[18580] || 0) * 32;
   const txTaxRate = (7.5 * (1 - 0.11 * (skillLevelMap[16622] || 0))).toFixed(2);
-  // Station base yield is 50% (EVE University "Reprocessing"); × Reprocessing 3%/lvl × Reprocessing Efficiency 2%/lvl.
-  // Ore-specific processing skills, implants and structure rigs add more and are not included here.
-  const reprYield = (skillLevelMap[3385] || skillLevelMap[3389])
-    ? (50 * (1 + 0.03 * (skillLevelMap[3385] || 0)) * (1 + 0.02 * (skillLevelMap[3389] || 0))).toFixed(1)
-    : null;
   const piPlanets = 1 + (skillLevelMap[2495] || 0);
 
   const derivedLines = [
@@ -107,7 +102,6 @@ async function buildPlayerContext({ blueprints, assets, wallet, jobs, skills, to
     `research slots: ${concurrentResSlots}`,
     maxMarketOrders !== 5 ? `max market orders: ${maxMarketOrders}` : null,
     `sales tax rate: ${txTaxRate}% (half that at Amarr EFA until 10 May 2027)`,
-    reprYield ? `ore reprocessing yield at an NPC station (base 50% + Reprocessing skills, before ore-specific skills/implants): ${reprYield}%` : null,
     (skillLevelMap[2495] || 0) > 0 ? `PI planets: ${piPlanets}` : null,
   ].filter(Boolean).join(', ');
 

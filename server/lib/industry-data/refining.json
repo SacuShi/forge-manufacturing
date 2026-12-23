@@ -1,0 +1,218 @@
+{
+  "servicePct": 50,
+  "structures": {
+    "35825": {
+      "name": "Raitaru",
+      "size": "M",
+      "bonusPct": 0
+    },
+    "35826": {
+      "name": "Azbel",
+      "size": "L",
+      "bonusPct": 0
+    },
+    "35827": {
+      "name": "Sotiyo",
+      "size": "XL",
+      "bonusPct": 0
+    },
+    "35832": {
+      "name": "Astrahus",
+      "size": "M",
+      "bonusPct": 0
+    },
+    "35833": {
+      "name": "Fortizar",
+      "size": "L",
+      "bonusPct": 0
+    },
+    "35834": {
+      "name": "Keepstar",
+      "size": "XL",
+      "bonusPct": 0
+    },
+    "35835": {
+      "name": "Athanor",
+      "size": "M",
+      "bonusPct": 2
+    },
+    "35836": {
+      "name": "Tatara",
+      "size": "L",
+      "bonusPct": 5.5
+    }
+  },
+  "rigs": {
+    "46633": {
+      "name": "Standup M-Set Asteroid Ore Grading Processor I",
+      "size": "M",
+      "group": 1941,
+      "classes": [
+        "asteroid"
+      ],
+      "rigPct": 1,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    },
+    "46634": {
+      "name": "Standup M-Set Asteroid Ore Grading Processor II",
+      "size": "M",
+      "group": 1941,
+      "classes": [
+        "asteroid"
+      ],
+      "rigPct": 3,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    },
+    "46635": {
+      "name": "Standup M-Set Ice Grading Processor I",
+      "size": "M",
+      "group": 1942,
+      "classes": [
+        "ice"
+      ],
+      "rigPct": 1,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    },
+    "46636": {
+      "name": "Standup M-Set Ice Grading Processor II",
+      "size": "M",
+      "group": 1942,
+      "classes": [
+        "ice"
+      ],
+      "rigPct": 3,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    },
+    "46637": {
+      "name": "Standup M-Set Moon Ore Grading Processor I",
+      "size": "M",
+      "group": 1943,
+      "classes": [
+        "moon"
+      ],
+      "rigPct": 1,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    },
+    "46638": {
+      "name": "Standup M-Set Moon Ore Grading Processor II",
+      "size": "M",
+      "group": 1943,
+      "classes": [
+        "moon"
+      ],
+      "rigPct": 3,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    },
+    "46639": {
+      "name": "Standup L-Set Reprocessing Monitor I",
+      "size": "L",
+      "group": 1944,
+      "classes": [
+        "asteroid",
+        "ice",
+        "moon"
+      ],
+      "rigPct": 1,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    },
+    "46640": {
+      "name": "Standup L-Set Reprocessing Monitor II",
+      "size": "L",
+      "group": 1944,
+      "classes": [
+        "asteroid",
+        "ice",
+        "moon"
+      ],
+      "rigPct": 3,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    },
+    "46641": {
+      "name": "Standup XL-Set Reprocessing Monitor I",
+      "size": "XL",
+      "group": 1945,
+      "classes": [
+        "asteroid",
+        "ice",
+        "moon"
+      ],
+      "rigPct": 1,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    },
+    "46642": {
+      "name": "Standup XL-Set Reprocessing Monitor II",
+      "size": "XL",
+      "group": 1945,
+      "classes": [
+        "asteroid",
+        "ice",
+        "moon"
+      ],
+      "rigPct": 3,
+      "sec": {
+        "hi": 1,
+        "low": 1.06,
+        "null": 1.12
+      }
+    }
+  },
+  "skills": {
+    "reprocessing": 3385,
+    "efficiency": 3389,
+    "classOf": {
+      "12189": "asteroid",
+      "12195": "asteroid",
+      "18025": "ice",
+      "46152": "moon",
+      "46153": "moon",
+      "46154": "moon",
+      "46155": "moon",
+      "46156": "moon",
+      "60377": "asteroid",
+      "60378": "asteroid",
+      "60379": "asteroid",
+      "60380": "asteroid"
+    }
+  },
+  "implants": {
+    "27169": 2,
+    "27174": 4,
+    "27175": 1
+  }
+}

@@ -257,6 +257,17 @@ async function runMigrations() {
     PRIMARY KEY (type_id, material_id)
   )`);
 
+  // Where each character refines (up to 5 saved locations, one the default) and which character does the refining. What the
+  // refining yield uses; nothing is assumed when it is empty. See lib/refining.js.
+  await dbRun(`CREATE TABLE IF NOT EXISTS character_refining_settings (
+    character_id         INTEGER PRIMARY KEY,
+    facilities           TEXT NOT NULL DEFAULT '[]',
+    default_index        INTEGER NOT NULL DEFAULT 0,
+    refiner_character_id INTEGER,
+    refiner_name         TEXT,
+    updated_at           TEXT
+  )`);
+
   // v1.7.2 migration: PI tier on items (P1–P4; populated by sde-import.js tagPiTiers step)
   await addColumn('items', 'pi_tier INTEGER DEFAULT NULL');
 

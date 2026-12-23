@@ -27,12 +27,12 @@ describe('AI player context', () => {
     expect(ctx).toContain('Crystallite Alloy ×5 [Reaction] (ready)');
     expect(ctx).not.toMatch(/undefined/);
   });
-  it('slot counts include the Advanced skills; reprocessing starts from the 50% station base', async () => {
+  it('slot counts include the Advanced skills, and no refining yield is ever put in the context (it comes from the saved refining setup)', async () => {
     const skills = [skill(3387, 5), skill(24625, 5), skill(45748, 4), skill(45749, 2), skill(3385, 5), skill(3389, 5)];
     const ctx = await buildPlayerContext({ ...base, jobs: [], skills });
     expect(ctx).toContain('Concurrent mfg jobs: 11');
     expect(ctx).toContain('concurrent reaction jobs: 7');
-    expect(ctx).toContain(`${(50 * 1.15 * 1.1).toFixed(1)}%`);
+    expect(ctx).not.toMatch(/reprocessing yield/i);
   });
 });
 
