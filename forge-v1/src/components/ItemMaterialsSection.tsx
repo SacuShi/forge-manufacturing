@@ -239,7 +239,7 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                     return (
                       <Fragment key={mat.materialId}>
                       <div
-                        className={`mat-row mat-row-clickable${ok ? ' mat-ok' : ' mat-bad'}`}
+                        className={`mat-row mat-row-clickable${ok ? ' mat-ok' : ' mat-bad'}${isChain ? ' mat-row-controls' : ''}`}
                         role="button"
                         tabIndex={0}
                         title={`Click to view market data for ${mat.name}`}
@@ -274,18 +274,6 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                         {/* Name + chain badge + PI tier badge */}
                         <span className="mat-name" style={{ flex: 1 }}>
                           {mat.name}
-                          {isChain && (
-                            <button type="button"
-                              title={isExpanded ? 'Collapse production chain' : 'Expand production chain'}
-                              onClick={(e) => { e.stopPropagation(); toggleChain(mat.materialId); }}
-                              className={`btn-reset btn-reset-inline mat-badge ${isOwned ? 'mat-badge-own' : 'mat-badge-chain'}`}>
-                              {isExpanded ? '▾' : '▸'} ⛓ {isOwned ? 'owned' : 'chain'}
-                            </button>
-                          )}
-                          {isChain && (
-                            <BuildToggle typeId={mat.materialId} name={mat.name} owned={isOwned}
-                              buy={hintOf(mat.materialId)?.buyPricePerUnit} build={hintOf(mat.materialId)?.mfgCostPerUnit} />
-                          )}
                           {mat.piTier && (
                             <span className="mat-badge mat-badge-pi">
                               PI·P{mat.piTier}
@@ -336,6 +324,20 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                           flexShrink: 0,
                           opacity: 0.6,
                         }}>▶</span>
+
+                        {/* Controls line: indented to the name, so the switches line up in one column */}
+                        {isChain && (
+                          <span className="build-line" onClick={(e) => e.stopPropagation()}>
+                            <button type="button"
+                              title={isExpanded ? 'Collapse production chain' : 'Expand production chain'}
+                              onClick={(e) => { e.stopPropagation(); toggleChain(mat.materialId); }}
+                              className={`btn-reset btn-reset-inline mat-badge ${isOwned ? 'mat-badge-own' : 'mat-badge-chain'}`}>
+                              {isExpanded ? '▾' : '▸'} ⛓ {isOwned ? 'owned' : 'chain'}
+                            </button>
+                            <BuildToggle typeId={mat.materialId} name={mat.name} owned={isOwned}
+                              buy={hintOf(mat.materialId)?.buyPricePerUnit} build={hintOf(mat.materialId)?.mfgCostPerUnit} />
+                          </span>
+                        )}
                       </div>
 
                       {/* Inline production-chain tree (lazy-loaded on badge click) */}

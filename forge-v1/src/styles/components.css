@@ -5808,6 +5808,13 @@ tr:hover .ticker-pin-btn,
 
 .your-bp-note { display: block; font-size: 10px; color: var(--color-accent-primary); }
 .your-build-note { color: var(--color-text-secondary); font-style: italic; cursor: help; }
+/* Controls line under a component's name: indented to the name so every switch sits in one column */
+.mat-row-controls { flex-wrap: wrap; }
+.build-line { flex: 0 0 100%; display: flex; align-items: center; gap: 6px; padding: 3px 0 1px 28px; }
+.build-line .mat-badge, .build-line .build-switch { margin: 0; }
+.build-line .mat-badge { min-width: 58px; text-align: center; box-sizing: border-box; }
+.chain-build-line { flex: none; padding-top: 0; padding-bottom: 3px; border-bottom: 0.5px solid var(--color-border-light); margin: 0 -4px; padding-right: 4px; }
+
 /* Buy | Build switch: the chosen side lights up with a soft glow, the other dims. Buy = baby blue, Build = amber. */
 .build-switch { flex-shrink: 0; display: inline-flex; margin: 0 4px 0 6px; border: 1px solid var(--color-border); border-radius: 999px; overflow: hidden; }
 .bs-opt { font: inherit; font-size: 10px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 9px; background: transparent; border: 0;

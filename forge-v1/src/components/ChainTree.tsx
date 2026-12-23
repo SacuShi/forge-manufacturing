@@ -120,11 +120,6 @@ const ChainRow: FC<ChainRowProps> = ({ mat, regionId, ownedBlueprints, depth, on
           ×{mat.quantity.toLocaleString()}
         </span>
 
-        {mat.canManufacture && (
-          <BuildToggle typeId={mat.materialId} name={mat.name} owned={mat.blueprintOwned}
-            buy={mat.buyPricePerUnit} build={mat.mfgCostPerUnit} />
-        )}
-
         {/* Build-vs-buy verdict — the core chain insight */}
         <span style={{ fontSize: 9, flexShrink: 0, marginLeft: 4, textAlign: 'right' }}>
           {(mat.priceScope === 'jita' || mat.priceScope === 'history' || mat.priceScope === 'none') && (
@@ -155,6 +150,13 @@ const ChainRow: FC<ChainRowProps> = ({ mat, regionId, ownedBlueprints, depth, on
           )}
         </span>
       </div>
+
+      {mat.canManufacture && (
+        <div className="build-line chain-build-line" style={{ paddingLeft: indent + 31 }}>
+          <BuildToggle typeId={mat.materialId} name={mat.name} owned={mat.blueprintOwned}
+            buy={mat.buyPricePerUnit} build={mat.mfgCostPerUnit} />
+        </div>
+      )}
 
       {open && mat.canManufacture && (
         <ChainTree
