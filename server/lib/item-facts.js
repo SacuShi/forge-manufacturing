@@ -46,6 +46,7 @@ function reprocessFacts(item, rows, yieldPct) {
   }));
   const known = outputs.every((o) => o.m3_total != null);
   const outM3 = known ? round(outputs.reduce((s, o) => s + o.m3_total, 0)) : null;
+  if (outM3) for (const o of outputs) o.share_of_output_m3_pct = round((o.m3_total / outM3) * 100, 1);
   const inM3 = item.packaged_volume != null && item.portion_size ? round(item.packaged_volume * item.portion_size) : null;
   return {
     yield_pct: yieldPct,
@@ -53,7 +54,7 @@ function reprocessFacts(item, rows, yieldPct) {
     outputs: outputs.slice(0, 12),
     output_m3_per_batch: outM3,
     input_m3_per_batch: inM3,
-    refined_is_x_smaller: outM3 && inM3 ? round(inM3 / outM3) : null,
+    all_products_x_smaller: outM3 && inM3 ? round(inM3 / outM3) : null,
   };
 }
 
@@ -101,9 +102,10 @@ async function itemFacts(dbAll, input = {}) {
       const c = out.compressed_form;
       const cM3 = c && c.m3_each != null && c.reprocess_batch_units ? round(c.m3_each * c.reprocess_batch_units) : null;
       if (cM3 && out.reprocessing.output_m3_per_batch) {
-        // The comparison that matters for hauling: compressed form vs the refined products, per batch. Above 1 = refined is smaller.
+        // Hauling EVERY product vs the compressed form, per batch. Above 1 = all the products together take less room. The products
+        // are different goods with different prices and uses, so this is a space figure only, never a recommendation by itself.
         out.reprocessing.compressed_m3_per_batch = cM3;
-        out.reprocessing.refined_is_x_smaller_than_compressed = round(cM3 / out.reprocessing.output_m3_per_batch);
+        out.reprocessing.all_products_x_smaller_than_compressed = round(cM3 / out.reprocessing.output_m3_per_batch);
       }
     }
     items.push(out);
@@ -111,7 +113,8 @@ async function itemFacts(dbAll, input = {}) {
 
   return {
     items,
-    note: 'm3_each is the volume of ONE unit as hauled (packaged). reprocessing shows the game\'s base outputs scaled by yield_pct (default 100): '
+    note: 'm3_each is the volume of ONE unit as hauled (packaged). reprocessing lists EACH product with its own m3 and share of the volume (they are different goods with different uses and prices; all_products_x_smaller_* assumes you haul all of them). '
+      + 'Outputs are the game\'s base outputs scaled by yield_pct (default 100): '
       + 'the pilot\'s real yield depends on skills, structure and rigs, which FORGE does not hold, so call any other figure an assumption '
       + 'or call again with yield_pct. A field that is null or missing is data FORGE does not have: say so, never fill it from memory.',
   };

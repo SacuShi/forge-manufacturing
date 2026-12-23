@@ -43,10 +43,12 @@ describe('itemFacts', () => {
   it('shows ice refined is smaller than compressed ice, and ore the other way round', async () => {
     const [ice] = (await itemFacts(dbAll, { name: 'Blue Ice' })).items;
     expect(ice.reprocessing.output_m3_per_batch).toBe(57.02);          // 69×0.4 + 35×0.4 + 414×0.03 + 1×3
-    expect(ice.reprocessing.refined_is_x_smaller_than_compressed).toBe(1.75);
+    const share = Object.fromEntries(ice.reprocessing.outputs.map((o) => [o.name, o.share_of_output_m3_pct]));
+    expect(share).toEqual({ 'Heavy Water': 48.4, 'Liquid Ozone': 24.6, 'Oxygen Isotopes': 21.8, 'Strontium Clathrates': 5.3 });   // each product on its own
+    expect(ice.reprocessing.all_products_x_smaller_than_compressed).toBe(1.75);
     const [ore] = (await itemFacts(dbAll, { name: 'Veldspar' })).items;
     expect(ore.compressed_form.hauls_x_more_per_m3).toBe(100);
-    expect(ore.reprocessing.refined_is_x_smaller_than_compressed).toBeLessThan(1);   // refined Veldspar takes MORE room
+    expect(ore.reprocessing.all_products_x_smaller_than_compressed).toBeLessThan(1);   // refined Veldspar takes MORE room
   });
 
   it('scales outputs by the yield the pilot gave, and defaults to 100', async () => {
