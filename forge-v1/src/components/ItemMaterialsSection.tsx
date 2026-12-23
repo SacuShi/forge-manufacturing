@@ -1,6 +1,6 @@
 import { useState, type FC, type Dispatch, type SetStateAction } from 'react';
 import type { MaterialSupply, Purchase } from '../utils/hubSupply';
-import { formatISKDisplay as formatISK } from '../utils/format';
+import { formatISKDisplay as formatISK, plainDescription } from '../utils/format';
 import { jobQuantity } from '../utils/jobQuantity';
 import { Fragment } from 'react';
 import { itemIconUrl } from '../utils/icons';
@@ -457,9 +457,7 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
             {/* Description */}
             {apiDetail.description && (
               <div className="description-text">
-                {apiDetail.description.length > 240
-                  ? apiDetail.description.substring(0, 240) + '…'
-                  : apiDetail.description}
+                {plainDescription(apiDetail.description)}
               </div>
             )}
 

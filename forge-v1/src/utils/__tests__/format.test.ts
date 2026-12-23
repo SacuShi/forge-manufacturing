@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  formatISK, formatISKPerHour, formatISKDisplay, formatMargin, formatPerDay, formatBuildTime, liquidityInfo,
+  formatISK, formatISKPerHour, formatISKDisplay, formatMargin, formatPerDay, formatBuildTime, liquidityInfo, plainDescription,
   marginColourClass, profitColourClass,
 } from '../format';
 
@@ -57,5 +57,21 @@ describe('liquidityInfo', () => {
     expect(liquidityInfo('extreme_margin').dot).toBe('danger');
     expect(liquidityInfo(null).label).toBe('Liquid');
     expect(liquidityInfo('anything-else').dot).toBe('success');
+  });
+});
+
+describe('plainDescription', () => {
+  it('strips game markup, keeping link text', () => {
+    expect(plainDescription('Designed by <a href=showinfo:30//500014>ORE</a> to <b>mine</b>.<br><br>Strong.'))
+      .toBe('Designed by ORE to mine. Strong.');
+  });
+  it('shortens after stripping, never mid-tag', () => {
+    const out = plainDescription('x'.repeat(235) + ' <a href=showinfo:30//500014>ORE</a> tail', 240);
+    expect(out).not.toMatch(/[<>]/);
+    expect(out.endsWith('…')).toBe(true);
+  });
+  it('decodes common entities and copes with empty input', () => {
+    expect(plainDescription('Fast &amp; light &lt;3')).toBe('Fast & light <3');
+    expect(plainDescription(null)).toBe('');
   });
 });

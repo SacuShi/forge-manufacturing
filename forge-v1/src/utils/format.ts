@@ -144,3 +144,19 @@ export function formatBuildTime(seconds: number): string {
   if (h > 0) return `${h}h`;
   return `${m}m`;
 }
+
+/**
+ * Turns an EVE description into plain text. The game data carries its own markup
+ * (<br>, <b>, <a href=showinfo:30//500014>ORE</a>), which React prints literally.
+ * Strip it BEFORE shortening, or a cut can land inside a tag.
+ */
+export function plainDescription(raw: string | null | undefined, maxLength = 240): string {
+  const text = (raw ?? '')
+    .replace(/<\s*br\s*\/?\s*>/gi, ' ')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > maxLength ? text.slice(0, maxLength).trimEnd() + '…' : text;
+}
