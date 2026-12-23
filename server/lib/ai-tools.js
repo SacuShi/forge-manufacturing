@@ -13,7 +13,9 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
   // Tells the advisor how to read price_source on precomputed rows (a Jita price is not a hub price).
   const AI_PRICE_SOURCE_NOTE = "price_source 'jita_fallback' means nobody lists this item at the hub, so sell_price is Jita's current price  "
     + "the hub itself has no market for it. Say so when recommending it.";
-  const AI_MINE_NOTE = " Rows with your_blueprint use the pilot's own blueprint ME/TE; rows without it assume ME 0.";
+  const AI_MINE_NOTE = " Rows with your_blueprint use the pilot's own blueprint ME/TE; rows without it assume ME 0."
+    + " Every figure assumes every component is BOUGHT at market (profit is before job fees, sales fees and invention); the pilot's own "
+    + "per-component 'I build this' choices live in their browser and are not included, so building a component can change the result.";
 
   // The pilot's material and time factors for one owned blueprint; ME/TE alone if the full calculation can't run.
   async function factorsFor(characterId, productId, mine, regionId) {

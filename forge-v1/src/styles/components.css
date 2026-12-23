@@ -5806,3 +5806,9 @@ tr:hover .ticker-pin-btn,
 .makebuy-note { font-size: 11px; color: var(--color-text-tertiary); }
 
 .your-bp-note { display: block; font-size: 10px; color: var(--color-accent-primary); }
+.your-build-note { color: var(--color-text-secondary); font-style: italic; cursor: help; }
+.build-choice { flex-shrink: 0; margin-right: 4px; display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 10px; color: var(--color-text-secondary); cursor: pointer; white-space: nowrap; }
+.build-choice input { margin: 0; cursor: pointer; }
+.build-choice-off { opacity: 0.55; cursor: not-allowed; }
+.build-choice-off input { cursor: not-allowed; }
+.build-chain-note { font-size: 11px; line-height: 1.4; }

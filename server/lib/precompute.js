@@ -56,11 +56,9 @@ async function runPreCompute() {
     // Build a product_id → blueprint_id map for recursive cost checks
     const bpByProduct = {};
     const qtyByBp = {};   // units one run of each blueprint makes (fuel blocks 40, reactions up to 10,000)
-    const secondsByBp = {}; // base build seconds of one run, for the components a recipe would build
     for (const bp of allBlueprints) {
       bpByProduct[bp.product_id] = bp.blueprint_id;
       qtyByBp[bp.blueprint_id] = bp.product_quantity || 1;
-      secondsByBp[bp.blueprint_id] = bp.build_time || 0;
     }
 
     logger.info(`⟳ Processing ${allBlueprints.length} blueprints × ${VALID_REGIONS.length} regions...`);
@@ -103,8 +101,9 @@ async function runPreCompute() {
         const materials = materialsByBp[bp.blueprint_id] || [];
         // null = at least one material has no price anywhere (no orders, no history) — the
         // recipe's cost is UNKNOWN, so no profit is claimed for it (lists only show profit > x).
-        // Components count at the cheaper of buying or building; the time of the ones built is added to ISK/hr.
-        const chain = recipeChain(materials, { prices, materialsByBp, bpByProduct, qtyByBp, secondsByBp });
+        // Baseline = every component BOUGHT at the hub's price (no build choices). Rows then apply the pilot's own build
+        // ticks, blueprints and skills on request (/api/make-or-buy via lib/build-chain.js), so this stays one fixed rule.
+        const chain = recipeChain(materials, { prices, materialsByBp, bpByProduct, qtyByBp });
         const totalMatCost = chain.cost;
 
         // Sell price fallback: live sell → 30d avg → 0
@@ -125,7 +124,7 @@ async function runPreCompute() {
         const profit = costKnown ? batchRevenue - totalMatCost : null;
         const profitMargin = !costKnown ? null : batchRevenue > 0 ? (profit / batchRevenue) * 100 : 0;
 
-        // ISK/hr over ALL the time it takes: this blueprint's own run plus every component the cheapest route builds.
+        // ISK/hr over this blueprint's own run (components are bought, so no extra build time in the baseline).
         const buildTimeHours = ((bp.build_time || 1) + chain.seconds) / 3600;
         const iskPerHour = !costKnown ? null : buildTimeHours > 0 ? profit / buildTimeHours : 0;
 

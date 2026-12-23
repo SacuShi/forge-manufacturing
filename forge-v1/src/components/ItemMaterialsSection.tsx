@@ -5,6 +5,8 @@ import { jobQuantity } from '../utils/jobQuantity';
 import { Fragment } from 'react';
 import { itemIconUrl } from '../utils/icons';
 import { ChainTree, DecryptorSelect } from './ChainTree';
+import { useMaterialBreakdown } from '../hooks/useMaterialBreakdown';
+import { BuildToggle } from './BuildToggle';
 import { INVENTION_DECRYPTORS, type ItemDetailApiResponse, type EsiBlueprint, type InterHubArbRow, type Market, type MaterialStockCheckResponse, type TrueCostResponse } from '../types';
 import { onActivateKey } from '../utils/a11y';
 
@@ -39,6 +41,9 @@ interface ItemMaterialsSectionProps {
 }
 
 const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, blueprints, buyFor, copiedShortfall, copyShortfall, detailLoading, displayRuns, expandedChains, interHubContext, inventionDecryptorType, isJita, itemNames, marketLabel, materialMarketName, materialRegionId, meFactor, missing, onInventionDecryptorChange, onSelectItem, ownedProductTypeIds, selectedMarket, setStockCheckOpen, stockCheck, stockCheckOpen, toggleChain, trueCostData, walletISK }) => {
+  // Per-unit buy-vs-build hints for the tick boxes (the same one-level breakdown the chain tree uses).
+  const hintFor = useMaterialBreakdown(trueCostData?.product_id ?? null, selectedMarket.id, blueprints).data;
+  const hintOf = (id: number) => hintFor?.materials.find((m) => m.materialId === id);
   return (
     <>
 {!interHubContext && apiDetail && !detailLoading && (
@@ -274,6 +279,10 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                               className={`btn-reset btn-reset-inline mat-badge ${isOwned ? 'mat-badge-own' : 'mat-badge-chain'}`}>
                               {isExpanded ? '▾' : '▸'} ⛓ {isOwned ? 'owned' : 'chain'}
                             </button>
+                          )}
+                          {isChain && (
+                            <BuildToggle typeId={mat.materialId} name={mat.name} owned={isOwned}
+                              buy={hintOf(mat.materialId)?.buyPricePerUnit} build={hintOf(mat.materialId)?.mfgCostPerUnit} />
                           )}
                           {mat.piTier && (
                             <span className="mat-badge mat-badge-pi">

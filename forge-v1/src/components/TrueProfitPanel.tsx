@@ -177,6 +177,17 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
             {/* Where the money figures' prices came from: the hub's own orders, Jita for what the hub can't supply. */}
             <SourcingNotices apiDetail={apiDetail} displayName={displayName} itemNames={itemNames} materialMarketName={materialMarketName} onOpenSettings={onOpenSettings} selectedMarket={selectedMarket} trueCostData={trueCostData} trueCostLoading={trueCostLoading} />
 
+            {/* Which components are built (your ticks) — everything else is bought at the hub. */}
+            {trueCostData && !trueCostLoading && trueCostData.build_chain && (
+              <div className="bp-ownership-note build-chain-note">
+                🔧 <strong>Built by you:</strong>{' '}
+                {trueCostData.build_chain.built.map((b) => `${b.name} ×${b.units.toLocaleString()} (${b.runs.toLocaleString()} run${b.runs === 1 ? '' : 's'}, ME ${b.me})`).join(' · ')}.
+                {' '}Their materials, job fees ({formatISK(trueCostData.build_chain.job_fees)}) and build time are counted;
+                {' '}<strong>every other component is bought</strong>.
+                {trueCostData.build_chain.ignored_ids.length > 0 && ` ${trueCostData.build_chain.ignored_ids.length} ticked component(s) have no blueprint of yours and stay bought.`}
+              </div>
+            )}
+
             {trueCostData && !trueCostLoading && (
               <div className="cost-breakdown-row">
 
@@ -241,6 +252,12 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
                         <div className="cost-tooltip-row">
                           <span>Alpha Tax</span>
                           <span>{formatISK(trueCostData.mfg_fees.alpha_clone_tax)}</span>
+                        </div>
+                      )}
+                      {(trueCostData.mfg_fees.component_fees ?? 0) > 0 && (
+                        <div className="cost-tooltip-row">
+                          <span>Components you build ({trueCostData.build_chain?.built.length ?? 0} jobs)</span>
+                          <span>{formatISK(trueCostData.mfg_fees.component_fees ?? 0)}</span>
                         </div>
                       )}
                       <div className="cost-tooltip-divider" />
@@ -440,11 +457,13 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
                 `Adv. Industry L${t.advanced_industry_level} (−${3 * t.advanced_industry_level}%), ` +
                 `structure TE −${t.structure_te_bonus_pct}%` +
                 (t.mfg_implant ? `, ${t.mfg_implant.name} (−${t.mfg_implant.pct}%)` : ', no mfg-time implant') +
-                `.\nISK/hr = True Profit ÷ build hours.` +
+                `.\n` +
+                ((t.chain_seconds ?? 0) > 0 ? `Plus ${fmtDur(t.chain_seconds ?? 0)} building the components you ticked: ${fmtDur(t.total_seconds ?? 0)} in all.\n` : '') +
+                `ISK/hr = True Profit ÷ build hours` + ((t.chain_seconds ?? 0) > 0 ? ' (the whole chain).' : '.') +
                 (t.reproc_implant ? `\nAlso plugged in: ${t.reproc_implant.name} (+${t.reproc_implant.pct}% reprocessing).` : '');
               return (
                 <div className="iskhr-row" title={tip}>
-                  <span className="iskhr-time">⏱ {fmtDur(t.effective_build_seconds)}</span>
+                  <span className="iskhr-time">⏱ {fmtDur((t.chain_seconds ?? 0) > 0 ? (t.total_seconds ?? t.effective_build_seconds) : t.effective_build_seconds)}</span>
                   <span className="iskhr-value" style={{ color: t.isk_per_hour >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
                     {formatISK(t.isk_per_hour)}/hr
                   </span>

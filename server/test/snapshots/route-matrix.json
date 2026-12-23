@@ -90,6 +90,22 @@
       "regionSell": "number",
       "sell": "number",
       "sellScope": "string"
+     },
+     "900002": {
+      "buy": "number",
+      "buyScope": "string",
+      "median": "number",
+      "regionSell": "number",
+      "sell": "number",
+      "sellScope": "string"
+     },
+     "900003": {
+      "buy": "number",
+      "buyScope": "string",
+      "median": "number",
+      "regionSell": "number",
+      "sell": "number",
+      "sellScope": "string"
      }
     }
    }
@@ -124,6 +140,22 @@
       "sellScope": "string"
      },
      "900001": {
+      "buy": "number",
+      "buyScope": "string",
+      "median": "number",
+      "regionSell": "number",
+      "sell": "number",
+      "sellScope": "string"
+     },
+     "900002": {
+      "buy": "number",
+      "buyScope": "string",
+      "median": "number",
+      "regionSell": "number",
+      "sell": "number",
+      "sellScope": "string"
+     },
+     "900003": {
       "buy": "number",
       "buyScope": "string",
       "median": "number",
@@ -172,6 +204,22 @@
       "regionSell": "number",
       "sell": "number",
       "sellScope": "string"
+     },
+     "900002": {
+      "buy": "number",
+      "buyScope": "string",
+      "median": "number",
+      "regionSell": "number",
+      "sell": "number",
+      "sellScope": "string"
+     },
+     "900003": {
+      "buy": "number",
+      "buyScope": "string",
+      "median": "number",
+      "regionSell": "number",
+      "sell": "number",
+      "sellScope": "string"
      }
     },
     "regionId": "number"
@@ -213,6 +261,22 @@
       "regionSell": "number",
       "sell": "number",
       "sellScope": "string"
+     },
+     "900002": {
+      "buy": "number",
+      "buyScope": "string",
+      "median": "number",
+      "regionSell": "number",
+      "sell": "number",
+      "sellScope": "string"
+     },
+     "900003": {
+      "buy": "number",
+      "buyScope": "string",
+      "median": "number",
+      "regionSell": "number",
+      "sell": "number",
+      "sellScope": "string"
      }
     },
     "regionId": "number"
@@ -229,7 +293,10 @@
      "35": "string",
      "36": "string",
      "900001": "string",
-     "900101": "string"
+     "900002": "string",
+     "900003": "string",
+     "900101": "string",
+     "900103": "string"
     }
    }
   },
@@ -242,7 +309,10 @@
      "35": "string",
      "36": "string",
      "900001": "string",
-     "900101": "string"
+     "900002": "string",
+     "900003": "string",
+     "900101": "string",
+     "900103": "string"
     }
    }
   }
@@ -293,6 +363,32 @@
        ]
       },
       "productId": "number"
+     },
+     "900102": {
+      "blueprintId": "number",
+      "buildTime": "number",
+      "materials": {
+       "array": [
+        {
+         "quantity": "number",
+         "typeId": "number"
+        }
+       ]
+      },
+      "productId": "number"
+     },
+     "900103": {
+      "blueprintId": "number",
+      "buildTime": "number",
+      "materials": {
+       "array": [
+        {
+         "quantity": "number",
+         "typeId": "number"
+        }
+       ]
+      },
+      "productId": "number"
      }
     }
    }
@@ -303,6 +399,32 @@
    "shape": {
     "blueprints": {
      "900101": {
+      "blueprintId": "number",
+      "buildTime": "number",
+      "materials": {
+       "array": [
+        {
+         "quantity": "number",
+         "typeId": "number"
+        }
+       ]
+      },
+      "productId": "number"
+     },
+     "900102": {
+      "blueprintId": "number",
+      "buildTime": "number",
+      "materials": {
+       "array": [
+        {
+         "quantity": "number",
+         "typeId": "number"
+        }
+       ]
+      },
+      "productId": "number"
+     },
+     "900103": {
       "blueprintId": "number",
       "buildTime": "number",
       "materials": {
@@ -3062,6 +3184,8 @@
        },
        "product_id": "number",
        "yours": {
+        "build_time_factor": "number",
+        "built": "array(empty)",
         "material_factor": "number",
         "time_factor": "number"
        }
@@ -3094,6 +3218,8 @@
       },
       "product_id": 900001,
       "yours": {
+       "build_time_factor": 0.6400000000000001,
+       "built": [],
        "material_factor": 0.9,
        "time_factor": 0.6400000000000001
       }
@@ -3114,6 +3240,7 @@
    "status": 200,
    "type": "application/json",
    "shape": {
+    "build_chain": "null",
     "haul_cost": {
      "haul_enabled": "boolean",
      "import_leg_cost": "number",
@@ -3223,6 +3350,7 @@
     },
     "mfg_fees": {
      "alpha_clone_tax": "number",
+     "component_fees": "number",
      "effective_me_pct": "number",
      "estimated_item_value": "number",
      "facility_tax": "number",
@@ -3260,6 +3388,7 @@
     "time": {
      "advanced_industry_level": "number",
      "base_build_seconds": "number",
+     "chain_seconds": "number",
      "effective_build_seconds": "number",
      "industry_level": "number",
      "isk_per_hour": "number",
@@ -3267,13 +3396,15 @@
      "reproc_implant": "null",
      "structure_te_bonus_pct": "number",
      "te_pct": "number",
-     "time_multiplier": "number"
+     "time_multiplier": "number",
+     "total_seconds": "number"
     },
     "total_material_cost": "number",
     "true_margin": "number",
     "true_profit": "number"
    },
    "values": {
+    "build_chain": null,
     "haul_cost": {
      "haul_enabled": false,
      "import_leg_cost": 0,
@@ -3409,6 +3540,7 @@
     },
     "mfg_fees": {
      "alpha_clone_tax": 0,
+     "component_fees": 0,
      "effective_me_pct": 9.999999999999998,
      "estimated_item_value": 17710,
      "facility_tax": 44.275,
@@ -3446,6 +3578,7 @@
     "time": {
      "advanced_industry_level": 0,
      "base_build_seconds": 600,
+     "chain_seconds": 0,
      "effective_build_seconds": 384,
      "industry_level": 5,
      "isk_per_hour": 41790532.73437499,
@@ -3453,7 +3586,8 @@
      "reproc_implant": null,
      "structure_te_bonus_pct": 0,
      "te_pct": 20,
-     "time_multiplier": 0.6400000000000001
+     "time_multiplier": 0.6400000000000001,
+     "total_seconds": 384
     },
     "total_material_cost": 15705,
     "true_margin": 89.1531365,

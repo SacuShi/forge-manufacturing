@@ -75,7 +75,7 @@ describe('daily volume = units traded in the last 30 calendar days ÷ 30', () =>
   });
 });
 
-describe('recipe cost with buildable components', () => {
+describe('"cheapest of buy or build" cost (the buy-vs-build hint; the lists buy every component by default, see build-chain.test.js)', () => {
   // Product needs 10 of component C (type 20). C's blueprint (900) makes 100 units per run from 1000 × mineral 30.
   const materialsByBp = { 900: [{ material_id: 30, quantity: 1000 }] };
   const bpByProduct = { 20: 900 };

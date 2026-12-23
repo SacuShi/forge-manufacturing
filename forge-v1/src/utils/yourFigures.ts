@@ -5,10 +5,17 @@ import type { BlueprintProfit, MarketItem } from '../types';
  * How your blueprints (the product's AND the components you'd build), skills and structure scale a row (from the server):
  * material cost, total time (own run + components built, what ISK/hr uses) and the product's own run time alone.
  */
-export interface YourFactors { material_factor: number; time_factor: number; build_time_factor?: number }
+export interface YourFactors {
+  material_factor: number; time_factor: number; build_time_factor?: number;
+  /** Components your build ticks build here (the server lists each once, named) */
+  built?: { type_id: number; name: string; units: number }[];
+}
+
+/** Names for the "your build choices" marker, or undefined when the row is all bought. */
+export const builtNames = (f: YourFactors): string[] | undefined => (f.built?.length ? f.built.map((b) => b.name) : undefined);
 
 /**
- * The hours behind a row's ISK/hr: the product's run plus every component the cheapest route builds. The estimate stores
+ * The hours behind a row's ISK/hr: the product's run plus every component you build. The estimate stores
  * only ISK/hr and the product's own time, so the total is read back as profit ÷ ISK/hr; own run time when that can't be.
  */
 export function totalSeconds(profit: number, iskPerHour: number, ownSeconds: number): number {
@@ -30,6 +37,7 @@ export function applyYourBpProfit(p: BlueprintProfit, f: YourFactors): Blueprint
     margin:     revenue > 0 ? (profit / revenue) * 100 : 0,
     iskPerHour: totalYours > 0 ? profit / (totalYours / 3600) : 0,
     buildTime:  p.buildTime * (f.build_time_factor ?? f.time_factor),
+    builtComponents: builtNames(f),
   };
 }
 
@@ -47,6 +55,7 @@ export function applyYourFigures(item: MarketItem, f: YourFactors): MarketItem {
     iskPerHour:       totalYours > 0 ? profit / (totalYours / 3600) : 0,
     buildTime:        formatBuildTime(seconds),
     buildTimeMinutes: Math.round(seconds / 60),
-    yourFigures:      true,
+    yourFigures:      !!item.blueprintId,   // "Your BP": a blueprint you hold; build choices alone only change the figures
+    builtComponents:  builtNames(f),
   };
 }

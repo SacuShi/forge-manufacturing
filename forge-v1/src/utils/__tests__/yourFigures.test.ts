@@ -14,8 +14,18 @@ describe('your figures on a market row', () => {
 
   it('takes your material saving off the cost and your time off the hour', () => {
     // materials 600 x 0.9 = 540, profit 460, in half an hour
-    expect(applyYourFigures(row, { material_factor: 0.9, time_factor: 0.5 }))
+    expect(applyYourFigures({ ...row, blueprintId: 7 }, { material_factor: 0.9, time_factor: 0.5 }))
       .toMatchObject({ profitPerRun: 460, margin: 46, iskPerHour: 920, buildTimeMinutes: 30, yourFigures: true });
+  });
+
+  it('marks the "Your BP" note only for a blueprint you hold, and names the components your build ticks build', () => {
+    const f = { material_factor: 0.8, time_factor: 1.5, built: [{ type_id: 20, name: 'Photon Microprocessor', units: 3 }] };
+    const unowned = applyYourFigures(row, f);
+    expect(unowned.yourFigures).toBe(false);
+    expect(unowned.builtComponents).toEqual(['Photon Microprocessor']);
+    // the extra component time lengthens the hours behind ISK/hr: 1.5 h for profit 520
+    expect(unowned.iskPerHour).toBeCloseTo(520 / 1.5, 10);
+    expect(applyYourFigures(row, { material_factor: 1, time_factor: 1 }).builtComponents).toBeUndefined();
   });
 });
 

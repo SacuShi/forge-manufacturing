@@ -1,11 +1,12 @@
 /**
- * Rows for blueprints you own (Market Opportunities, My Blueprints, corp blueprints) show YOUR profit, margin,
- * ISK/hr and build time: the blueprint's ME/TE, your skills, structure and rigs, at the list's own prices.
- * Rows you don't own keep the unresearched estimate.
+ * The lists' baseline buys every component. Rows then show YOUR figures: the blueprint's ME/TE (product and any component
+ * you build), your skills, structure and rigs, and your "I build this" ticks (useBuildChoices), at the list's own prices.
+ * Rows you hold no blueprint for keep the baseline unless you ticked a component to build.
  */
 
 import { useEffect, useMemo, useState } from 'react';
 import { apiPost } from '../api/client';
+import { useBuildChoices } from './useBuildChoices';
 import { applyYourBpProfit, applyYourFigures, type YourFactors } from '../utils/yourFigures';
 import type { BlueprintProfit, MarketItem } from '../types';
 
@@ -17,7 +18,7 @@ interface Response { prices_warm: boolean; results: { blueprint_id: number | nul
 
 export interface BpRow { blueprintId?: number; listBlueprintId?: number; bpMe?: number; bpTe?: number }
 
-/** The blueprint to calculate with: the one you own, else the list's own (ME 0 / TE 0, but your component blueprints count). */
+/** The blueprint to calculate with: the one you own, else the list's own (ME 0 / TE 0, used when you ticked components to build). */
 const idOf = (i: BpRow) => i.blueprintId ?? i.listBlueprintId;
 
 const keyOf = (scope: string, i: BpRow) => `${scope}|${idOf(i)}|${i.bpMe ?? 0}|${i.bpTe ?? 0}`;
@@ -26,15 +27,18 @@ const keyOf = (scope: string, i: BpRow) => `${scope}|${idOf(i)}|${i.bpMe ?? 0}|$
 function useYourFactors(
   items: readonly BpRow[], token: string | null, regionId: number, materialRegionId: number, settingsVersion: number,
 ): (row: BpRow) => YourFactors | null {
-  const scope = `${regionId}.${materialRegionId}.${settingsVersion}`;
+  const choices = useBuildChoices();
+  const buildIds = choices.ids;
+  const scope = `${regionId}.${materialRegionId}.${settingsVersion}.${choices.key}`;
   const [figures, setFigures] = useState<ReadonlyMap<string, YourFactors | null>>(new Map());
   const [attempt, setAttempt] = useState({ scope: '', n: 0 });
   const tries = attempt.scope === scope ? attempt.n : 0;
 
   // The next batch still to be fetched; answered rows drop out, so this walks through the whole list.
   const wanted = useMemo(
-    () => items.filter((i) => idOf(i) && !figures.has(keyOf(scope, i))).slice(0, BATCH),
-    [items, figures, scope],
+    // Without build ticks only blueprints you hold differ from the baseline; with ticks every row can.
+    () => items.filter((i) => (i.blueprintId || (buildIds.length > 0 && i.listBlueprintId)) && !figures.has(keyOf(scope, i))).slice(0, BATCH),
+    [items, figures, scope, buildIds],
   );
 
   useEffect(() => {
@@ -44,6 +48,7 @@ function useYourFactors(
     const retry = () => { timer = setTimeout(() => setAttempt({ scope, n: tries + 1 }), RETRY_MS); };
     apiPost<Response>('/api/make-or-buy', {
       items: wanted.map((i) => ({ blueprint_id: idOf(i), me: i.bpMe ?? 0, te: i.bpTe ?? 0 })), regionId, materialRegionId,
+      build_ids: buildIds,
     }, token)
       .then((res) => {
         if (cancelled) return;
@@ -58,7 +63,7 @@ function useYourFactors(
       })
       .catch(() => { if (!cancelled) retry(); });
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, [wanted, tries, token, scope, regionId, materialRegionId]);
+  }, [wanted, tries, token, scope, regionId, materialRegionId, buildIds]);
 
   return useMemo(
     () => (row: BpRow) => (idOf(row) ? figures.get(keyOf(scope, row)) ?? null : null),

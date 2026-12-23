@@ -56,6 +56,7 @@ import type {
 } from './types';
 import { useAuth, REMEMBER_PROMPT_SHOWN_KEY } from './hooks/useAuth';
 import { useItemDetail } from './hooks/useItemDetail';
+import { useBuildChoices } from './hooks/useBuildChoices';
 import { useItemNames }  from './hooks/useItemNames';
 import { useTrueCost }   from './hooks/useTrueCost';
 import { apiGet, apiPost, readJsonReply } from './api/client';
@@ -296,6 +297,7 @@ const AppShell: FC = () => {
   const [buildRuns,       setBuildRuns]       = useState(1);
   // v1.17.1 — implant set the user chose to apply to True Profit ISK/hr (default none)
   const [selectedImplants, setSelectedImplants] = useState<number[]>([]);
+  const buildChoices = useBuildChoices();   // per-component "I build this" ticks (this browser only)
   // v1.35.0 — invention decryptor
   const [inventionDecryptorType, setInventionDecryptorType] = useState<string | null>(null);
 
@@ -501,6 +503,7 @@ const AppShell: FC = () => {
     selectedImplants,
     inventionDecryptorType,
     settingsVersion,
+    buildChoices.ids,
   );
 
   useEffect(() => {

@@ -266,12 +266,17 @@ const HelpTab: FC = () => (
     {/* ── Market Opportunities ── */}
     <Section title="Market Opportunities">
       <p style={S.p}>
-        Ranks items you could build, using live prices. It is for finding ideas: <strong>no sales fees, job fees or
-        haulage are taken off</strong>. Click a row for the full figure.
+        Ranks items you could build, using live prices. It is for finding ideas: the profit is <strong>gross</strong>, with
+        <strong> no sales fees, job fees, invention or haulage taken off</strong>. The True Profit panel is the <strong>net</strong>
+        figure, so it is always lower. Click a row for it.
       </p>
       <ul style={S.ul}>
+        <li style={S.li}><strong>Every component is bought by default.</strong> The list prices an item as if you bought all its
+          materials, components included, at the hub. That is the same assumption True Profit starts from, so the two agree.</li>
         <li style={S.li}><strong>Rows marked <em>Your BP</em></strong> use your own blueprint&apos;s ME and TE, your skills, structure
           and rigs. All other rows assume an unresearched blueprint.</li>
+        <li style={S.li}><strong>Rows marked <em>your build choices</em></strong> include components you ticked to build yourself
+          (see below). Hover the marker to see which ones. Their build time is added to the hours behind ISK/hr.</li>
         <li style={S.li}><strong>Profit/run</strong>: sale price minus materials, for everything one run makes.</li>
         <li style={S.li}><strong>Margin %</strong>: profit as a share of the sale price. Higher means more room if prices drop.</li>
         <li style={S.li}><strong>ISK/hr</strong>: profit for each hour of build time. <em>Usually the best column to sort by.</em></li>
@@ -280,9 +285,26 @@ const HelpTab: FC = () => (
         <li style={S.li}>If a material has no price anywhere, no profit is shown. FORGE never treats an unknown cost as free.</li>
       </ul>
 
+      <p style={S.p}><strong>Build it or buy it, component by component:</strong></p>
+      <ul style={S.ul}>
+        <li style={S.li}>In an item&apos;s materials list, every component you hold a blueprint for has a small <strong>buy / build</strong>
+          tick box. Hover it to see what one unit costs to buy at the hub and to build. Without a blueprint it is greyed out
+          (&quot;no blueprint&quot;) and the component is bought.</li>
+        <li style={S.li}>Tick <em>build</em> and that component&apos;s own materials, its job fee and its build time count instead of its
+          price. Open the <strong>▸ chain</strong> to tick the components inside it too, as deep as it goes.</li>
+        <li style={S.li}>It uses <strong>your blueprint&apos;s ME and TE</strong> for that component (ME 0 if it is unresearched), your skills and
+          your structure, and counts whole job runs.</li>
+        <li style={S.li}>The choice is remembered <strong>per component, not per item</strong>: tick Photon Microprocessor once and it
+          applies to every ship that uses it, in the lists and in True Profit.</li>
+        <li style={S.li}><strong>Your choices are saved in this browser only</strong>. A different browser or computer starts with everything
+          bought. The AI advisor does not see them, so its figures assume everything is bought.</li>
+      </ul>
+
       <p style={S.p}><strong>The True Profit panel</strong> (right-hand side):</p>
       <ul style={S.ul}>
         <li style={S.li}>Takes everything off: materials, job fees, sales fees, invention and haulage.</li>
+        <li style={S.li}>Buys every component unless you ticked <em>build</em> on it; a note says which ones are built, and the
+          ISK/hr covers the whole chain&apos;s hours.</li>
         <li style={S.li}>Pick a character in its drop-down to use <em>that</em> character&apos;s skills and fees.</li>
         <li style={S.li}><strong>Amber boxes</strong> say when a figure rests on an assumption, such as a material priced at Jita.
           Read them before trusting the number.</li>

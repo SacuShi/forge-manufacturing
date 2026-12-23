@@ -57,6 +57,8 @@ export interface MarketItem {
   bpTe?: number;
   /** True once profit, margin, ISK/hr and build time are worked out from that blueprint and your skills */
   yourFigures?: boolean;
+  /** Names of the components your "I build this" ticks build in this row's figures (empty/absent = everything bought) */
+  builtComponents?: string[];
   /** v1.7 — haul cost for 1 finished unit (goods-out leg) */
   haulCostPerUnit?: number;
   /** v1.7 — effective ISK/m³ for the goods-out leg */
@@ -909,7 +911,18 @@ export interface TrueCostResponse {
     scc_surcharge:        number;
     alpha_clone_tax:      number;
     estimated_item_value: number;
+    /** Install fees of the component jobs you build (already in `total`); 0 when every component is bought. */
+    component_fees?:      number;
   };
+
+  /** Which components are built (your "I build this" ticks, blueprint held) and what that adds. null = everything bought. */
+  build_chain?: {
+    built: { type_id: number; name: string; units: number; runs: number; me: number; te: number; seconds: number; job_fee: number }[];
+    seconds:  number;
+    job_fees: number;
+    /** Ticked, but you hold no blueprint for them, so they are bought. */
+    ignored_ids: number[];
+  } | null;
 
   sales_tax: {
     total:                  number;
@@ -998,6 +1011,10 @@ export interface TrueCostResponse {
   time?: {
     base_build_seconds:      number;
     effective_build_seconds: number;
+    /** Component jobs you build, in seconds (0 = everything bought) */
+    chain_seconds?:          number;
+    /** This job plus the component jobs: what ISK/hr is over */
+    total_seconds?:          number;
     isk_per_hour:            number;
     te_pct:                  number;
     industry_level:          number;
@@ -1255,4 +1272,6 @@ export interface BlueprintProfit {
   liquidityRisk?: string;
   /** true when owned assets + wallet ISK cover one run's materials at this blueprint's ME */
   canBuildNow?:   boolean;
+  /** Components your "I build this" ticks build in these figures (absent = everything bought) */
+  builtComponents?: string[];
 }

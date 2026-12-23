@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { materialFactor } = require('../../lib/list-figures');
-const { calculateMaterialCostSync } = require('../../lib/precompute');
+const { chainCost } = require('../../lib/build-chain');
 
 const mats = (...pairs) => pairs.map(([material_id, quantity]) => ({ material_id, quantity }));
 
@@ -14,11 +14,14 @@ describe('material factor for an owned blueprint', () => {
     expect(materialFactor(mats([1, 3], [2, 1000]), 0.9, (id) => unit[id])).toBeCloseTo((300 + 900) / (300 + 1000), 12);
   });
 
-  it('prices a component at building it when that is cheaper, like the list estimate', () => {
+  it('prices a component as BOUGHT, like the list estimate, unless you ticked "I build this"', () => {
     const prices = { 10: { sell: 100 }, 11: { sell: 1 } };            // component 10 costs 100, or 5 x item 11 to build
-    const unit = (id) => calculateMaterialCostSync(id, 1, prices, { 500: mats([11, 5]) }, { 10: 500 }, { 500: 1 });
-    // component: 10 -> 9 units at 5 each; raw: 1000 -> 900 at 1 each
-    expect(materialFactor(mats([10, 10], [11, 1000]), 0.9, unit)).toBeCloseTo((45 + 900) / (50 + 1000), 12);
+    const book = { prices, materialsByBp: { 500: mats([11, 5]) }, bpByProduct: { 10: 500 }, qtyByBp: { 500: 1 } };
+    const bought = (id) => chainCost(id, 1, book).cost;
+    const built  = (id) => chainCost(id, 1, { ...book, buildSet: new Set([10]) }).cost;
+    // component: 10 -> 9 units; raw: 1000 -> 900 at 1 each
+    expect(materialFactor(mats([10, 10], [11, 1000]), 0.9, bought)).toBeCloseTo((900 + 900) / (1000 + 1000), 12);
+    expect(materialFactor(mats([10, 10], [11, 1000]), 0.9, built)).toBeCloseTo((45 + 900) / (50 + 1000), 12);
   });
 
   it('says unknown when a material has no price', () => {

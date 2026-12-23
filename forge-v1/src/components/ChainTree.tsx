@@ -1,15 +1,11 @@
-import { useState, useEffect, type FC } from 'react';
-import type { BreakdownMaterial, EsiBlueprint, MaterialBreakdownResponse } from '../types';
+import { useState, type FC } from 'react';
+import type { BreakdownMaterial, EsiBlueprint } from '../types';
 import { INVENTION_DECRYPTORS } from '../types';
-import { apiPost } from '../api/client';
+import { useMaterialBreakdown } from '../hooks/useMaterialBreakdown';
 import { formatISKDisplay as formatISK } from '../utils/format';
 import { itemIconUrl } from '../utils/icons';
 import { onActivateKey } from '../utils/a11y';
-
-// ── Chain drill-down (inline reaction / manufacturing tree) ───────────────────
-// Module-level cache keyed by `${typeId}:${regionId}` so re-opening a node (or
-// re-expanding after collapse) never refetches. Cleared on full page reload.
-const breakdownCache = new Map<string, MaterialBreakdownResponse>();
+import { BuildToggle } from './BuildToggle';
 
 interface ChainTreeProps {
   /** The product whose blueprint materials we expand (one level). */
@@ -23,36 +19,7 @@ interface ChainTreeProps {
 
 /** Lazily fetches + renders one level of sub-materials beneath a chain node. */
 export const ChainTree: FC<ChainTreeProps> = ({ parentTypeId, regionId, ownedBlueprints, depth, onSelectItem }) => {
-  const cacheKey = `${parentTypeId}:${regionId}`;
-  const [fetchedData, setData] = useState<MaterialBreakdownResponse | null>(null);
-  // A cached breakdown is read straight from the cache; the fetched one covers everything else.
-  const data = breakdownCache.get(cacheKey) ?? fetchedData;
-  const [loading, setLoading] = useState(false);
-  const [error, setError]     = useState(false);
-  const [retry, setRetry]     = useState(0);   // bumps while the hub's prices are still loading
-
-  useEffect(() => {
-    if (breakdownCache.has(cacheKey)) return;
-    let cancelled = false;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- guarded request loader: marks loading before the request
-    setLoading(true);
-    setError(false);
-    apiPost<MaterialBreakdownResponse>('/api/material-breakdown', {
-      typeId: parentTypeId, regionId, ownedBlueprints,
-    })
-      .then(res => { if (!cancelled) { breakdownCache.set(cacheKey, res); setData(res); } })
-      .catch(() => {
-        if (cancelled) return;
-        setError(true);
-        // most likely the hub's prices are still loading (HTTP 503): try again a few times
-        if (retry < 4) retryTimer = setTimeout(() => setRetry(n => n + 1), 6000);
-      })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); };
-    // ownedBlueprints reference is stable per render of RightSidebar; key on the IDs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parentTypeId, regionId, retry]);
+  const { data, loading, error } = useMaterialBreakdown(parentTypeId, regionId, ownedBlueprints);
 
   const indent = 8 + depth * 12;
 
@@ -152,6 +119,11 @@ const ChainRow: FC<ChainRowProps> = ({ mat, regionId, ownedBlueprints, depth, on
         <span className="chain-qty" style={{ fontSize: 9, color: 'var(--color-text-tertiary)', flexShrink: 0 }}>
           ×{mat.quantity.toLocaleString()}
         </span>
+
+        {mat.canManufacture && (
+          <BuildToggle typeId={mat.materialId} name={mat.name} owned={mat.blueprintOwned}
+            buy={mat.buyPricePerUnit} build={mat.mfgCostPerUnit} />
+        )}
 
         {/* Build-vs-buy verdict — the core chain insight */}
         <span style={{ fontSize: 9, flexShrink: 0, marginLeft: 4, textAlign: 'right' }}>

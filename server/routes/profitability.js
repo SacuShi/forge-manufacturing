@@ -44,25 +44,33 @@ function unitMarketScope(typeId, prices) {
   return market.historyPriceMap.get(typeId) ? 'history' : 'none';
 }
 
-// Recursively compute the cheapest per-UNIT cost to OBTAIN one unit of `typeId`:
-// min(buy from market, build from sub-materials). Depth-capped to avoid cycles.
-async function cheapestUnitCost(typeId, prices, depth = 0) {
-  const buy = unitMarketCost(typeId, prices);
-  if (depth >= 6) return buy;
+// Per-UNIT cost of BUILDING one unit of `typeId` (its inputs each at the cheaper of buying or building), or null when it
+// has no recipe. Depth-capped to avoid cycles. This is the "build" figure of the buy-vs-build hint.
+async function buildUnitCost(typeId, prices, depth = 0) {
+  if (depth >= 6) return null;
   const bp = await dbGet(
     'SELECT blueprint_id, product_quantity FROM blueprints WHERE product_id = ?',
     [typeId]
   );
-  if (!bp) return buy;
+  if (!bp) return null;
   const subs = blueprintMaterialsCache.get(bp.blueprint_id) || [];
-  if (!subs.length) return buy;
+  if (!subs.length) return null;
   let total = 0;
   for (const s of subs) {
     total += (await cheapestUnitCost(s.material_id, prices, depth + 1)) * s.quantity;
   }
-  const perUnit = total / (bp.product_quantity || 1);
+  return total / (bp.product_quantity || 1);
+}
+
+// Cheapest per-UNIT cost to OBTAIN one unit of `typeId`: min(buy from market, build from sub-materials).
+// Used only to price the INPUTS of a build in the hint above; what True Profit and the lists assume is set by the
+// user's "I build this" ticks, not by this.
+async function cheapestUnitCost(typeId, prices, depth = 0) {
+  const buy = unitMarketCost(typeId, prices);
+  const build = await buildUnitCost(typeId, prices, depth);
+  if (build === null) return buy;
   // If there is no market price (buy === 0), build cost is the only signal.
-  return buy > 0 ? Math.min(buy, perUnit) : perUnit;
+  return buy > 0 ? Math.min(buy, build) : build;
 }
 
 router.post('/api/material-breakdown', security.apiLimiter, async (req, res) => {
@@ -122,7 +130,7 @@ router.post('/api/material-breakdown', security.apiLimiter, async (req, res) => 
       const buyPerUnit  = unitMarketCost(m.material_id, prices);
       const canMfg      = Object.prototype.hasOwnProperty.call(subBpMap, m.material_id);
       // Only recurse for build cost when it's actually producible.
-      const buildPerUnit = canMfg ? await cheapestUnitCost(m.material_id, prices) : null;
+      const buildPerUnit = canMfg ? await buildUnitCost(m.material_id, prices) : null;
       const recommendation = (canMfg && buildPerUnit != null && buyPerUnit > 0)
         ? (buildPerUnit < buyPerUnit ? 'build' : 'buy')
         : (canMfg && buyPerUnit === 0 ? 'build' : 'buy');
@@ -134,7 +142,7 @@ router.post('/api/material-breakdown', security.apiLimiter, async (req, res) => 
         unitCost:        buyPerUnit,            // buy-from-market unit price
         buyPricePerUnit: buyPerUnit,
         priceScope:      unitMarketScope(m.material_id, prices),   // 'hub' | 'jita' (hub lists none) | 'history' | 'none'
-        mfgCostPerUnit:  buildPerUnit,          // cheapest build cost per unit (null if not producible)
+        mfgCostPerUnit:  buildPerUnit,          // cost to BUILD one unit, its inputs at the cheaper of buy/build (null if not producible)
         canManufacture:  canMfg,
         activityId:      canMfg ? subBpMap[m.material_id] : null, // 1=mfg, 9=reaction
         blueprintOwned:  canMfg && ownedBpIds.has(subBpIdMap[m.material_id]), // user owns this BP

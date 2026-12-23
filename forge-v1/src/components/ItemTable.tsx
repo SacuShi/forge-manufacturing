@@ -208,6 +208,11 @@ const ItemTable: FC<ItemTableProps> = ({
                         Your BP · ME {item.bpMe} TE {item.bpTe}
                       </span>
                     )}
+                    {item.builtComponents && item.builtComponents.length > 0 && (
+                      <span className="your-bp-note your-build-note" title={`Your build choices are applied: ${item.builtComponents.join(', ')} ${item.builtComponents.length === 1 ? 'is' : 'are'} built, not bought. Every other component is bought.`}>
+                        your build choices
+                      </span>
+                    )}
                     <MakeBuyTag product_id={item.typeId} me={item.bpMe} te={item.bpTe} />
                   </div>
                 </div>

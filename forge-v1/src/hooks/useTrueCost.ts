@@ -90,16 +90,19 @@ export function useTrueCost(
   // effect to re-fire, since a rig-only change touches none of the params
   // above and would otherwise leave the panel showing stale numbers.
   settingsVersion:     number = 0,
+  // Components you build (type ids, from useBuildChoices); everything else is bought. Part of the request key.
+  buildIds:            readonly number[] = [],
 ): UseTrueCostResult {
   const [settled, setSettled] = useState<Settled | null>(null);
 
   const active      = productTypeId !== null && !!token;
   const implantsKey = implants.join(',');
+  const buildKey    = buildIds.join(',');
   const requestRuns = Math.max(1, runs);
   // Identifies one exact request. Anything that should trigger a refetch is in here.
   const requestKey = [
     productTypeId, sellRegionId, materialRegionId, token, me, te, requestRuns, implantsKey,
-    decryptorType, settingsVersion,
+    decryptorType, settingsVersion, buildKey,
   ].join('|');
 
   useEffect(() => {
@@ -119,6 +122,7 @@ export function useTrueCost(
           materialRegionId:     materialRegionId,
           implants:             implantsKey ? implantsKey.split(',').map(Number) : [],
           decryptor_type:       decryptorType || 'none',
+          build_ids:            buildKey ? buildKey.split(',').map(Number) : [],
         }, token);
         if (cancelled) return;
         setSettled({ item, key: requestKey, data: result, error: null });
@@ -144,7 +148,7 @@ export function useTrueCost(
       if (retryTimer) clearTimeout(retryTimer);
     };
   }, [productTypeId, sellRegionId, materialRegionId, token, me, te, requestRuns, implantsKey,
-    decryptorType, settingsVersion, requestKey]);
+    decryptorType, settingsVersion, buildKey, requestKey]);
 
   // Numbers belong to the item they were fetched for; another item's must never show under this one. A refetch
   // of the SAME item after a setup change keeps the last numbers visible while it loads.

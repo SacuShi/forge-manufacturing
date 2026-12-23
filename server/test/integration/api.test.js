@@ -101,7 +101,7 @@ describe('make it or buy it', () => {
   };
 
   it('changes nothing on a row for an unresearched blueprint and no skills', async () => {
-    expect(await factors(0, 0, 1777, { skills: [] })   /* a pilot never seen with skills */).toEqual({ material_factor: 1, time_factor: 1 });
+    expect(await factors(0, 0, 1777, { skills: [] })   /* a pilot never seen with skills */).toMatchObject({ material_factor: 1, time_factor: 1, built: [] });
   });
 
   it('applies your ME, TE and skills to a row', async () => {
@@ -268,5 +268,57 @@ describe('isolation', () => {
   it('never reached the real internet', () => {
     const blocked = upstreamCalls().filter((l) => l.startsWith('BLOCKED-GLOBAL-FETCH'));
     expect(blocked).toEqual([]);
+  });
+});
+
+describe('building a component yourself (the per-component ticks)', () => {
+  const bpFor = (me) => ({ type_id: U.COMPONENT_BP, material_efficiency: me, time_efficiency: 0, runs: -1, quantity: -1 });
+  const trueCost = (pilot, extra) => untilWarm(() => as(pilot).post('/api/true-cost', {
+    product_id: U.CRUISER, me: 0, te: 0, runs: 1, regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION, ...extra,
+  }));
+  const BUY_ALL = 10 * U.hubSell[U.COMPONENT] + 100 * U.hubSell[U.TRIT];
+
+  it('buys every component by default, even when you hold the blueprint', async () => {
+    await login(PILOT, { session: { blueprints: [bpFor(10)] } });
+    const { body } = await trueCost(PILOT, {});
+    expect(near(body.total_material_cost, BUY_ALL)).toBe(true);
+    expect(body.build_chain).toBeNull();
+    expect(body.mfg_fees.component_fees ?? 0).toBe(0);
+  });
+
+  it('a ticked component with your blueprint: its materials (at your ME), job fee and time count', async () => {
+    await login(PILOT, { session: { blueprints: [bpFor(10)] } });
+    const plain = (await trueCost(PILOT, {})).body;
+    const { body } = await trueCost(PILOT, { build_ids: [U.COMPONENT] });
+    // 10 runs at ME 10: 450 Pyerite (single rounding per job) instead of buying 10 components
+    expect(near(body.total_material_cost, 450 * U.hubSell[U.PYER] + 100 * U.hubSell[U.TRIT])).toBe(true);
+    const fee = 50 * 10 * U.adjusted[U.PYER] * (U.COST_INDEX_MANUFACTURING + 0.0025 + 0.04);
+    expect(near(body.mfg_fees.component_fees, fee, 1e-6)).toBe(true);
+    expect(near(body.mfg_fees.total, plain.mfg_fees.total + fee, 1e-6)).toBe(true);
+    expect(body.build_chain.built).toMatchObject([{ type_id: U.COMPONENT, units: 10, runs: 10, me: 10 }]);
+    expect(body.time.chain_seconds).toBe(Math.round(U.COMPONENT_BUILD_SECONDS * 10 * 0.8 * 0.85));   // 10 runs, Industry V and Advanced Industry V
+    expect(body.time.total_seconds).toBe(body.time.effective_build_seconds + body.time.chain_seconds);
+    // ISK/hr covers the whole chain
+    expect(near(body.time.isk_per_hour, body.true_profit / (body.time.total_seconds / 3600), 1e-6)).toBe(true);
+  });
+
+  it('a ticked component you hold no blueprint for stays bought, and says so', async () => {
+    await login(PILOT, { session: { blueprints: [] } });
+    const { body } = await trueCost(PILOT, { build_ids: [U.COMPONENT] });
+    expect(near(body.total_material_cost, BUY_ALL)).toBe(true);
+    expect(body.build_chain).toBeNull();
+  });
+
+  it('the lists apply the same ticks: a "your figures" row names what is built and lengthens the hours', async () => {
+    await login(PILOT, { session: { blueprints: [bpFor(0)] } });
+    const call = (build_ids) => untilWarm(() => as(PILOT).post('/api/make-or-buy', {
+      items: [{ product_id: U.CRUISER, me: 0, te: 0 }], regionId: U.JITA_REGION, materialRegionId: U.JITA_REGION, build_ids,
+    }));
+    const base = (await call([])).body.results[0].yours;
+    expect(base).toMatchObject({ material_factor: 1, built: [] });
+    const built = (await call([U.COMPONENT])).body.results[0].yours;
+    expect(built.built).toEqual([{ type_id: U.COMPONENT, name: 'Test Component', units: 10 }]);
+    expect(near(built.material_factor, (500 * U.hubSell[U.PYER] + 100 * U.hubSell[U.TRIT]) / BUY_ALL)).toBe(true);
+    expect(built.time_factor).toBeGreaterThan(1);
   });
 });

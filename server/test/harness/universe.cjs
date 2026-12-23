@@ -10,6 +10,9 @@ const OTHER_STATION = 60000002; // elsewhere in the region: cheaper, but only us
 const TRIT = 34, PYER = 35, MEXA = 36;
 const PRODUCT = 900001;
 const BLUEPRINT = 900101;
+// A second product that needs a buildable component: 10 x COMPONENT + 100 Tritanium; the component is built from 50 Pyerite.
+const CRUISER = 900002, CRUISER_BP = 900102, COMPONENT = 900003, COMPONENT_BP = 900103;
+const COMPONENT_BUILD_SECONDS = 100, CRUISER_BUILD_SECONDS = 1000;
 
 const types = [
   { id: TRIT, name: 'Tritanium', group: 18 },
@@ -17,6 +20,9 @@ const types = [
   { id: MEXA, name: 'Mexallon', group: 18 },
   { id: PRODUCT, name: 'Test Frigate', group: 25 },
   { id: BLUEPRINT, name: 'Test Frigate Blueprint', group: 105 },
+  { id: CRUISER, name: 'Test Cruiser', group: 26 },
+  { id: COMPONENT, name: 'Test Component', group: 334 },
+  { id: COMPONENT_BP, name: 'Test Component Blueprint', group: 105 },
 ];
 
 // Base (ME 0, one run) material list and build time of the blueprint.
@@ -25,8 +31,8 @@ const BUILD_TIME_SECONDS = 600;
 const INDUSTRY_SKILL = 3380;
 
 // Prices. `adjusted` feeds CCP's job-fee base (EIV); `hubSell` is what the market actually asks at the hub.
-const adjusted = { [TRIT]: 4.03, [PYER]: 16.8, [MEXA]: 52.8, [PRODUCT]: 1_500_000 };
-const hubSell = { [TRIT]: 4.0, [PYER]: 16.5, [MEXA]: 52.0, [PRODUCT]: 5_000_000 };
+const adjusted = { [TRIT]: 4.03, [PYER]: 16.8, [MEXA]: 52.8, [PRODUCT]: 1_500_000, [COMPONENT]: 900, [CRUISER]: 80_000 };
+const hubSell = { [TRIT]: 4.0, [PYER]: 16.5, [MEXA]: 52.0, [PRODUCT]: 5_000_000, [COMPONENT]: 1000, [CRUISER]: 100_000 };
 const otherSell = { [TRIT]: 3.5 }; // cheaper elsewhere in the region: must NOT win while the hub stocks the item
 const COST_INDEX_MANUFACTURING = 0.05;
 
@@ -72,6 +78,11 @@ function seedRows() {
   rows.push(['INSERT INTO blueprints (blueprint_id, product_id, product_quantity, build_time, activity_id) VALUES (?,?,?,?,1)', [BLUEPRINT, PRODUCT, 1, BUILD_TIME_SECONDS]]);
   for (const m of materials) rows.push(['INSERT INTO blueprint_materials VALUES (?,?,?)', [BLUEPRINT, m.id, m.qty]]);
   rows.push(['INSERT INTO blueprint_skills VALUES (?,?,?,1)', [BLUEPRINT, INDUSTRY_SKILL, 1]]);
+  rows.push(['INSERT INTO blueprints (blueprint_id, product_id, product_quantity, build_time, activity_id) VALUES (?,?,?,?,1)', [CRUISER_BP, CRUISER, 1, CRUISER_BUILD_SECONDS]]);
+  rows.push(['INSERT INTO blueprint_materials VALUES (?,?,?)', [CRUISER_BP, COMPONENT, 10]]);
+  rows.push(['INSERT INTO blueprint_materials VALUES (?,?,?)', [CRUISER_BP, TRIT, 100]]);
+  rows.push(['INSERT INTO blueprints (blueprint_id, product_id, product_quantity, build_time, activity_id) VALUES (?,?,?,?,1)', [COMPONENT_BP, COMPONENT, 1, COMPONENT_BUILD_SECONDS]]);
+  rows.push(['INSERT INTO blueprint_materials VALUES (?,?,?)', [COMPONENT_BP, PYER, 50]]);
   rows.push(['INSERT INTO sde_systems VALUES (?,?,?,?,?)', [JITA_SYSTEM, 'Jita', JITA_REGION, 20000020, 0.9459]]);
   return rows;
 }
@@ -89,6 +100,7 @@ const expectedEiv = (runs) => materials.reduce((s, m) => s + m.qty * runs * adju
 
 module.exports = {
   JITA_REGION, JITA_SYSTEM, HUB_STATION, OTHER_STATION, TRIT, PYER, MEXA, PRODUCT, BLUEPRINT,
+  CRUISER, CRUISER_BP, COMPONENT, COMPONENT_BP, COMPONENT_BUILD_SECONDS, CRUISER_BUILD_SECONDS,
   types, materials, BUILD_TIME_SECONDS, INDUSTRY_SKILL, adjusted, hubSell, otherSell, COST_INDEX_MANUFACTURING,
   esiFixtures, SEED_SQL, seedRows, expectedMaterials, expectedEiv,
 };
