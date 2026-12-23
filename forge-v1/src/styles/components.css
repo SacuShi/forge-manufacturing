@@ -5812,3 +5812,14 @@ tr:hover .ticker-pin-btn,
 .build-choice-off { opacity: 0.55; cursor: not-allowed; }
 .build-choice-off input { cursor: not-allowed; }
 .build-chain-note { font-size: 11px; line-height: 1.4; }
+
+/* Invention box: collapsed by default, a big heading that reads as a button */
+.invention-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; margin-bottom: 6px;
+  background: var(--color-bg-secondary, transparent); border: 1px solid var(--color-border); border-radius: 6px;
+  color: var(--color-text-primary); cursor: pointer; font: inherit; text-align: left; }
+.invention-toggle:hover { border-color: var(--color-accent, var(--color-text-secondary)); }
+.invention-toggle:focus-visible { outline: 2px solid var(--color-accent, currentColor); outline-offset: 2px; }
+.invention-chevron { font-size: 14px; width: 14px; color: var(--color-accent, var(--color-text-secondary)); }
+.invention-title { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.invention-summary { font-size: 11px; color: var(--color-text-secondary); font-family: var(--font-mono, monospace); margin-left: auto; }
+.invention-hint { font-size: 10px; color: var(--color-text-tertiary); white-space: nowrap; }

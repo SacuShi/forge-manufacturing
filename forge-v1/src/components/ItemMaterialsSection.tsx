@@ -1,4 +1,4 @@
-import type { FC, Dispatch, SetStateAction } from 'react';
+import { useState, type FC, type Dispatch, type SetStateAction } from 'react';
 import type { MaterialSupply, Purchase } from '../utils/hubSupply';
 import { formatISKDisplay as formatISK } from '../utils/format';
 import { jobQuantity } from '../utils/jobQuantity';
@@ -44,6 +44,8 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
   // Per-unit buy-vs-build hints for the tick boxes (the same one-level breakdown the chain tree uses).
   const hintFor = useMaterialBreakdown(trueCostData?.product_id ?? null, selectedMarket.id, blueprints).data;
   const hintOf = (id: number) => hintFor?.materials.find((m) => m.materialId === id);
+  // The Invention box starts collapsed for every item; opening it applies to the item on screen only.
+  const [inventionOpenFor, setInventionOpenFor] = useState<number | null>(null);
   return (
     <>
 {!interHubContext && apiDetail && !detailLoading && (
@@ -480,10 +482,21 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
               const adjAttempts = 1 / adjProb;
               const hasSkillProb = skillProb != null;
               const adjRuns = apiDetail.inventionInfo.outputRuns + decr.runs;
+              const inventionOpen = inventionOpenFor === apiDetail.inventionInfo.t1BlueprintId;
+              const bpcCost = trueCostData?.invention_cost?.per_bpc_cost ?? (apiDetail.inventionInfo.perBpcCost > 0 ? apiDetail.inventionInfo.perBpcCost : null);
               return (
-                <div className="detail-section">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <div className="detail-section-heading" style={{ marginBottom: 0 }}>Invention</div>
+                <div className="detail-section invention-section">
+                  <button type="button" className="invention-toggle" aria-expanded={inventionOpen}
+                    onClick={() => setInventionOpenFor(inventionOpen ? null : apiDetail.inventionInfo!.t1BlueprintId)}>
+                    <span className="invention-chevron" aria-hidden="true">{inventionOpen ? '▾' : '▸'}</span>
+                    <span className="invention-title">Invention</span>
+                    <span className="invention-summary">
+                      {(adjProb * 100).toFixed(1)}%{bpcCost ? ' · ' + formatISK(bpcCost) + '/BPC' : ''}
+                    </span>
+                    <span className="invention-hint">{inventionOpen ? 'Hide' : 'Show details'}</span>
+                  </button>
+                  {inventionOpen && (<>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
                     <DecryptorSelect
                       value={inventionDecryptorType || 'none'}
                       onChange={val => onInventionDecryptorChange(val === 'none' ? null : val)}
@@ -555,6 +568,7 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                       </div>
                     );
                   })()}
+                  </>)}
                 </div>
               );
             })()}
