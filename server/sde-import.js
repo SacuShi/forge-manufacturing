@@ -20,6 +20,7 @@
  */
 
 const sqlite3        = require('sqlite3').verbose();
+const { auditGameData, formatAudit } = require('./lib/game-data-audit');
 const path           = require('path');
 const https          = require('https');
 const http           = require('http');
@@ -29,6 +30,7 @@ const { execSync }   = require('child_process');
 require('dotenv').config();
 
 const DB_PATH  = path.join(__dirname, '../forge-db/forge.db');
+const AUDIT    = process.argv.includes('--audit');   // read-only: compare the database with the game data, change nothing
 const DATA_URL = 'https://data.everef.net/reference-data/reference-data-latest.tar.xz';
 
 const ACTIVITY_IDS = {
@@ -42,7 +44,7 @@ const ACTIVITY_IDS = {
 
 // ── DB helpers ────────────────────────────────────────────────────────────────
 
-const db = new sqlite3.Database(DB_PATH, (err) => {
+const db = new sqlite3.Database(DB_PATH, AUDIT ? sqlite3.OPEN_READONLY : (sqlite3.OPEN_READWRITE | sqlite3.OPEN_CREATE), (err) => {
   if (err) { console.error('❌ Cannot open database:', err.message); process.exit(1); }
   console.log('✓ Connected to', DB_PATH);
 });
@@ -51,6 +53,7 @@ const db = new sqlite3.Database(DB_PATH, (err) => {
 db.configure('busyTimeout', 10000);
 
 const dbRun = (sql, p = []) => new Promise((res, rej) => db.run(sql, p, function(e) { e ? rej(e) : res(this); }));
+const dbAll = (sql, p = []) => new Promise((res, rej) => db.all(sql, p, (e, r) => e ? rej(e) : res(r)));
 const dbGet = (sql, p = []) => new Promise((res, rej) => db.get(sql, p, (e, r) => e ? rej(e) : res(r)));
 
 // ── Download ──────────────────────────────────────────────────────────────────
@@ -461,12 +464,13 @@ async function importAllTypes(typesData) {
       const packagedVolume = type.packaged_volume ?? type.volume ?? null;
       try {
         const r = await dbRun(
-          `INSERT INTO items (type_id, name, meta_level, packaged_volume) VALUES (?, ?, ?, ?)
+          `INSERT INTO items (type_id, name, meta_level, packaged_volume, portion_size) VALUES (?, ?, ?, ?, ?)
            ON CONFLICT(type_id) DO UPDATE SET
              name             = CASE WHEN excluded.name IS NOT NULL THEN excluded.name ELSE name END,
              meta_level       = excluded.meta_level,
-             packaged_volume  = excluded.packaged_volume`,
-          [type.type_id, name, metaLevel, packagedVolume]
+             packaged_volume  = excluded.packaged_volume,
+             portion_size     = excluded.portion_size`,
+          [type.type_id, name, metaLevel, packagedVolume, type.portion_size ?? null]
         );
         if (r.changes === 1) inserted++;
         else updated++;
@@ -478,6 +482,47 @@ async function importAllTypes(typesData) {
   }
 
   console.log(`  ✓ Inserted ${inserted} new items, updated ${updated} existing`);
+}
+
+// ── Step 6b: Reprocessing outputs ────────────────────────────────────────────────
+// What one batch of each item turns into at 100% yield (ore, ice, moon goo, ships, modules...). The AI advisor reads this
+// instead of guessing; it is rebuilt from scratch each run so a changed output never lingers.
+
+async function ensureReprocessSchema() {
+  try { await dbRun('ALTER TABLE items ADD COLUMN portion_size INTEGER DEFAULT NULL'); } catch (_) {}
+  await dbRun(`CREATE TABLE IF NOT EXISTS item_reprocess (
+    type_id INTEGER NOT NULL, material_id INTEGER NOT NULL, quantity INTEGER NOT NULL, PRIMARY KEY (type_id, material_id))`);
+}
+
+async function importReprocessing(typesData) {
+  console.log('\n═══ Step 6b: reprocessing outputs ═══');
+  await dbRun('BEGIN TRANSACTION');
+  await dbRun('DELETE FROM item_reprocess');
+  let rows = 0, types = 0;
+  for (const [id, type] of Object.entries(typesData)) {
+    const mats = Object.values(type.type_materials || {});
+    if (mats.length === 0) continue;
+    types++;
+    for (const m of mats) {
+      await dbRun('INSERT OR REPLACE INTO item_reprocess (type_id, material_id, quantity) VALUES (?, ?, ?)', [Number(id), Number(m.material_type_id), m.quantity]);
+      rows++;
+    }
+  }
+  await dbRun('COMMIT');
+  console.log(`  ✓ ${rows} outputs for ${types} items`);
+}
+
+// ── Audit (--audit): compare the database with the game data, change nothing ──
+async function runAudit(typesData, bpData) {
+  console.log('\n═══ Audit: database vs current game data (read-only) ═══');
+  const reprocess = await dbAll('SELECT type_id, material_id, quantity FROM item_reprocess').catch(() => []);
+  const report = auditGameData({
+    items: await dbAll('SELECT type_id, name, packaged_volume FROM items'),
+    blueprints: await dbAll('SELECT blueprint_id, product_id, product_quantity, build_time, activity_id FROM blueprints'),
+    bpMaterials: await dbAll('SELECT blueprint_id, material_id, quantity FROM blueprint_materials'),
+    reprocess,
+  }, typesData, bpData);
+  console.log(formatAudit(report));
 }
 
 // ── Step 7: Tag PI tiers on items ─────────────────────────────────────────────
@@ -1184,6 +1229,9 @@ async function main() {
     const bpData = JSON.parse(fs.readFileSync(blueprintsPath, 'utf8'));
     console.log(`  ✓ ${Object.keys(bpData).length} blueprints loaded`);
 
+    if (AUDIT) { await runAudit(typesData, bpData); return; }
+
+    await ensureReprocessSchema();
     await addMetaLevel(typesData);
     await importBlueprintSkills(bpData);
     await importReactionFormulas(bpData);
@@ -1191,6 +1239,7 @@ async function main() {
     await ensureReactionItems(bpData, typesData);
     await ensureAllBlueprintItems(typesData);
     await importAllTypes(typesData);
+    await importReprocessing(typesData);
     await tagPiTiers(typesData);
     await importResearchTimes(bpData);
     await importInventionChains(bpData);

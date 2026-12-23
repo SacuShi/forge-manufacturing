@@ -1,0 +1,120 @@
+'use strict';
+// get_item_info: hard game data the AI advisor looks up instead of guessing — an item's volume (m³), whether a compressed
+// form exists and how much more of it fits in the same space, and what reprocessing gives (with the volume of the output).
+// Everything comes from the imported game data; a missing fact is reported as missing, never filled in.
+
+const round = (n, dp = 2) => (Number.isFinite(n) ? Number(n.toFixed(dp)) : null);
+
+const clampYield = (y) => {
+  const n = Number(y);
+  return Number.isFinite(n) && n > 0 && n <= 100 ? n : 100;
+};
+
+const ITEM_COLS = 'type_id, name, packaged_volume, portion_size';
+
+async function findItems(dbAll, { name, type_id }) {
+  if (Number.isInteger(type_id)) return dbAll(`SELECT ${ITEM_COLS} FROM items WHERE type_id = ?`, [type_id]);
+  const text = String(name || '').trim().replace(/[%_]/g, '');
+  if (!text) return [];
+  const exact = await dbAll(`SELECT ${ITEM_COLS} FROM items WHERE name = ? COLLATE NOCASE`, [text]);
+  const like = await dbAll(
+    `SELECT ${ITEM_COLS} FROM items WHERE name LIKE ? AND name <> ? COLLATE NOCASE ORDER BY length(name), name LIMIT 8`,
+    [`%${text}%`, text],
+  );
+  return [...exact, ...like].slice(0, 8);
+}
+
+// Reprocessing outputs of one item: [{ material_id, quantity, name, m3 }]; [] when it has none or the data isn't loaded.
+async function reprocessRows(dbAll, typeId) {
+  try {
+    return await dbAll(
+      `SELECT r.material_id, r.quantity, i.name, i.packaged_volume AS m3
+         FROM item_reprocess r LEFT JOIN items i ON i.type_id = r.material_id
+        WHERE r.type_id = ? ORDER BY r.quantity * COALESCE(i.packaged_volume, 0) DESC`,
+      [typeId],
+    );
+  } catch { return []; }
+}
+
+function reprocessFacts(item, rows, yieldPct) {
+  const f = yieldPct / 100;
+  const outputs = rows.map((r) => ({
+    name: r.name,
+    quantity: round(r.quantity * f),
+    m3_each: r.m3 ?? null,
+    m3_total: r.m3 == null ? null : round(r.quantity * f * r.m3),
+  }));
+  const known = outputs.every((o) => o.m3_total != null);
+  const outM3 = known ? round(outputs.reduce((s, o) => s + o.m3_total, 0)) : null;
+  const inM3 = item.packaged_volume != null && item.portion_size ? round(item.packaged_volume * item.portion_size) : null;
+  return {
+    yield_pct: yieldPct,
+    per_batch_of_units: item.portion_size ?? null,
+    outputs: outputs.slice(0, 12),
+    output_m3_per_batch: outM3,
+    input_m3_per_batch: inM3,
+    refined_is_x_smaller: outM3 && inM3 ? round(inM3 / outM3) : null,
+  };
+}
+
+// Do two items reprocess into the same outputs per batch? (a compressed ore/ice gives what the raw one does)
+const sameOutputs = (a, b) => a.length > 0 && a.length === b.length
+  && a.every((r) => b.some((s) => s.material_id === r.material_id && s.quantity === r.quantity));
+
+async function compressedVariant(dbAll, item, rows) {
+  if (/^compressed /i.test(item.name)) return null;
+  const [c] = await dbAll(`SELECT ${ITEM_COLS} FROM items WHERE name = ? COLLATE NOCASE`, [`Compressed ${item.name}`]);
+  if (!c) return null;
+  const out = { name: c.name, m3_each: c.packaged_volume ?? null, reprocess_batch_units: c.portion_size ?? null };
+  const cRows = await reprocessRows(dbAll, c.type_id);
+  const rawM3 = item.packaged_volume * (item.portion_size || 1);
+  const cM3 = c.packaged_volume * (c.portion_size || 1);
+  if (sameOutputs(rows, cRows) && rawM3 > 0 && cM3 > 0) {
+    out.same_reprocessing_output = true;
+    out.hauls_x_more_per_m3 = round(rawM3 / cM3);
+  }
+  return out;
+}
+
+async function itemFacts(dbAll, input = {}) {
+  const yieldPct = clampYield(input.yield_pct);
+  const found = await findItems(dbAll, input);
+  if (found.length === 0) return { error: `FORGE's game data has no item matching "${input.name ?? input.type_id}". Say so; do not guess.` };
+
+  const items = [];
+  for (const item of found) {
+    const rows = await reprocessRows(dbAll, item.type_id);
+    const out = {
+      name: item.name,
+      m3_each: item.packaged_volume ?? null,
+      reprocess_batch_units: item.portion_size ?? null,
+    };
+    if (item.packaged_volume != null && item.portion_size) {
+      const c = await compressedVariant(dbAll, item, rows);
+      if (c) {
+        out.compressed_form = c;
+        if (c.hauls_x_more_per_m3) out.advice = `${item.name} can be compressed. Hauling ${c.name} instead moves about ${c.hauls_x_more_per_m3}x more in the same space.`;
+      }
+    }
+    if (rows.length > 0 && item.packaged_volume != null) {
+      out.reprocessing = reprocessFacts(item, rows, yieldPct);
+      const c = out.compressed_form;
+      const cM3 = c && c.m3_each != null && c.reprocess_batch_units ? round(c.m3_each * c.reprocess_batch_units) : null;
+      if (cM3 && out.reprocessing.output_m3_per_batch) {
+        // The comparison that matters for hauling: compressed form vs the refined products, per batch. Above 1 = refined is smaller.
+        out.reprocessing.compressed_m3_per_batch = cM3;
+        out.reprocessing.refined_is_x_smaller_than_compressed = round(cM3 / out.reprocessing.output_m3_per_batch);
+      }
+    }
+    items.push(out);
+  }
+
+  return {
+    items,
+    note: 'm3_each is the volume of ONE unit as hauled (packaged). reprocessing shows the game\'s base outputs scaled by yield_pct (default 100): '
+      + 'the pilot\'s real yield depends on skills, structure and rigs, which FORGE does not hold, so call any other figure an assumption '
+      + 'or call again with yield_pct. A field that is null or missing is data FORGE does not have: say so, never fill it from memory.',
+  };
+}
+
+module.exports = { itemFacts };

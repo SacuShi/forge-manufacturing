@@ -247,6 +247,15 @@ async function runMigrations() {
   await addColumn('character_industry_settings', 'leg2_haul_rate REAL DEFAULT 0');
   await addColumn('items', 'packaged_volume REAL DEFAULT NULL');
 
+  // Reprocessing outputs from the game data (filled by sde-import.js): what one batch of an item turns into, at 100% yield.
+  await addColumn('items', 'portion_size INTEGER DEFAULT NULL');
+  await dbRun(`CREATE TABLE IF NOT EXISTS item_reprocess (
+    type_id     INTEGER NOT NULL,
+    material_id INTEGER NOT NULL,
+    quantity    INTEGER NOT NULL,
+    PRIMARY KEY (type_id, material_id)
+  )`);
+
   // v1.7.2 migration: PI tier on items (P1–P4; populated by sde-import.js tagPiTiers step)
   await addColumn('items', 'pi_tier INTEGER DEFAULT NULL');
 

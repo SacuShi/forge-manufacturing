@@ -8,6 +8,7 @@ const { getCharacterSession, hubFeeRates, defaultHubTaxRate } = require('./chara
 const { queryInterHubArb } = require('./inter-hub');
 const IM = require('./industry-math');
 const MINE = require('./ai-my-blueprints');
+const { itemFacts } = require('./item-facts');
 
 function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, resolveViewerCorpAccess, security, yourFactors }) {
   // Tells the advisor how to read price_source on precomputed rows (a Jita price is not a hub price).
@@ -782,6 +783,10 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
           } catch (e) { toolResult = { error: e.message, note: 'PI data may require a re-login if ESI scope was recently granted.' }; }
           break;
         }
+
+        case "get_item_info":
+          toolResult = await itemFacts(dbAll, toolUse.input).catch((err) => ({ error: `Item lookup failed: ${err.message}` }));
+          break;
 
         case "get_station_trading_scan": {
           try {
