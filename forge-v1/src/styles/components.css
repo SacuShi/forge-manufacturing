@@ -15,6 +15,21 @@
  *   RESPONSIVE overrides
  */
 
+/* ── Hover affordance ───────────────────────────────────────────────────────────
+   Anything that can be clicked lights up under the mouse, so nothing clickable looks inert. This is a safety net for
+   every button, expander, role="button" row, label with a tick/radio, and anything given an inline cursor: pointer;
+   it adds a tint over whatever background the element has, using an inset shadow so layout and stacking never change.
+   :where() keeps it at the lowest specificity and it sits first in the file, so a component's own hover or its
+   selected/active look (which later rules set) always wins. Rows with their own amber outline keep it. */
+:where(
+  button:not(:disabled), [role="button"], [role="tab"], [aria-expanded], summary,
+  label:has(input[type="checkbox"], input[type="radio"]),
+  [style*="cursor: pointer"], [style*="cursor:pointer"],
+  .mfg-location-display
+):hover {
+  box-shadow: inset 0 0 0 999px var(--hover-tint);
+}
+
 /* Strips a <button>'s browser styling so it renders exactly like the <div>/<span> it replaced, while keeping
    real button behaviour (focusable, Enter/Space, announced as a button). Kept first in the file so every
    component rule below still overrides it. Use .btn-reset-inline for buttons that replace a <span>. */
