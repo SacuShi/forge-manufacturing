@@ -62,7 +62,7 @@ function applyToRow(row, mine, f) {
     ...row,
     material_cost: r.materialCost, profit: r.profit,
     profit_margin: parseFloat(r.margin.toFixed(1)), isk_per_hour: r.iskPerHour,
-    your_blueprint: mine,
+    ...(mine ? { your_blueprint: mine } : {}),
   };
 }
 
@@ -92,4 +92,29 @@ function applyToBlueprint(reply, mine) {
   };
 }
 
-module.exports = { bestByBlueprint, ownedByProduct, plainFactors, applyToRow, applyToStrategy, applyToBlueprint };
+/** Names of the components your "I build this" ticks build, for the advisor to quote. */
+async function builtNames(built, dbAll) {
+  const ids = [...new Set((built || []).map(b => b.typeId))];
+  if (ids.length === 0) return [];
+  const rows = await dbAll(`SELECT type_id, name FROM items WHERE type_id IN (${ids.map(() => '?').join(',')})`, ids);
+  const nameOf = new Map((rows || []).map(r => [r.type_id, r.name]));
+  return ids.map(id => nameOf.get(id) || `Type ${id}`);
+}
+
+/** A get_blueprint reply (materials at ME 0, everything bought) with your cost, time and profit including built components. */
+function applyBuildChoices(reply, f, names) {
+  if (!reply?.materials?.length) return reply;
+  const totalCost = reply.totalCost * f.material_factor;
+  const revenue = (reply.sellPrice || 0) * (reply.productQuantity || 1);
+  return {
+    ...reply,
+    totalCost,
+    buildTime: Math.round(reply.buildTime * f.time_factor),
+    profit: revenue - totalCost,
+    profitMargin: revenue > 0 ? ((revenue - totalCost) / revenue) * 100 : 0,
+    your_build_choices: names,
+    note: 'materials lists the components as BOUGHT; totalCost, buildTime and profit count the ones named in your_build_choices as built.',
+  };
+}
+
+module.exports = { builtNames, applyBuildChoices, bestByBlueprint, ownedByProduct, plainFactors, applyToRow, applyToStrategy, applyToBlueprint };

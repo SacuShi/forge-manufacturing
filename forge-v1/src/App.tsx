@@ -796,6 +796,7 @@ const AppShell: FC = () => {
         },
         body: JSON.stringify({
           messages: history,
+          build_ids: buildChoices.ids,   // so the advisor's figures use the components you chose to build
           // Pass the currently viewed item so the AI knows what the user is looking at
           // and whether they own a blueprint for it — used by the server to extend builtContext.
           ...(selectedTypeId && selectedName ? {
@@ -853,7 +854,7 @@ const AppShell: FC = () => {
     }
 
     setThinking(false);
-  }, [auth.token, auth.character, chatMessages, corpToken, selectedTypeId, selectedName, selectedBp]);
+  }, [auth.token, auth.character, chatMessages, corpToken, selectedTypeId, selectedName, selectedBp, buildChoices.ids]);
 
   const handleClearHistory = useCallback(async () => {
     if (!auth.character || !auth.token) return;

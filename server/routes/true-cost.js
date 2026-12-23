@@ -23,7 +23,7 @@ const {
 const { nonBuiltSource } = require('../lib/item-origin');
 const { loadReactionSetup } = require('../lib/reaction-setup');
 const { listChainContext, recipeBook, blueprintFacts, componentTimeFor, componentMatMultFor, chainFactors } = require('../lib/list-figures');
-const { expandBuilds, ownedBuildSet } = require('../lib/build-chain');
+const { expandBuilds, ownedBuildSet, parseBuildIds } = require('../lib/build-chain');
 const { bestByBlueprint } = require('../lib/ai-my-blueprints');
 const { getCached } = require('../lib/cache');
 
@@ -670,7 +670,7 @@ router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, as
       return res.status(400).json({ error: `items must be a list of 1 to ${MAKE_OR_BUY_LIMIT}` });
     }
     // The pilot's remembered "I build this" ticks (type ids), one list for the whole request; a bad list means no ticks.
-    const buildIds = (Array.isArray(req.body.build_ids) ? req.body.build_ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
+    const buildIds = parseBuildIds(req.body.build_ids);
     const results = [];
     let warm = true;
     let chainBase = null;  // the list's recipes and prices, loaded once per request

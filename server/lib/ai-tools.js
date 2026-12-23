@@ -13,28 +13,38 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
   // Tells the advisor how to read price_source on precomputed rows (a Jita price is not a hub price).
   const AI_PRICE_SOURCE_NOTE = "price_source 'jita_fallback' means nobody lists this item at the hub, so sell_price is Jita's current price  "
     + "the hub itself has no market for it. Say so when recommending it.";
-  const AI_MINE_NOTE = " Rows with your_blueprint use the pilot's own blueprint ME/TE; rows without it assume ME 0."
-    + " Every figure assumes every component is BOUGHT at market (profit is before job fees, sales fees and invention); the pilot's own "
-    + "per-component 'I build this' choices live in their browser and are not included, so building a component can change the result.";
+  // How to read the figures: the pilot's blueprints, and the components they chose to build (ticked in their browser).
+  const mineNote = (buildIds) => " Rows with your_blueprint use the pilot's own blueprint ME/TE; rows without it assume ME 0."
+    + " Profit is before job fees, sales fees and invention. "
+    + (buildIds.length > 0
+      ? "Rows with your_build_choices count the components the pilot chose to build themselves (named there: their materials, job fees "
+        + "and build time, with ISK/hr over the whole chain); every other component is BOUGHT at market. Ticks only apply where the pilot holds that component's blueprint."
+      : "The pilot has chosen to build no components, so every component is BOUGHT at market.");
 
-  // The pilot's material and time factors for one owned blueprint; ME/TE alone if the full calculation can't run.
-  async function factorsFor(characterId, productId, mine, regionId) {
-    const full = await yourFactors?.(characterId, { productId, ...mine, regionId }).catch(() => null);
+  // The pilot's material and time factors for one product; ME/TE alone if the full calculation can't run.
+  async function factorsFor(characterId, productId, mine, regionId, buildIds = []) {
+    const full = await yourFactors?.(characterId, { productId, ...mine, regionId, buildIds }).catch(() => null);
     return full || MINE.plainFactors(mine);
   }
 
-  // Pre-computed rows with the pilot's figures where they own the blueprint, re-ranked.
-  async function withMine(rows, { characterId, owned, regionId, sortCol }) {
+  // Pre-computed rows with the pilot's figures where they own the blueprint or their build choices change the row, re-ranked.
+  async function withMine(rows, { characterId, owned, regionId, sortCol, buildIds = [] }) {
     const out = [];
     for (const row of rows) {
       const mine = owned.get(row.product_id);
-      out.push(mine ? MINE.applyToRow(row, mine, await factorsFor(characterId, row.product_id, mine, regionId)) : row);
+      if (!mine && buildIds.length === 0) { out.push(row); continue; }
+      const f = await factorsFor(characterId, row.product_id, mine || { me: 0, te: 0 }, regionId, buildIds);
+      if (!mine && !f.built?.length) { out.push(row); continue; }   // no blueprint and no built component in this recipe: the list's own figure
+      const r = MINE.applyToRow(row, mine, f);
+      if (f.built?.length) r.your_build_choices = await MINE.builtNames(f.built, dbAll);
+      out.push(r);
     }
     return out.sort((a, b) => (b[sortCol] ?? -Infinity) - (a[sortCol] ?? -Infinity));
   }
 
-  async function executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets }) {
+  async function executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets, buildIds = [] }) {
     let toolResult;
+    const AI_MINE_NOTE = mineNote(buildIds);
 
     try {
       switch (toolUse.name) {
@@ -108,7 +118,10 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
           });
           toolResult = await bpRes.json();
           const gbMine = (await MINE.ownedByProduct(blueprints, dbAll)).get(toolResult?.productId);
-          if (gbMine) toolResult = MINE.applyToBlueprint(toolResult, gbMine);
+          const gbF = buildIds.length > 0 && toolResult?.productId
+            ? await factorsFor(characterId, toolResult.productId, gbMine || { me: 0, te: 0 }, 10000002, buildIds) : null;
+          if (gbF?.built?.length) toolResult = MINE.applyBuildChoices(toolResult, gbF, await MINE.builtNames(gbF.built, dbAll));
+          else if (gbMine) toolResult = MINE.applyToBlueprint(toolResult, gbMine);
           break;
 
         case "get_corp_blueprints": {
@@ -264,7 +277,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
               const hubSummaries = Object.values(hubMap);
               const hubOwned = await MINE.ownedByProduct(blueprints, dbAll);
               for (const hub of hubSummaries) {
-                hub.top3 = await withMine(hub.top3, { characterId, owned: hubOwned, regionId: hub.regionId, sortCol });
+                hub.top3 = await withMine(hub.top3, { characterId, owned: hubOwned, regionId: hub.regionId, sortCol, buildIds });
               }
 
               // bestOverall: #1 item across all hubs by the requested sort column
@@ -311,7 +324,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
             }));
 
             const mineResults = await withMine(pcResults, {
-              characterId, owned: await MINE.ownedByProduct(blueprints, dbAll), regionId: pcRegionId,
+              characterId, owned: await MINE.ownedByProduct(blueprints, dbAll), regionId: pcRegionId, buildIds,
               sortCol: pcSort === 'margin' ? 'profit_margin' : pcSort === 'isk_per_hour' ? 'isk_per_hour' : 'profit',
             });
 
@@ -385,15 +398,16 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
             const cmOwned = await MINE.ownedByProduct(blueprints, dbAll);
             for (const [productId, prod] of Object.entries(byProduct).slice(0, 3)) {
               const mine = cmOwned.get(Number(productId));
-              if (mine) {
-                // Material savings barely differ between hubs, so they are worked out once, at Jita prices.
-                const f = await factorsFor(characterId, Number(productId), mine, 10000002);
+              // Material savings barely differ between hubs, so they are worked out once, at Jita prices.
+              const f = (mine || buildIds.length > 0) ? await factorsFor(characterId, Number(productId), mine || { me: 0, te: 0 }, 10000002, buildIds) : null;
+              if (f && (mine || f.built?.length)) {
                 prod.hubs = prod.hubs.map(h => ({
                   ...h,
                   localMaterials: MINE.applyToStrategy(h.localMaterials, f),
                   jitaMaterials:  MINE.applyToStrategy(h.jitaMaterials, f),
                 }));
-                prod.your_blueprint = mine;
+                if (mine) prod.your_blueprint = mine;
+                if (f.built?.length) prod.your_build_choices = await MINE.builtNames(f.built, dbAll);
               }
               const bestJita  = prod.hubs.reduce((b, h) => h.jitaMaterials.profit  > b.jitaMaterials.profit  ? h : b, prod.hubs[0]);
               const bestLocal = prod.hubs.reduce((b, h) => h.localMaterials.profit > b.localMaterials.profit ? h : b, prod.hubs[0]);

@@ -107,6 +107,11 @@ function recipeChain(materials, ctx) {
 
 const MAX_PASSES = 14;   // ≥ the deepest chain; stops circular blueprint references
 
+/** The "I build this" type ids a request carries: whole numbers only, at most 500; anything else means no ticks. */
+function parseBuildIds(raw) {
+  return (Array.isArray(raw) ? raw : []).map(Number).filter(Number.isInteger).slice(0, 500);
+}
+
 /** The ticked components the pilot can actually build: a recipe exists and they hold a blueprint for it. */
 function ownedBuildSet(ticked, { bpByProduct, materialsByBp }, ownedByBp) {
   const out = new Set();
@@ -179,4 +184,4 @@ function expandBuilds(top, buildSet, book, pilot) {
 }
 
 
-module.exports = { chainCost, recipeChain, expandBuilds, ownedBuildSet };
+module.exports = { chainCost, recipeChain, expandBuilds, ownedBuildSet, parseBuildIds };

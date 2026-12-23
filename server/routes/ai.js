@@ -17,6 +17,7 @@ const { CORP_BP_USABLE_SQL, ensureCorpDataFresh, resolveViewerCorpAccess } = req
 const { AI_REFUSAL, checkCharAiRateLimit, sanitiseMessage, looksLikeInjection, looksOffTopic } = require('../lib/ai-guardrails');
 const { FORGE_STATIC_SYSTEM_PROMPT, AI_TOOLS } = require('../lib/ai-prompt');
 const { buildPlayerContext } = require('../lib/ai-context');
+const { parseBuildIds } = require('../lib/build-chain');
 
 const PORT = config.port;
 const AI_UNAVAILABLE_MESSAGE = 'The AI advisor is temporarily unavailable. Please try again in a little while.';
@@ -57,6 +58,7 @@ router.post('/api/ai-chat',
   try {
     // maxTokens: server caps regardless of client value — never let the caller inflate API cost.
     const { messages } = req.body;
+    const buildIds = parseBuildIds(req.body.build_ids);   // components the pilot ticked "I build this" (kept in their browser)
     const maxTokens = AI_MAX_TOKENS;
     const characterId = req.characterId;
 
@@ -241,7 +243,7 @@ router.post('/api/ai-chat',
       for (const toolUse of toolUses) {
         logger.info(`  → ${toolUse.name}(${JSON.stringify(toolUse.input).substring(0, 100)}...)`);
 
-        const toolResult = await executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets });
+        const toolResult = await executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets, buildIds });
 
         toolResults.push({
           type: "tool_result",

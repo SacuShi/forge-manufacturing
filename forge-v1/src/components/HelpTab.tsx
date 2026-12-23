@@ -297,7 +297,8 @@ const HelpTab: FC = () => (
         <li style={S.li}>The choice is remembered <strong>per component, not per item</strong>: tick Photon Microprocessor once and it
           applies to every ship that uses it, in the lists and in True Profit.</li>
         <li style={S.li}><strong>Your choices are saved in this browser only</strong>. A different browser or computer starts with everything
-          bought. The AI advisor does not see them, so its figures assume everything is bought.</li>
+          bought. The AI advisor <strong>does</strong> use them: each message you send carries your choices, so its profit figures count
+          the components you build.</li>
       </ul>
 
       <p style={S.p}><strong>The True Profit panel</strong> (right-hand side):</p>
