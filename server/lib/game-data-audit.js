@@ -51,8 +51,12 @@ function auditGameData({ items, blueprints, bpMaterials, reprocess }, typesData,
     if (diffs.length) recipes.push({ blueprint_id: b.blueprint_id, product_id: b.product_id, diffs });
   }
   const missingBlueprints = Object.entries(bpData)
-    .filter(([id, bp]) => !inDb.has(Number(id)) && (bp.activities?.manufacturing || bp.activities?.reaction)
-      && firstProduct(bp.activities.manufacturing || bp.activities.reaction)).length;
+    .filter(([id, bp]) => {
+      const act = bp.activities?.manufacturing || bp.activities?.reaction;
+      // The import skips a manufacturing blueprint that lists no materials (nothing to cost), so it isn't "missing".
+      const costable = bp.activities?.reaction || Object.keys(act?.materials || {}).length > 0;
+      return !inDb.has(Number(id)) && act && firstProduct(act) && costable;
+    }).length;
 
   const reproHave = new Map();
   for (const r of reprocess) {

@@ -20,6 +20,7 @@
  */
 
 const sqlite3        = require('sqlite3').verbose();
+const { syncRecipe } = require('./lib/recipe-sync');
 const { auditGameData, formatAudit } = require('./lib/game-data-audit');
 const path           = require('path');
 const https          = require('https');
@@ -55,6 +56,7 @@ db.configure('busyTimeout', 10000);
 const dbRun = (sql, p = []) => new Promise((res, rej) => db.run(sql, p, function(e) { e ? rej(e) : res(this); }));
 const dbAll = (sql, p = []) => new Promise((res, rej) => db.all(sql, p, (e, r) => e ? rej(e) : res(r)));
 const dbGet = (sql, p = []) => new Promise((res, rej) => db.get(sql, p, (e, r) => e ? rej(e) : res(r)));
+const DB = { dbRun, dbAll, dbGet };   // handed to lib/recipe-sync.js
 
 // ── Download ──────────────────────────────────────────────────────────────────
 
@@ -200,7 +202,8 @@ async function importReactionFormulas(bpData) {
   // Ensure all existing rows have activity_id=1
   await dbRun('UPDATE blueprints SET activity_id = 1 WHERE activity_id IS NULL');
 
-  let inserted = 0, materialsInserted = 0, skipped = 0;
+  const counts = { added: 0, updated: 0, same: 0 };
+  const changed = [];
 
   await dbRun('BEGIN TRANSACTION');
 
@@ -209,59 +212,29 @@ async function importReactionFormulas(bpData) {
     if (!act) continue;
 
     // Reaction products is a keyed object: { "typeId": { type_id, quantity } }
-    const productEntries = Object.values(act.products || {});
-    if (productEntries.length === 0) continue;
+    const product = Object.values(act.products || {})[0]; // reactions have exactly one product
+    if (!product) continue;
 
-    const product   = productEntries[0]; // reactions have exactly one product
-    const bpIdInt   = parseInt(bpId);
-    const buildTime = act.time || 3600;  // seconds (reactions are 1h by default)
-
-    // INSERT OR IGNORE — don't overwrite if already seeded as manufacturing
-    const result = await dbRun(
-      `INSERT OR IGNORE INTO blueprints (blueprint_id, product_id, product_quantity, build_time, activity_id)
-       VALUES (?, ?, ?, ?, 9)`,
-      [bpIdInt, product.type_id, product.quantity || 1, buildTime]
-    );
-
-    if (result.changes === 0) {
-      // Exists — ensure activity_id is correct (9 for reactions)
-      await dbRun(
-        `UPDATE blueprints SET activity_id = 9 WHERE blueprint_id = ? AND activity_id != 9`,
-        [bpIdInt]
-      );
-      skipped++;
-      continue;
-    }
-
-    // Insert materials for this reaction formula
-    const materials = Object.values(act.materials || {});
-    for (const mat of materials) {
-      try {
-        await dbRun(
-          `INSERT OR IGNORE INTO blueprint_materials (blueprint_id, material_id, quantity) VALUES (?, ?, ?)`,
-          [bpIdInt, mat.type_id, mat.quantity]
-        );
-        materialsInserted++;
-      } catch (_) {}
-    }
-
-    inserted++;
+    const bpIdInt = parseInt(bpId);
+    const status = await syncRecipe(DB, bpIdInt, 9, product, act.time || 3600, Object.values(act.materials || {}));  // reactions are 1h by default
+    counts[status]++;
+    if (status === 'updated') changed.push(bpIdInt);
   }
 
   await dbRun('COMMIT');
-  console.log(`  ✓ Inserted ${inserted} reaction formulas (${materialsInserted} materials), ${skipped} already existed`);
+  console.log(`  ✓ Reaction formulas: ${counts.added} added, ${counts.updated} corrected to the game data, ${counts.same} unchanged`);
+  if (changed.length) console.log(`  Corrected: ${changed.join(', ')}`);
 }
 
-// ── Step 3b: Manufacturing blueprints missing from the pre-seeded set ──────────
-// The original manufacturing rows were seeded outside this script, so new
-// blueprints CCP adds (e.g. the Akoman) never got a recipe. Insert only the
-// ones that are absent; existing rows are never touched.
+// ── Step 3b: Manufacturing blueprints ──────────────────────────────────────────
+// The original manufacturing rows were seeded outside this script, so new blueprints CCP adds (e.g. the Akoman) never got a
+// recipe, and recipes CCP later changes never got corrected. Add the missing ones and correct the changed ones.
 
 async function importMissingManufacturingBlueprints(bpData) {
-  console.log('\n═══ Step 3b: missing manufacturing blueprints ═══');
+  console.log('\n═══ Step 3b: manufacturing blueprints ═══');
 
-  let inserted = 0, materialsInserted = 0, present = 0;
-  const added = [];
+  const counts = { added: 0, updated: 0, same: 0 };
+  const added = [], changed = [];
 
   await dbRun('BEGIN TRANSACTION');
 
@@ -274,29 +247,18 @@ async function importMissingManufacturingBlueprints(bpData) {
     if (!product || materials.length === 0) continue;
 
     const bpIdInt = parseInt(bpId);
-    const result = await dbRun(
-      `INSERT OR IGNORE INTO blueprints (blueprint_id, product_id, product_quantity, build_time, activity_id)
-       VALUES (?, ?, ?, ?, 1)`,
-      [bpIdInt, product.type_id, product.quantity || 1, act.time || 0]
-    );
-
-    if (result.changes === 0) { present++; continue; }
-
-    for (const mat of materials) {
-      await dbRun(
-        `INSERT OR IGNORE INTO blueprint_materials (blueprint_id, material_id, quantity) VALUES (?, ?, ?)`,
-        [bpIdInt, mat.type_id, mat.quantity]
-      );
-      materialsInserted++;
-    }
-    inserted++;
-    added.push(bpIdInt);
+    const status = await syncRecipe(DB, bpIdInt, 1, product, act.time || 0, materials);
+    counts[status]++;
+    if (status === 'added') added.push(bpIdInt);
+    if (status === 'updated') changed.push(bpIdInt);
   }
 
   await dbRun('COMMIT');
-  console.log(`  ✓ Added ${inserted} new manufacturing blueprints (${materialsInserted} materials), ${present} already present`);
+  console.log(`  ✓ Manufacturing: ${counts.added} added, ${counts.updated} corrected to the game data, ${counts.same} unchanged`);
   if (added.length) console.log(`  New blueprint IDs: ${added.join(', ')}`);
+  if (changed.length) console.log(`  Corrected: ${changed.join(', ')}`);
 }
+
 
 // ── Step 4: Ensure reaction component items exist in items table ───────────────
 
