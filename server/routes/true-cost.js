@@ -22,7 +22,9 @@ const {
 
 const { nonBuiltSource } = require('../lib/item-origin');
 const { loadReactionSetup } = require('../lib/reaction-setup');
-const { listUnitCost, materialFactor } = require('../lib/list-figures');
+const { listChainContext, componentTimeFor, chainFactors } = require('../lib/list-figures');
+const { bestByBlueprint } = require('../lib/owned-blueprints');
+const { getCached } = require('../lib/cache');
 
 const router = express.Router();
 
@@ -355,6 +357,11 @@ async function trueCost(characterId, input) {
     const own = {
       matRegionId,
       materials,
+      // For "your figures": your own run time, your skills/structure, and every blueprint you hold (components included).
+      ownSeconds: blueprint.build_time || 0,
+      skillMap,
+      setup,
+      ownedByBp: bestByBlueprint(getCached(`session:${characterId}`)?.blueprints),
       materialMult: IM.blueprintMeMult(me) * mods.matMult,
       timeMult: isReaction
         ? mods.timeMult
@@ -552,9 +559,16 @@ async function trueCost(characterId, input) {
 async function yourFactors(characterId, { productId, me, te, regionId }) {
   const { status, body, own } = await trueCost(characterId, { product_id: productId, me, te, runs: 1, regionId });
   if (status !== 200 || !body.prices_warm) return null;
-  const unitCost = await listUnitCost(own.matRegionId);
-  const factor = unitCost && materialFactor(own.materials, own.materialMult, unitCost);
-  return factor ? { material_factor: factor, time_factor: own.timeMult } : null;
+  const base = await listChainContext(own.matRegionId);
+  return base ? wholeChainFactors(own, base, await componentTimeFor(own)) : null;
+}
+
+/** Your material cost and total time as ratios of the list's estimate: product ME/TE, component blueprints you own, skills. */
+function wholeChainFactors(own, base, timeFor) {
+  return chainFactors({
+    base, materials: own.materials, materialMult: own.materialMult,
+    ownSeconds: own.ownSeconds, ownTimeMult: own.timeMult, ownedByBp: own.ownedByBp, timeFor,
+  });
 }
 
 router.post('/api/true-cost', security.apiLimiter, security.verifyEveToken, async (req, res) => {
@@ -578,7 +592,8 @@ router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, as
     }
     const results = [];
     let warm = true;
-    let unitCost = null;   // the list's material prices, loaded once per request
+    let chainBase = null;  // the list's recipes and prices, loaded once per request
+    let timeFor = null;
     for (const item of items) {
       let productId = Number(item?.product_id) || null;
       const blueprintId = Number(item?.blueprint_id) || null;
@@ -594,9 +609,9 @@ router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, as
       if (!body.prices_warm) warm = false;
       let yours = null;
       if (body.prices_warm) {
-        unitCost = unitCost || await listUnitCost(own.matRegionId);
-        const factor = unitCost && materialFactor(own.materials, own.materialMult, unitCost);
-        if (factor) yours = { material_factor: factor, time_factor: own.timeMult };
+        chainBase = chainBase || await listChainContext(own.matRegionId);
+        timeFor   = timeFor   || await componentTimeFor(own);   // your skills and structure: the same for every row
+        yours = chainBase ? wholeChainFactors(own, chainBase, timeFor) : null;
       }
       results.push({ product_id: productId, blueprint_id: blueprintId, make_or_buy: body.make_or_buy, yours });
     }

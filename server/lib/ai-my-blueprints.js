@@ -2,16 +2,9 @@
 // The AI advisor's figures for blueprints the pilot owns: their ME/TE, not the unresearched estimate.
 
 const IM = require('./industry-math');
+const { better } = require('./owned-blueprints');
 
 const clamp = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
-
-/** An original first, then the better researched copy (the same choice the app's lists make). */
-function better(a, b) {
-  if (!b) return true;
-  if ((a.runs === -1) !== (b.runs === -1)) return a.runs === -1;
-  if (a.material_efficiency !== b.material_efficiency) return a.material_efficiency > b.material_efficiency;
-  return a.time_efficiency > b.time_efficiency;
-}
 
 /** product type_id → { me, te } of the best copy held of the blueprint that makes it. */
 async function ownedByProduct(blueprints, dbAll) {

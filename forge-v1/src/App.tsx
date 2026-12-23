@@ -154,6 +154,7 @@ function mapToMarketItems(
       buildTimeMinutes: Math.round((item.build_time ?? 0) / 60),
       owned,
       blueprintId:      yours?.type_id,
+      listBlueprintId:  item.blueprint_id,
       matCost:          item.material_cost,
       buildSeconds:     item.build_time ?? 0,
       bpMe:             yours?.material_efficiency,

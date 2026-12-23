@@ -4,6 +4,7 @@
 
 const logger = require('./logger');
 const HP = require('./hub-price');
+const { recipeChain, calculateMaterialCostSync } = require('./build-chain');
 const jobState = require('./job-state');
 const market = require('./market-cache'); // live values (historyPriceMap, ...) are read as market.<name>
 const { dbAll, dbGet, dbRun, dbTxMutex } = require('./db');
@@ -55,9 +56,11 @@ async function runPreCompute() {
     // Build a product_id → blueprint_id map for recursive cost checks
     const bpByProduct = {};
     const qtyByBp = {};   // units one run of each blueprint makes (fuel blocks 40, reactions up to 10,000)
+    const secondsByBp = {}; // base build seconds of one run, for the components a recipe would build
     for (const bp of allBlueprints) {
       bpByProduct[bp.product_id] = bp.blueprint_id;
       qtyByBp[bp.blueprint_id] = bp.product_quantity || 1;
+      secondsByBp[bp.blueprint_id] = bp.build_time || 0;
     }
 
     logger.info(`⟳ Processing ${allBlueprints.length} blueprints × ${VALID_REGIONS.length} regions...`);
@@ -100,14 +103,9 @@ async function runPreCompute() {
         const materials = materialsByBp[bp.blueprint_id] || [];
         // null = at least one material has no price anywhere (no orders, no history) — the
         // recipe's cost is UNKNOWN, so no profit is claimed for it (lists only show profit > x).
-        let totalMatCost = 0;
-
-        for (const mat of materials) {
-          const c = calculateMaterialCostSync(
-            mat.material_id, mat.quantity, prices, materialsByBp, bpByProduct, qtyByBp
-          );
-          totalMatCost = (totalMatCost === null || c === null) ? null : totalMatCost + c;
-        }
+        // Components count at the cheaper of buying or building; the time of the ones built is added to ISK/hr.
+        const chain = recipeChain(materials, { prices, materialsByBp, bpByProduct, qtyByBp, secondsByBp });
+        const totalMatCost = chain.cost;
 
         // Sell price fallback: live sell → 30d avg → 0
         // Using avg30d when no live sell orders exist gives a realistic revenue estimate
@@ -127,7 +125,8 @@ async function runPreCompute() {
         const profit = costKnown ? batchRevenue - totalMatCost : null;
         const profitMargin = !costKnown ? null : batchRevenue > 0 ? (profit / batchRevenue) * 100 : 0;
 
-        const buildTimeHours = (bp.build_time || 1) / 3600;
+        // ISK/hr over ALL the time it takes: this blueprint's own run plus every component the cheapest route builds.
+        const buildTimeHours = ((bp.build_time || 1) + chain.seconds) / 3600;
         const iskPerHour = !costKnown ? null : buildTimeHours > 0 ? profit / buildTimeHours : 0;
 
         await dbRun(`
@@ -213,6 +212,9 @@ async function runPreCompute() {
           s.profit                                                             AS local_profit,
           s.profit_margin                                                      AS local_margin,
           s.isk_per_hour                                                       AS local_isk_per_hour,
+          -- Total hours behind ISK/hr (own run + built components), read back from the local row so Jita's figure uses the same time
+          CASE WHEN s.isk_per_hour IS NOT NULL AND s.isk_per_hour != 0 AND s.profit IS NOT NULL
+            THEN s.profit / s.isk_per_hour * 3600.0 ELSE s.build_time END      AS total_seconds,
           j.material_cost                                                      AS jita_mat_cost,
           s.computed_at,
           MAX(1, COALESCE(b.product_quantity, 1))                              AS product_qty
@@ -245,8 +247,8 @@ async function runPreCompute() {
           THEN (sell_price * product_qty - jita_mat_cost)
                / (sell_price * product_qty) * 100
           ELSE 0 END                                                           AS jita_margin,
-        CASE WHEN build_time > 0
-          THEN (sell_price * product_qty - jita_mat_cost) / (build_time / 3600.0)
+        CASE WHEN total_seconds > 0
+          THEN (sell_price * product_qty - jita_mat_cost) / (total_seconds / 3600.0)
           ELSE 0 END                                                           AS jita_isk_per_hour,
         computed_at,
         ?                                                                      AS run_id
@@ -307,57 +309,6 @@ async function runPreCompute() {
   } finally {
     jobState.preComputeRunning = false;
   }
-}
-
-/**
- * Best available market price for a type from a region prices map.
- * Priority: sell (lowest ask) → buy (highest bid) → 30-day avg → 0.
- *
- * This is the single source of truth for price resolution across:
- *   • material cost calculation (calculateMaterialCostSync)
- *   • sell revenue estimation (precompute job)
- * Never read prices[id].buy directly — always call resolvePrice().
- */
-function resolvePrice(prices, typeId) {
-  return prices[typeId]?.sell || prices[typeId]?.buy || prices[typeId]?.avg30d || 0;
-}
-
-// Synchronous material cost calculation using in-memory data.
-// Avoids per-item DB queries during pre-compute (performance critical).
-//
-// IMPORTANT: always use the SELL price (lowest ask) for material costs.
-// The sell price is what you pay to buy materials immediately from sell orders.
-// The buy price (highest bid) is what you receive when selling — irrelevant here.
-// Using buy prices understates material costs for wide-spread items (e.g. capital
-// components), making the precomputed profit wildly optimistic.
-//
-// Price fallback chain: sell → buy → avg30d (via resolvePrice). A material with none of those is
-// UNKNOWN (null), never free: a missing price must not make a recipe look cheap.
-function calculateMaterialCostSync(materialId, quantity, prices, materialsByBp, bpByProduct, qtyByBp = {}, depth = 0) {
-  const unit = resolvePrice(prices, materialId);
-  const buyCost = unit > 0 ? unit * quantity : null;
-  // Prevent infinite recursion on circular blueprint references
-  if (depth > 10) return buyCost;
-
-  const subBpId = bpByProduct[materialId];
-  if (subBpId) {
-    // This material can be built. Raw-material cost of ONE run of its blueprint, divided by the units
-    // that run makes, gives the cost per unit; compare building `quantity` units with buying them.
-    const subMats = materialsByBp[subBpId] || [];
-    let mfgCostPerRun = subMats.length > 0 ? 0 : null;
-    for (const sub of subMats) {
-      const c = calculateMaterialCostSync(
-        sub.material_id, sub.quantity, prices, materialsByBp, bpByProduct, qtyByBp, depth + 1
-      );
-      mfgCostPerRun = (mfgCostPerRun === null || c === null) ? null : mfgCostPerRun + c;
-    }
-    const mfgCost = mfgCostPerRun === null ? null : mfgCostPerRun / (qtyByBp[subBpId] || 1) * quantity;
-    if (mfgCost === null) return buyCost;
-    if (buyCost === null) return mfgCost;
-    return Math.min(mfgCost, buyCost);
-  }
-
-  return buyCost;
 }
 
 module.exports = { runPreCompute, calculateMaterialCostSync };

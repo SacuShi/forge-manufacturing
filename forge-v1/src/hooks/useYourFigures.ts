@@ -15,9 +15,12 @@ const MAX_TRIES = 5;
 
 interface Response { prices_warm: boolean; results: { blueprint_id: number | null; yours: YourFactors | null }[] }
 
-export interface BpRow { blueprintId?: number; bpMe?: number; bpTe?: number }
+export interface BpRow { blueprintId?: number; listBlueprintId?: number; bpMe?: number; bpTe?: number }
 
-const keyOf = (scope: string, i: BpRow) => `${scope}|${i.blueprintId}|${i.bpMe}|${i.bpTe}`;
+/** The blueprint to calculate with: the one you own, else the list's own (ME 0 / TE 0, but your component blueprints count). */
+const idOf = (i: BpRow) => i.blueprintId ?? i.listBlueprintId;
+
+const keyOf = (scope: string, i: BpRow) => `${scope}|${idOf(i)}|${i.bpMe ?? 0}|${i.bpTe ?? 0}`;
 
 /** Looks up each row's factors; null until loaded, or when the row isn't a blueprint you hold. */
 function useYourFactors(
@@ -30,7 +33,7 @@ function useYourFactors(
 
   // The next batch still to be fetched; answered rows drop out, so this walks through the whole list.
   const wanted = useMemo(
-    () => items.filter((i) => i.blueprintId && !figures.has(keyOf(scope, i))).slice(0, BATCH),
+    () => items.filter((i) => idOf(i) && !figures.has(keyOf(scope, i))).slice(0, BATCH),
     [items, figures, scope],
   );
 
@@ -40,7 +43,7 @@ function useYourFactors(
     let timer: ReturnType<typeof setTimeout> | null = null;
     const retry = () => { timer = setTimeout(() => setAttempt({ scope, n: tries + 1 }), RETRY_MS); };
     apiPost<Response>('/api/make-or-buy', {
-      items: wanted.map((i) => ({ blueprint_id: i.blueprintId, me: i.bpMe, te: i.bpTe })), regionId, materialRegionId,
+      items: wanted.map((i) => ({ blueprint_id: idOf(i), me: i.bpMe ?? 0, te: i.bpTe ?? 0 })), regionId, materialRegionId,
     }, token)
       .then((res) => {
         if (cancelled) return;
@@ -48,7 +51,7 @@ function useYourFactors(
         setFigures((prev) => {
           const next = new Map(prev);
           for (const i of wanted) {
-            next.set(keyOf(scope, i), res.results.find((r) => r.blueprint_id === i.blueprintId)?.yours ?? null);
+            next.set(keyOf(scope, i), res.results.find((r) => r.blueprint_id === idOf(i))?.yours ?? null);
           }
           return next;
         });
@@ -58,7 +61,7 @@ function useYourFactors(
   }, [wanted, tries, token, scope, regionId, materialRegionId]);
 
   return useMemo(
-    () => (row: BpRow) => (row.blueprintId ? figures.get(keyOf(scope, row)) ?? null : null),
+    () => (row: BpRow) => (idOf(row) ? figures.get(keyOf(scope, row)) ?? null : null),
     [figures, scope],
   );
 }

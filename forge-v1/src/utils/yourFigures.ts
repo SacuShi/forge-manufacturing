@@ -1,8 +1,20 @@
 import { formatBuildTime } from './format';
 import type { BlueprintProfit, MarketItem } from '../types';
 
-/** How your blueprint, skills and structure scale a row's material cost and build time (from the server). */
-export interface YourFactors { material_factor: number; time_factor: number }
+/**
+ * How your blueprints (the product's AND the components you'd build), skills and structure scale a row (from the server):
+ * material cost, total time (own run + components built, what ISK/hr uses) and the product's own run time alone.
+ */
+export interface YourFactors { material_factor: number; time_factor: number; build_time_factor?: number }
+
+/**
+ * The hours behind a row's ISK/hr: the product's run plus every component the cheapest route builds. The estimate stores
+ * only ISK/hr and the product's own time, so the total is read back as profit ÷ ISK/hr; own run time when that can't be.
+ */
+export function totalSeconds(profit: number, iskPerHour: number, ownSeconds: number): number {
+  const s = iskPerHour !== 0 ? (profit / iskPerHour) * 3600 : 0;
+  return Number.isFinite(s) && s > 0 ? s : ownSeconds;
+}
 
 /** A blueprint list entry with your figures, on the same prices as its estimate. */
 export function applyYourBpProfit(p: BlueprintProfit, f: YourFactors): BlueprintProfit {
@@ -10,14 +22,14 @@ export function applyYourBpProfit(p: BlueprintProfit, f: YourFactors): Blueprint
   const revenue = p.profit + p.materialCost;
   const materialCost = p.materialCost * f.material_factor;
   const profit  = revenue - materialCost;
-  const seconds = p.buildTime * f.time_factor;
+  const totalYours = totalSeconds(p.profit, p.iskPerHour, p.buildTime) * f.time_factor;
   return {
     ...p,
     profit,
     materialCost,
     margin:     revenue > 0 ? (profit / revenue) * 100 : 0,
-    iskPerHour: seconds > 0 ? profit / (seconds / 3600) : 0,
-    buildTime:  seconds,
+    iskPerHour: totalYours > 0 ? profit / (totalYours / 3600) : 0,
+    buildTime:  p.buildTime * (f.build_time_factor ?? f.time_factor),
   };
 }
 
@@ -26,12 +38,13 @@ export function applyYourFigures(item: MarketItem, f: YourFactors): MarketItem {
   if (item.matCost == null || !item.buildSeconds) return item;
   const revenue = item.profitPerRun + item.matCost;
   const profit  = revenue - item.matCost * f.material_factor;
-  const seconds = item.buildSeconds * f.time_factor;
+  const seconds = item.buildSeconds * (f.build_time_factor ?? f.time_factor);   // the product's own run, for the time column
+  const totalYours = totalSeconds(item.profitPerRun, item.iskPerHour, item.buildSeconds) * f.time_factor;
   return {
     ...item,
     profitPerRun:     profit,
     margin:           revenue > 0 ? (profit / revenue) * 100 : 0,
-    iskPerHour:       seconds > 0 ? profit / (seconds / 3600) : 0,
+    iskPerHour:       totalYours > 0 ? profit / (totalYours / 3600) : 0,
     buildTime:        formatBuildTime(seconds),
     buildTimeMinutes: Math.round(seconds / 60),
     yourFigures:      true,

@@ -48,6 +48,8 @@ export interface MarketItem {
   liquidityRisk?: string | null;
   /** The blueprint you own for this item (an original if you have one, else your best copy) */
   blueprintId?: number;
+  /** The list's own blueprint for this item (owned or not): its components' blueprints you own still count */
+  listBlueprintId?: number;
   /** The estimate's material cost and build time, which your figures are scaled from */
   matCost?: number;
   buildSeconds?: number;
