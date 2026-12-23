@@ -1121,30 +1121,6 @@ tbody td.align-center { text-align: center; }
   white-space: nowrap;
 }
 
-/* v1.17.0 — throughput line (effective build time + ISK/hr + implant) */
-.iskhr-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  padding: 5px 8px;
-  font-size: 11px;
-  background: var(--color-bg-tertiary);
-  border: 0.5px solid var(--color-border-light);
-  border-radius: 4px;
-  cursor: help;
-}
-.iskhr-time  { color: var(--color-text-secondary); font-family: var(--font-mono); }
-.iskhr-value { font-family: var(--font-mono); font-weight: 700; margin-left: auto; }
-.iskhr-implant {
-  font-size: 9px;
-  color: #fbbf24;
-  border: 0.5px solid rgba(251, 191, 36, 0.35);
-  border-radius: 2px;
-  padding: 1px 4px;
-}
-.iskhr-implant-none { color: var(--color-text-tertiary); border-color: var(--color-border-light); opacity: 0.7; }
-
 /* v1.16.0 — draggable panel resize handles (desktop only) */
 .resize-handle {
   flex: 0 0 5px;
@@ -2978,10 +2954,13 @@ tr:hover .ticker-pin-btn,
 
 .cost-breakdown-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
-  margin: 8px 0 4px;
+  margin: 5px 0 4px;
 }
+/* A last tile that would sit alone on its row stretches across the rest of it */
+.cost-breakdown-row > .cost-box:last-child:nth-child(3n+1) { grid-column: span 3; }
+.cost-breakdown-row > .cost-box:last-child:nth-child(3n+2) { grid-column: span 2; }
 
 .cost-box {
   background: var(--color-bg-tertiary);
@@ -3004,17 +2983,40 @@ tr:hover .ticker-pin-btn,
 
 .cost-box-value {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
 }
 
-.cost-box-margin {
+.cost-breakdown-row > .cost-box { display: flex; flex-direction: column; justify-content: center; }
+.cost-box-sub {
   display: block;
   font-size: 9px;
   color: var(--color-text-tertiary);
   margin-top: 2px;
 }
+
+/* True Profit hero: full width, the number large */
+.cost-box.true-profit {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px 12px;
+  text-align: left; padding: 12px 14px; margin: 8px 0 0; border-width: 1px;
+}
+.cost-box.true-profit.positive {
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  border-color: color-mix(in srgb, var(--color-success) 40%, transparent);
+}
+.cost-box.true-profit.negative {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+}
+.cost-box.true-profit .cost-box-label { font-size: 10px; margin-bottom: 4px; }
+.cost-box.true-profit .cost-box-value { font-size: 28px; line-height: 1.1; font-weight: 700; font-family: var(--font-mono); }
+.tp-hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.tp-hero-margin { font-size: 16px; font-weight: 600; }
+.cost-box.true-profit.positive .tp-hero-margin { color: var(--color-success); }
+.cost-box.true-profit.negative .tp-hero-margin { color: var(--color-danger); }
+.tp-hero-rate { font-size: 11px; color: var(--color-text-secondary); font-family: var(--font-mono); }
+.cost-box.build-time { cursor: help; }
 
 /* Colour overrides */
 .cost-box.mfg-fees .cost-box-value,
@@ -3060,9 +3062,8 @@ tr:hover .ticker-pin-btn,
   pointer-events: none;
 }
 
-/* Right-anchor for boxes 3 & 4 so they don't overflow the sidebar edge */
-.cost-breakdown-row > .cost-box:nth-child(3) .cost-tooltip,
-.cost-breakdown-row > .cost-box:nth-child(4) .cost-tooltip {
+/* Right-anchor for the third column so they don't overflow the sidebar edge */
+.cost-breakdown-row > .cost-box:nth-child(3n) .cost-tooltip {
   left: auto;
   right: 0;
 }

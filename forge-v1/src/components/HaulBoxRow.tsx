@@ -28,8 +28,7 @@ const HaulBoxRow: FC<HaulBoxRowProps> = ({ trueCostData, trueCostLoading }) => {
               const jumpStr = (j: number) => j > 0 ? ` · ${j} jump${j !== 1 ? 's' : ''}` : '';
 
               return (
-                <div className="cost-breakdown-row" style={{ marginTop: 4 }}>
-                  <div className="cost-box haulage" style={{ flex: '0 0 calc(50% - 4px)' }}>
+                  <div className="cost-box haulage">
                     <span className="cost-box-label">Haulage</span>
                     <span className="cost-box-value">
                       {h.total > 0 ? formatISK(h.total) : '—'}
@@ -119,7 +118,6 @@ const HaulBoxRow: FC<HaulBoxRowProps> = ({ trueCostData, trueCostLoading }) => {
                       </div>
                     </div>
                   </div>
-                </div>
               );
             })()}
     </>

@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { formatISKDisplay as formatISK, liquidityInfo, formatPerDay } from '../utils/format';
+import { formatISKDisplay as formatISK, formatBuildTime, liquidityInfo, formatPerDay } from '../utils/format';
 import { INVENTION_DECRYPTORS, type AltCharacter, type ItemDetailApiResponse, type InterHubArbRow, type JumpClone, type Market, type TrueCostResponse } from '../types';
 import HaulBoxRow from './HaulBoxRow';
 import TrueProfitBox from './TrueProfitBox';
@@ -41,6 +41,33 @@ interface TrueProfitPanelProps {
   trueCostError: string | null;
   trueCostLoading: boolean;
 }
+
+/** Build-time tile: the final job plus any components you build, with the skills, implant, structure and rigs behind it in the hover text. */
+const BuildTimeTile: FC<{ trueCostData: TrueCostResponse }> = ({ trueCostData }) => {
+  const t = trueCostData.time;
+  if (!t || t.base_build_seconds <= 0) return null;
+  const chain = t.chain_seconds ?? 0;
+  const total = chain > 0 ? (t.total_seconds ?? t.effective_build_seconds) : t.effective_build_seconds;
+  const tip =
+    `Effective build time for ${trueCostData.runs} run(s): ${formatBuildTime(t.effective_build_seconds)} (base ${formatBuildTime(t.base_build_seconds)}).\n` +
+    `Applied: TE ${t.te_pct}%, Industry L${t.industry_level} (−${4 * t.industry_level}%), ` +
+    `Adv. Industry L${t.advanced_industry_level} (−${3 * t.advanced_industry_level}%), structure TE −${t.structure_te_bonus_pct}%` +
+    (t.mfg_implant ? `, ${t.mfg_implant.name} (−${t.mfg_implant.pct}%)` : ', no mfg-time implant') + '.\n' +
+    (chain > 0 ? `Plus ${formatBuildTime(chain)} building the components you ticked: ${formatBuildTime(total)} in all.\n` : '') +
+    'ISK/hr = True Profit ÷ build hours' + (chain > 0 ? ' (the whole chain).' : '.') +
+    (t.reproc_implant ? `\nAlso plugged in: ${t.reproc_implant.name} (+${t.reproc_implant.pct}% reprocessing).` : '');
+  return (
+    <div className="cost-box build-time" title={tip}>
+      <span className="cost-box-label">Build time</span>
+      <span className="cost-box-value">{formatBuildTime(total)}</span>
+      <span className="cost-box-sub">
+        {chain > 0
+          ? `${formatBuildTime(t.effective_build_seconds)} + ${formatBuildTime(chain)}`
+          : t.mfg_implant ? `${t.mfg_implant.name} −${t.mfg_implant.pct}%` : 'no time implant'}
+      </span>
+    </div>
+  );
+};
 
 const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacters, apiDetail, blueprintME, commitRuns, displayName, displayRuns, effectiveTrueCostError, feeCharacterId, feeCharacterName, handleRunsChange, interHubContext, isBlueprintClick, itemNames, jumpClones, materialMarketName, onFeeCharacterChange, onImplantsChange, onOpenSettings, primaryCharacterName, runsInputVal, selectedImplants, selectedLiquidityRisk, selectedMarket, selectedTypeId, selectedVolume, selectedVolumeSource, trueCostData, trueCostError, trueCostLoading }) => {
   return (
@@ -189,6 +216,9 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
             )}
 
             {trueCostData && !trueCostLoading && (
+              <>
+              {/* True Profit leads, full width; the cost tiles and build time sit under it. */}
+              <TrueProfitBox trueCostData={trueCostData} />
               <div className="cost-breakdown-row">
 
                 {/* Box 1 — Material Cost (with tooltip explaining ME reduction) */}
@@ -400,10 +430,10 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
                   </div>
                 )}
 
-                {/* Box 4 — True Profit (with full formula + haulage breakdown tooltip) */}
-                <TrueProfitBox trueCostData={trueCostData} />
-
+                <HaulBoxRow trueCostData={trueCostData} trueCostLoading={trueCostLoading} />
+                <BuildTimeTile trueCostData={trueCostData} />
               </div>
+              </>
             )}
 
             {/* ── Market liquidity — can you actually sell it? (v1.20) ── */}
@@ -440,42 +470,6 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
               );
             })()}
 
-            {/* ── Throughput: effective build time + ISK/hr (v1.17.0) ── */}
-            {trueCostData && !trueCostLoading && trueCostData.time && trueCostData.time.base_build_seconds > 0 && (() => {
-              const t = trueCostData.time;
-              const fmtDur = (s: number) => {
-                if (!s || s <= 0) return '—';
-                const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-                if (d > 0) return `${d}d ${h}h`;
-                if (h > 0) return `${h}h ${m}m`;
-                return `${m}m`;
-              };
-              const tip =
-                `Effective build time for ${trueCostData.runs} run(s): ${fmtDur(t.effective_build_seconds)} ` +
-                `(base ${fmtDur(t.base_build_seconds)}).\n` +
-                `Applied: TE ${t.te_pct}%, Industry L${t.industry_level} (−${4 * t.industry_level}%), ` +
-                `Adv. Industry L${t.advanced_industry_level} (−${3 * t.advanced_industry_level}%), ` +
-                `structure TE −${t.structure_te_bonus_pct}%` +
-                (t.mfg_implant ? `, ${t.mfg_implant.name} (−${t.mfg_implant.pct}%)` : ', no mfg-time implant') +
-                `.\n` +
-                ((t.chain_seconds ?? 0) > 0 ? `Plus ${fmtDur(t.chain_seconds ?? 0)} building the components you ticked: ${fmtDur(t.total_seconds ?? 0)} in all.\n` : '') +
-                `ISK/hr = True Profit ÷ build hours` + ((t.chain_seconds ?? 0) > 0 ? ' (the whole chain).' : '.') +
-                (t.reproc_implant ? `\nAlso plugged in: ${t.reproc_implant.name} (+${t.reproc_implant.pct}% reprocessing).` : '');
-              return (
-                <div className="iskhr-row" title={tip}>
-                  <span className="iskhr-time">⏱ {fmtDur((t.chain_seconds ?? 0) > 0 ? (t.total_seconds ?? t.effective_build_seconds) : t.effective_build_seconds)}</span>
-                  <span className="iskhr-value" style={{ color: t.isk_per_hour >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
-                    {formatISK(t.isk_per_hour)}/hr
-                  </span>
-                  {t.mfg_implant
-                    ? <span className="iskhr-implant" title={t.mfg_implant.name}>💊 −{t.mfg_implant.pct}%</span>
-                    : <span className="iskhr-implant iskhr-implant-none">no implant</span>}
-                </div>
-              );
-            })()}
-
-            {/* ── Haul box row — shown when any haul is configured ── */}
-            <HaulBoxRow trueCostData={trueCostData} trueCostLoading={trueCostLoading} />
 
             {!trueCostData && !trueCostLoading && !trueCostError && (
               <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', padding: '6px 0' }}>

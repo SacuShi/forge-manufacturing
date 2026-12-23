@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { formatISKDisplay as formatISK } from '../utils/format';
+import { formatISKDisplay as formatISK, formatBuildTime } from '../utils/format';
 import { type TrueCostResponse } from '../types';
 
 interface TrueProfitBoxProps {
@@ -38,13 +38,23 @@ const TrueProfitBox: FC<TrueProfitBoxProps> = ({ trueCostData }) => {
 
                   return (
                     <div className={`cost-box true-profit${trueCostData.true_profit >= 0 ? ' positive' : ' negative'}`}>
-                      <span className="cost-box-label">True Profit (Net)</span>
-                      <span className="cost-box-value">
-                        {formatISK(trueCostData.true_profit)}
-                      </span>
-                      <span className="cost-box-margin">
-                        {trueCostData.true_margin.toFixed(1)}%
-                      </span>
+                      <div className="tp-hero-main">
+                        <span className="cost-box-label">True Profit (Net)</span>
+                        <span className="cost-box-value">
+                          {formatISK(trueCostData.true_profit)}
+                        </span>
+                      </div>
+                      <div className="tp-hero-side">
+                        <span className="tp-hero-margin">{trueCostData.true_margin.toFixed(1)}% margin</span>
+                        {trueCostData.time && trueCostData.time.base_build_seconds > 0 && (
+                          <span className="tp-hero-rate">
+                            {formatISK(trueCostData.time.isk_per_hour)}/hr over{' '}
+                            {formatBuildTime((trueCostData.time.chain_seconds ?? 0) > 0
+                              ? (trueCostData.time.total_seconds ?? trueCostData.time.effective_build_seconds)
+                              : trueCostData.time.effective_build_seconds)}
+                          </span>
+                        )}
+                      </div>
                       {/* Tooltip — full formula so users can verify the math */}
                       <div className="cost-tooltip">
 
