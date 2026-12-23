@@ -23,8 +23,8 @@ const {
 const { nonBuiltSource } = require('../lib/item-origin');
 const { loadReactionSetup } = require('../lib/reaction-setup');
 const { listChainContext, recipeBook, blueprintFacts, componentTimeFor, componentMatMultFor, chainFactors } = require('../lib/list-figures');
-const { expandBuilds, ownedBuildSet } = require('../lib/build-expand');
-const { bestByBlueprint } = require('../lib/owned-blueprints');
+const { expandBuilds, ownedBuildSet } = require('../lib/build-chain');
+const { bestByBlueprint } = require('../lib/ai-my-blueprints');
 const { getCached } = require('../lib/cache');
 
 const router = express.Router();

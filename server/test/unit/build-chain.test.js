@@ -2,9 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { chainCost, recipeChain, buyVsBuild } = require('../../lib/build-chain');
+const { chainCost, recipeChain, expandBuilds, ownedBuildSet } = require('../../lib/build-chain');
 const { chainFactors } = require('../../lib/list-figures');
-const { expandBuilds, ownedBuildSet } = require('../../lib/build-expand');
 
 // Product P (blueprint 100) needs 10 × component C (type 20) and 5 × mineral M (type 30).
 // C's blueprint (900) makes 100 per run from 1000 × M and 2 × part Q (type 40), taking 1000 s.
@@ -67,16 +66,6 @@ describe('a built component: cost, time, ME and cascade', () => {
   });
   it('building something the pilot did not tick leaves the others alone', () => {
     expect(recipeChain(top, ticked(40)).cost).toBe(10 * 1000 + 25);   // Q is not used by the product directly
-  });
-  it('the old "cheapest of the two" rule is still available for the hint', () => {
-    expect(chainCost(20, 10, { ...book, mode: 'cheapest' }).cost).toBeCloseTo(100 * 5 + 10, 10);   // and Q builds too: 10 beats 40
-  });
-  it('buy-vs-build hint for one unit', () => {
-    const h = buyVsBuild(20, book);
-    expect(h.buy).toBe(1000);
-    expect(h.build).toBeCloseTo(50 + 4, 10);          // 0.01 run: 10 × M, and Q bought
-    expect(h.buildSeconds).toBeCloseTo(10, 10);
-    expect(buyVsBuild(30, book)).toBeNull();
   });
 });
 

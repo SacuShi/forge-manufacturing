@@ -6,8 +6,6 @@
 //   • DEFAULT = BUY every component at its market price. A component is built only when its type id is in
 //     `ctx.buildSet` (the user's "I build this" ticks, remembered per component) and it has a recipe. A built
 //     component's own materials follow the same rule in turn, to any depth.
-//   • `ctx.mode === 'cheapest'` keeps the old rule (each component at the cheaper of buy or build) for the buy-vs-build
-//     tooltip hint and for the original unit tests; ticks still force a build in that mode.
 //   • Building N units costs N / (units one run makes) runs' worth of materials, and that share of the run's time.
 //   • Time: the component blueprint's own build time × that share, × your TE and skills when `timeFor` is given.
 //   • ME: the blueprint's own ME (yours when you own it, else 0) scales its materials, × the structure's/rigs' material
@@ -41,7 +39,6 @@ function inBuildSet(ctx, typeId) {
  * ctx: {
  *   prices, materialsByBp, bpByProduct,
  *   buildSet  Set|object of component type ids the user builds   (default: none — everything is bought)
- *   mode      'buy' (default) | 'cheapest'
  *   qtyByBp   {bpId: units one run makes}   (default 1)
  *   secondsByBp {bpId: base build seconds of one run}   (default: time is not counted)
  *   ownedByBp Map|object bpId → {me, te} of the best blueprint you hold   (default: none, ME 0 / TE 0)
@@ -61,7 +58,7 @@ function chainCost(materialId, quantity, ctx, depth = 0) {
   if (!recipe) return bought;
   const forced = inBuildSet(ctx, materialId);
   // Bought by default. A component with no price anywhere can't be bought, so its recipe is the only way to cost it.
-  if (!forced && ctx.mode !== 'cheapest' && buyCost !== null) return bought;
+  if (!forced && buyCost !== null) return bought;
 
   const { bpId, mats } = recipe;
   const share = quantity / ((ctx.qtyByBp && ctx.qtyByBp[bpId]) || 1);   // runs' worth needed
@@ -80,16 +77,7 @@ function chainCost(materialId, quantity, ctx, depth = 0) {
     seconds += c.seconds;
     built.push(...c.built);
   }
-  const built1 = cost === null ? null : { cost, seconds, built };
-
-  if (!built1) return bought;                 // inputs unpriced: building can't be costed, so it is bought
-  if (buyCost === null || forced) return built1;
-  return built1.cost < buyCost ? built1 : bought;   // 'cheapest' mode only
-}
-
-/** Cost only, with the old "cheapest of buy or build" rule, in the argument order the pre-compute tests have always used. */
-function calculateMaterialCostSync(materialId, quantity, prices, materialsByBp, bpByProduct, qtyByBp = {}) {
-  return chainCost(materialId, quantity, { prices, materialsByBp, bpByProduct, qtyByBp, mode: 'cheapest' }).cost;
+  return cost === null ? bought : { cost, seconds, built };   // inputs unpriced: building can't be costed, so it is bought
 }
 
 /**
@@ -111,20 +99,84 @@ function recipeChain(materials, ctx) {
   return { cost, seconds, built };
 }
 
-/**
- * Buy-vs-build for ONE unit of a component, for the tooltip that helps the user decide. Null when it has no recipe.
- *   { buy, build, buildSeconds }  — build is null when an input is unpriced; buy is null when the component has no price.
- * `ctx` is the same as chainCost's; the component's own inputs are bought (or built if they are ticked).
- */
-function buyVsBuild(materialId, ctx) {
-  if (!recipeFor(ctx, materialId)) return null;
-  const unit = resolvePrice(ctx.prices, materialId);
-  const asBuilt = chainCost(materialId, 1, { ...ctx, buildSet: new Set([...(ctx.buildSet || []), materialId]), mode: 'buy' });
-  return {
-    buy: unit > 0 ? unit : null,
-    build: asBuilt.built.length > 0 ? asBuilt.cost : null,
-    buildSeconds: asBuilt.built.length > 0 ? asBuilt.seconds : 0,
-  };
+// ── True Profit's side of "I build this" ──────────────────────────────────────────────────────────────────────────────
+// Turns the product's job materials into the RAW materials to buy plus the component jobs to run, for the components the
+// pilot ticked (and owns a blueprint for), to any depth. Unlike the lists' per-unit estimate above, a real job is whole
+// runs: 2,911 units of a component one run makes 1 of is 2,911 runs; one that makes 100 per run, 30 runs (rounded up). The
+// same component needed by two parents is ONE job for the combined units, so the demand is worked out until it settles.
+
+const MAX_PASSES = 14;   // ≥ the deepest chain; stops circular blueprint references
+
+/** The ticked components the pilot can actually build: a recipe exists and they hold a blueprint for it. */
+function ownedBuildSet(ticked, { bpByProduct, materialsByBp }, ownedByBp) {
+  const out = new Set();
+  for (const id of ticked || []) {
+    const t = Number(id);
+    const recipe = recipeFor({ bpByProduct, materialsByBp }, t);
+    const owned = recipe && (ownedByBp instanceof Map ? ownedByBp.has(recipe.bpId) : !!ownedByBp?.[recipe.bpId]);
+    if (owned) out.add(t);
+  }
+  return out;
 }
 
-module.exports = { resolvePrice, recipeFor, chainCost, calculateMaterialCostSync, recipeChain, buyVsBuild };
+/**
+ * top      [{ material_id, qty }]   the product's job materials (ME/structure already applied, whole job)
+ * buildSet Set of type ids to build
+ * book     { bpByProduct, materialsByBp, qtyByBp, secondsByBp }
+ * pilot    { ownedByBp, timeFor(bpId, te), matMultFor(bpId), jobFee(bpId, baseMaterials, runs) → ISK }
+ * Returns { raw: [{ material_id, qty }], built: [{ type_id, blueprint_id, units, runs, me, te, seconds, fee }],
+ *           seconds, fees }
+ */
+function expandBuilds(top, buildSet, book, pilot) {
+  const sizeOfPass = (units) => {
+    const need = new Map();
+    const add = (id, q) => need.set(id, (need.get(id) || 0) + q);
+    for (const m of top) add(m.material_id, m.qty);
+    const jobs = new Map();
+    for (const [typeId, u] of units) {
+      const recipe = recipeFor(book, typeId);
+      if (!recipe) continue;
+      const owned = pilot.ownedByBp instanceof Map ? pilot.ownedByBp.get(recipe.bpId) : pilot.ownedByBp?.[recipe.bpId];
+      const runs = Math.max(1, Math.ceil(u / (book.qtyByBp?.[recipe.bpId] || 1)));
+      const mult = IM.blueprintMeMult(owned?.me ?? 0) * (pilot.matMultFor ? pilot.matMultFor(recipe.bpId) : 1);
+      for (const m of IM.jobMaterials(recipe.mats, runs, mult)) add(m.material_id, m.qty);
+      jobs.set(typeId, { recipe, runs, owned });
+    }
+    return { need, jobs };
+  };
+
+  let units = new Map();
+  let state = sizeOfPass(units);
+  for (let i = 0; i < MAX_PASSES; i++) {
+    const next = new Map();
+    for (const [id, q] of state.need) {
+      if (buildSet.has(id) && recipeFor(book, id)) next.set(id, q);
+    }
+    const same = next.size === units.size && [...next].every(([id, q]) => units.get(id) === q);
+    units = next;
+    state = sizeOfPass(units);
+    if (same) break;
+  }
+
+  const built = [];
+  let seconds = 0;
+  let fees = 0;
+  for (const [typeId, job] of state.jobs) {
+    const { recipe, runs, owned } = job;
+    const te = owned?.te ?? 0;
+    const sec = (book.secondsByBp?.[recipe.bpId] || 0) * runs * (pilot.timeFor ? pilot.timeFor(recipe.bpId, te) : 1 - te / 100);
+    const fee = pilot.jobFee ? pilot.jobFee(recipe.bpId, recipe.mats, runs) : 0;
+    seconds += sec;
+    fees += fee;
+    built.push({
+      type_id: typeId, blueprint_id: recipe.bpId, units: units.get(typeId), runs,
+      me: owned?.me ?? 0, te, seconds: sec, fee,
+    });
+  }
+  const raw = [];
+  for (const [id, qty] of state.need) if (!units.has(id)) raw.push({ material_id: id, qty });
+  return { raw, built, seconds, fees };
+}
+
+
+module.exports = { chainCost, recipeChain, expandBuilds, ownedBuildSet };

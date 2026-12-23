@@ -4,7 +4,7 @@
 
 const logger = require('./logger');
 const HP = require('./hub-price');
-const { recipeChain, calculateMaterialCostSync } = require('./build-chain');
+const { recipeChain } = require('./build-chain');
 const jobState = require('./job-state');
 const market = require('./market-cache'); // live values (historyPriceMap, ...) are read as market.<name>
 const { dbAll, dbGet, dbRun, dbTxMutex } = require('./db');
@@ -124,8 +124,7 @@ async function runPreCompute() {
         const profit = costKnown ? batchRevenue - totalMatCost : null;
         const profitMargin = !costKnown ? null : batchRevenue > 0 ? (profit / batchRevenue) * 100 : 0;
 
-        // ISK/hr over this blueprint's own run (components are bought, so no extra build time in the baseline).
-        const buildTimeHours = ((bp.build_time || 1) + chain.seconds) / 3600;
+        const buildTimeHours = (bp.build_time || 1) / 3600;
         const iskPerHour = !costKnown ? null : buildTimeHours > 0 ? profit / buildTimeHours : 0;
 
         await dbRun(`
@@ -211,9 +210,6 @@ async function runPreCompute() {
           s.profit                                                             AS local_profit,
           s.profit_margin                                                      AS local_margin,
           s.isk_per_hour                                                       AS local_isk_per_hour,
-          -- Total hours behind ISK/hr (own run + built components), read back from the local row so Jita's figure uses the same time
-          CASE WHEN s.isk_per_hour IS NOT NULL AND s.isk_per_hour != 0 AND s.profit IS NOT NULL
-            THEN s.profit / s.isk_per_hour * 3600.0 ELSE s.build_time END      AS total_seconds,
           j.material_cost                                                      AS jita_mat_cost,
           s.computed_at,
           MAX(1, COALESCE(b.product_quantity, 1))                              AS product_qty
@@ -246,8 +242,8 @@ async function runPreCompute() {
           THEN (sell_price * product_qty - jita_mat_cost)
                / (sell_price * product_qty) * 100
           ELSE 0 END                                                           AS jita_margin,
-        CASE WHEN total_seconds > 0
-          THEN (sell_price * product_qty - jita_mat_cost) / (total_seconds / 3600.0)
+        CASE WHEN build_time > 0
+          THEN (sell_price * product_qty - jita_mat_cost) / (build_time / 3600.0)
           ELSE 0 END                                                           AS jita_isk_per_hour,
         computed_at,
         ?                                                                      AS run_id
@@ -310,4 +306,4 @@ async function runPreCompute() {
   }
 }
 
-module.exports = { runPreCompute, calculateMaterialCostSync };
+module.exports = { runPreCompute };

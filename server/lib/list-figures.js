@@ -5,38 +5,8 @@
 
 const IM = require('./industry-math');
 const { dbAll } = require('./db');
-const { chainCost, recipeChain } = require('./build-chain');
+const { recipeChain } = require('./build-chain');
 const { getHubPrices, blueprintMaterialsCache } = require('./market-cache');
-
-/** A function giving the list's cost of one unit of a material at a hub, every component bought (null = no price), or null while prices load. */
-async function listUnitCost(regionId) {
-  const prices = getHubPrices(regionId);
-  if (!prices) return null;
-  const bpByProduct = {};
-  const qtyByBp = {};
-  for (const b of await dbAll('SELECT blueprint_id, product_id, product_quantity FROM blueprints')) {
-    bpByProduct[b.product_id] = b.blueprint_id;
-    qtyByBp[b.blueprint_id] = b.product_quantity || 1;
-  }
-  const materialsByBp = Object.fromEntries(blueprintMaterialsCache);
-  return (materialId) => chainCost(materialId, 1, { prices, materialsByBp, bpByProduct, qtyByBp }).cost;   // bought, as the list estimate
-}
-
-/** Cost of one run's materials with `materialMult` applied, as a share of the unresearched cost. Null if unknown. */
-function materialFactor(materials, materialMult, unitCost) {
-  let base = 0;
-  let yours = 0;
-  for (const m of IM.jobMaterials(materials, 1, materialMult)) {
-    const unit = unitCost(m.material_id);
-    if (unit === null) return null;
-    base  += unit * m.base;
-    yours += unit * m.qty;
-  }
-  return base > 0 ? yours / base : null;
-}
-
-
-// ── Whole-chain factors: component blueprints you own, and the time spent building components ────────────────────────
 
 // Recipe data (static SDE): product → blueprint, units per run, base seconds per run. Read once per process.
 let recipeRows = null;
@@ -131,4 +101,4 @@ function chainFactors({ base, materials, materialMult, ownSeconds, ownTimeMult, 
   };
 }
 
-module.exports = { recipeBook, blueprintFacts: loadBlueprintFacts, listUnitCost, materialFactor, listChainContext, componentTimeFor, componentMatMultFor, chainFactors };
+module.exports = { recipeBook, blueprintFacts: loadBlueprintFacts, listChainContext, componentTimeFor, componentMatMultFor, chainFactors };

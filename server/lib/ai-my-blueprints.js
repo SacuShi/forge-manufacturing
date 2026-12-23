@@ -2,14 +2,27 @@
 // The AI advisor's figures for blueprints the pilot owns: their ME/TE, not the unresearched estimate.
 
 const IM = require('./industry-math');
-const { better } = require('./owned-blueprints');
 
 const clamp = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
 
-/** product type_id → { me, te } of the best copy held of the blueprint that makes it. */
-async function ownedByProduct(blueprints, dbAll) {
+/** An original first, then the better researched copy (the same choice the app's lists make). */
+function better(a, b) {
+  if (!b) return true;
+  if ((a.runs === -1) !== (b.runs === -1)) return a.runs === -1;
+  if (a.material_efficiency !== b.material_efficiency) return a.material_efficiency > b.material_efficiency;
+  return a.time_efficiency > b.time_efficiency;
+}
+
+/** blueprint type_id → { me, te } of the best copy held (ME capped at 10, TE at 20, as in game). */
+function bestByBlueprint(blueprints) {
   const best = new Map();
   for (const b of blueprints || []) if (better(b, best.get(b.type_id))) best.set(b.type_id, b);
+  return new Map([...best].map(([id, b]) => [id, { me: clamp(b.material_efficiency, 10), te: clamp(b.time_efficiency, 20) }]));
+}
+
+/** product type_id → { me, te } of the best copy held of the blueprint that makes it. */
+async function ownedByProduct(blueprints, dbAll) {
+  const best = bestByBlueprint(blueprints);
   const ids = [...best.keys()];
   const owned = new Map();
   for (let i = 0; i < ids.length; i += 900) {
@@ -18,7 +31,7 @@ async function ownedByProduct(blueprints, dbAll) {
       `SELECT blueprint_id, product_id FROM blueprints WHERE blueprint_id IN (${slice.map(() => '?').join(',')})`, slice);
     for (const r of rows || []) {
       const b = best.get(r.blueprint_id);
-      if (b) owned.set(r.product_id, { me: clamp(b.material_efficiency, 10), te: clamp(b.time_efficiency, 20) });
+      if (b) owned.set(r.product_id, b);
     }
   }
   return owned;
@@ -79,4 +92,4 @@ function applyToBlueprint(reply, mine) {
   };
 }
 
-module.exports = { ownedByProduct, plainFactors, applyToRow, applyToStrategy, applyToBlueprint };
+module.exports = { bestByBlueprint, ownedByProduct, plainFactors, applyToRow, applyToStrategy, applyToBlueprint };

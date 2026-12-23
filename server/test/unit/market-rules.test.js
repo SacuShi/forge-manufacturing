@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { hubFeeRates, activeFeePromotion, defaultHubTaxRate, calcSalesFeeRates } = require('../../lib/character-session');
 const { summariseHistory } = require('../../lib/market-history');
-const { calculateMaterialCostSync } = require('../../lib/precompute');
 const { classifyLiquidity, historyPricedProfit } = require('../../lib/volume-enrichment');
 const { calcProviderFee, perUnitHaulCost, HAUL_PROVIDERS } = require('../../lib/haul');
 
@@ -72,26 +71,6 @@ describe('daily volume = units traded in the last 30 calendar days ÷ 30', () =>
   });
   it('no history → zeros', () => {
     expect(summariseHistory([], NOW)).toEqual({ avgDailyVolume: 0, avgPrice: 0, tradingDays: 0 });
-  });
-});
-
-describe('"cheapest of buy or build" cost (the buy-vs-build hint; the lists buy every component by default, see build-chain.test.js)', () => {
-  // Product needs 10 of component C (type 20). C's blueprint (900) makes 100 units per run from 1000 × mineral 30.
-  const materialsByBp = { 900: [{ material_id: 30, quantity: 1000 }] };
-  const bpByProduct = { 20: 900 };
-  const qtyByBp = { 900: 100 };
-  it('a sub-blueprint run that makes 100 units costs 1/100 of the run per unit', () => {
-    const prices = { 20: { sell: 1000 }, 30: { sell: 5 } };   // build: 1000×5/100 = 50 per unit; buy: 1000
-    expect(calculateMaterialCostSync(20, 10, prices, materialsByBp, bpByProduct, qtyByBp)).toBeCloseTo(500, 10);
-  });
-  it('a material with no price at all is unknown (null), never free', () => {
-    expect(calculateMaterialCostSync(99, 3, {}, {}, {}, {})).toBeNull();
-  });
-  it('unpriced component but buildable from priced minerals → build cost', () => {
-    expect(calculateMaterialCostSync(20, 10, { 30: { sell: 5 } }, materialsByBp, bpByProduct, qtyByBp)).toBeCloseTo(500, 10);
-  });
-  it('priced component whose minerals are unpriced → buy cost', () => {
-    expect(calculateMaterialCostSync(20, 10, { 20: { sell: 40 } }, materialsByBp, bpByProduct, qtyByBp)).toBeCloseTo(400, 10);
   });
 });
 
