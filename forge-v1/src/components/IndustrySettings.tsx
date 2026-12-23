@@ -15,12 +15,13 @@
 import { useState, useEffect, useCallback, useMemo, type FC } from 'react';
 import type {
   IndustrySettings, HaulMethod, Market, SystemSearchResult,
-  IndustryRigsResponse, StructureFitSuggestion, JobCostCheck,
+  IndustryRigsResponse, StructureFitSuggestion, JobCostCheck, SetupSection,
 } from '../types';
 import { apiGet, apiPost } from '../api/client';
 import SystemSearchBox from './SystemSearchBox';
 
 import HaulMethodFields from './HaulMethodFields';
+import RefiningSetupSection from './RefiningSetupSection';
 import ReactionSetupSection from './ReactionSetupSection';
 import { EMPTY_REACTION_SETUP, type ReactionSetupState } from '../utils/reactionSetup';
 import SetupCosts from './SetupCosts';
@@ -202,7 +203,7 @@ interface IndustrySettingsProps {
   /** v1.7 — primary + alt characters with skill data for self-haul ship selection */
   characters?:  CharacterSkillData[];
   /** Section to scroll to when the page opens (the haulage notices in the item panel link here) */
-  focusSection?: 'haulage' | null;
+  focusSection?: SetupSection | null;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -216,11 +217,11 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
   // Bumped by "Discard changes" to fill the form from the saved settings again.
   const [resetCount, setResetCount] = useState(0);
 
-  // Scroll straight to the haulage section when opened from a haulage notice.
+  // Scroll straight to a section (haulage, refining) when opened from a notice or the item panel.
   useEffect(() => {
-    if (focusSection !== 'haulage') return;
+    if (!focusSection) return;
     const t = setTimeout(() => {
-      document.getElementById('settings-haulage')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      document.getElementById(`settings-${focusSection}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }, 120);
     return () => clearTimeout(t);
   }, [focusSection]);
@@ -731,6 +732,9 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
 
           {/* ── Reactions (refinery) ──────────────────────────────────────── */}
           <ReactionSetupSection token={token} value={reaction} onChange={setReaction} rigStats={rigStats} />
+
+          {/* ── Refining (saves on its own button; used by the item panel and the AI advisor) ── */}
+          <RefiningSetupSection token={token} characters={characters} />
 
           {/* ── Haulage ───────────────────────────────────────────────────── */}
           <div className="settings-section" id="settings-haulage">

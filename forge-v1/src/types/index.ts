@@ -1275,3 +1275,53 @@ export interface BlueprintProfit {
   /** Components your "I build this" ticks build in these figures (absent = everything bought) */
   builtComponents?: string[];
 }
+
+/** Sections of the Setup page the app can jump straight to */
+export type SetupSection = 'haulage' | 'refining';
+
+// ── Refining Setup (Setup page → Refining; see server/lib/refining.js) ──────────────────────────────────────────────────
+export interface RefiningFacility {
+  kind:               'npc' | 'structure';
+  name:               string;
+  plant_pct?:         number;          // NPC station only: its reprocessing plant efficiency, 30–50
+  structure_type_id?: number;          // Upwell structure only
+  rig_ids?:           number[];
+  tax_pct:            number;
+  system_id:          number | null;
+  system_name:        string | null;
+  system_security?:   number | null;
+}
+export interface RefiningStructureInfo { name: string; size: 'M' | 'L' | 'XL'; bonusPct: number }
+export interface RefiningRigInfo {
+  name: string; size: 'M' | 'L' | 'XL'; group: number; classes: Array<'asteroid' | 'ice' | 'moon'>; rigPct: number;
+  sec: { hi: number; low: number; null: number };
+}
+export interface RefiningSetupResponse {
+  facilities:           RefiningFacility[];
+  default_index:        number;
+  refiner_character_id: number | null;
+  refiner_name:         string | null;
+  structures:           Record<string, RefiningStructureInfo>;
+  rigs:                 Record<string, RefiningRigInfo>;
+  max_locations:        number;
+}
+/** GET /api/refining/item/:typeId — the item panel's refining section */
+export interface RefiningItemResponse {
+  refinable:   boolean;
+  name?:       string;
+  reprocess_batch_units?: number | null;
+  reprocessing?: {
+    yield_pct: number | null;
+    per_batch_of_units: number | null;
+    outputs: Array<{ name: string; quantity: number; m3_each: number | null; m3_total: number | null; share_of_output_m3_pct?: number }>;
+    output_m3_per_batch: number | null;
+    input_m3_per_batch: number | null;
+    quantities_are_at_100_percent_only?: boolean;
+    yield_basis: {
+      source: string; needs?: 'setup' | 'skills' | 'facility'; message?: string;
+      facility?: { kind: string; name: string | null }; facility_base_pct?: number; rig_used?: string | null;
+      skills_used?: Record<string, number>; implant_pct?: number; refiner?: string; saved_locations?: string[]; note?: string;
+    };
+  };
+  advice?: string | null;
+}

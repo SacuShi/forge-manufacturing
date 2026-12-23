@@ -21,7 +21,7 @@
  *   - No dangerouslySetInnerHTML.
  */
 
-import { useMemo, useState, useCallback, useRef, useEffect, type FC } from 'react';
+import { useMemo, useState, useCallback, useRef, useEffect, type FC, type ReactNode } from 'react';
 import { blueprintProducts, type BpMetadata } from '../utils/blueprintProduct';
 import type { ItemDetail, ItemDetailApiResponse, EsiBlueprint, Market, TrueCostResponse, AltCharacter, JumpClone, MaterialStockCheckResponse, InterHubArbRow, InterHubHaulResult } from '../types';
 import InterHubTradeView from './InterHubTradeView';
@@ -33,6 +33,8 @@ import { formatISKDisplay as formatISK } from '../utils/format';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 interface RightSidebarProps {
+  /** The Refining section (yield from the pilot's saved refining setup), built by App because it needs the sign-in token */
+  refiningSlot?:   ReactNode;
   selectedTypeId:  number | null;
   selectedName:    string;
   /** Fallback: derived from top-profitable data (immediate, no extra fetch) */
@@ -112,6 +114,7 @@ import { priceFromSupply } from '../utils/hubSupply';
 // ── Component ────────────────────────────────────────────────────────────────
 
 const RightSidebar: FC<RightSidebarProps> = ({
+  refiningSlot,
   selectedTypeId,
   selectedName,
   fallbackDetail,
@@ -618,6 +621,8 @@ const RightSidebar: FC<RightSidebarProps> = ({
             <br />Select an item from the Market tab for full analysis.
           </div>
         )}
+
+        {!interHubContext && refiningSlot}
 
         {/* ── True Profit — 4-box breakdown ──────────────────────────────── */}
         <TrueProfitPanel activeImplants={activeImplants} altCharacters={altCharacters} apiDetail={apiDetail} blueprintME={blueprintME} commitRuns={commitRuns} displayName={displayName} displayRuns={displayRuns} effectiveTrueCostError={effectiveTrueCostError} feeCharacterId={feeCharacterId} feeCharacterName={feeCharacterName} handleRunsChange={handleRunsChange} interHubContext={interHubContext} isBlueprintClick={isBlueprintClick} itemNames={itemNames} jumpClones={jumpClones} materialMarketName={materialMarketName} onFeeCharacterChange={onFeeCharacterChange} onImplantsChange={onImplantsChange} onOpenSettings={onOpenSettings} primaryCharacterName={primaryCharacterName} runsInputVal={runsInputVal} selectedImplants={selectedImplants} selectedLiquidityRisk={selectedLiquidityRisk} selectedMarket={selectedMarket} selectedTypeId={selectedTypeId} selectedVolume={selectedVolume} selectedVolumeSource={selectedVolumeSource} trueCostData={trueCostData} trueCostError={trueCostError} trueCostLoading={trueCostLoading} />

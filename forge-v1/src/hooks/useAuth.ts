@@ -683,6 +683,7 @@ export function useAuth(): AuthState & {
         jobsResult,
         skillsResult,
         standingsResult,
+        implantsResult,
       ] = await Promise.allSettled([
         esiGet<EsiCharacter>(`/characters/${cid}/`, acc),
         esiFetchAll<EsiAsset>(`/characters/${cid}/assets/`, acc),
@@ -695,6 +696,8 @@ export function useAuth(): AuthState & {
           `/characters/${cid}/skills/`, acc
         ),
         esiGet<EsiStanding[]>(`/characters/${cid}/standings/`, acc),
+        // The alt's implants matter when it is the refiner (a Reprocessing RX implant lifts the yield). Missing scope = unknown.
+        esiGet<number[]>(`/characters/${cid}/implants/`, acc),
       ]);
 
       // Extract fulfilled values with safe fallbacks
@@ -741,6 +744,7 @@ export function useAuth(): AuthState & {
         apiPost('/api/skill-snapshot', {
           skills:    skillData,
           standings: standingsScopeGranted ? standingsData : null,
+          implants:  implantsResult.status === 'fulfilled' ? implantsResult.value : undefined,
         }, acc).catch(() => { /* non-fatal: the panel then says the skills aren't loaded */ });
       }
 

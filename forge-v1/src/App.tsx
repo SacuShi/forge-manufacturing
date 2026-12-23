@@ -53,6 +53,7 @@ import type {
   EsiBlueprint,
   InterHubArbRow,
   InterHubHaulResult,
+  SetupSection,
 } from './types';
 import { useAuth, REMEMBER_PROMPT_SHOWN_KEY } from './hooks/useAuth';
 import { useItemDetail } from './hooks/useItemDetail';
@@ -71,6 +72,7 @@ import ChatPanel             from './components/ChatPanel';
 import LoginScreen           from './components/LoginScreen';
 import LoadingScreen         from './components/LoadingScreen';
 import OneTimeSetupPage           from './components/IndustrySettings';
+import RefiningPanel              from './components/RefiningPanel';
 import HubBar                     from './components/HubBar';
 import MakeBuyProvider            from './components/MakeBuyProvider';
 import { useUseModes }            from './hooks/useUseModes';
@@ -233,9 +235,9 @@ const AppShell: FC = () => {
   // v1.2.0 — Industry settings (edited on the One-Time Setup page)
   const [industrySettings, setIndustrySettings] = useState<IndustrySettings | null>(null);
   // Which part of One-Time Setup to scroll to when it opens (e.g. the haulage notice links straight to it)
-  const [settingsFocus,    setSettingsFocus]    = useState<'haulage' | null>(null);
+  const [settingsFocus,    setSettingsFocus]    = useState<SetupSection | null>(null);
   const [useModes, setUseMode] = useUseModes();
-  const openSetup = (section?: 'haulage') => {
+  const openSetup = (section?: SetupSection) => {
     setSettingsFocus(section ?? null);
     setActiveTab('setup');
     setDrawerOpen(false);
@@ -1179,6 +1181,7 @@ const AppShell: FC = () => {
         />
 
         <RightSidebar
+          refiningSlot={<RefiningPanel typeId={selectedTypeId} token={auth.token} onOpenSetup={() => openSetup('refining')} />}
           bpMetadata={bpMetadataApp}
           selectedTypeId={selectedTypeId}
           selectedName={selectedName}
