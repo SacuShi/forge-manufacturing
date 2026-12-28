@@ -7,6 +7,7 @@ const security = require('../forge-security');
 const { dbAll, dbGet } = require('../lib/db');
 const { clientErrMsg } = require('../lib/http-errors');
 const { getCached, setCached } = require('../lib/cache');
+const itemGroups = require('../lib/industry-data/item-groups.json');
 
 const router = express.Router();
 
@@ -36,6 +37,26 @@ router.get('/api/item-names', security.apiLimiter, async (req, res) => {
   } catch (err) {
     logger.error('Item names error:', err.message);
     res.status(500).json({ error: clientErrMsg(err), items: {} });
+  }
+});
+
+// Which group each item belongs to, and what the groups are called (the Assets search by type).
+router.get('/api/item-types', security.apiLimiter, async (req, res) => {
+  try {
+    let types = getCached('item_types');
+    if (!types) {
+      const rows = await dbAll('SELECT type_id, group_id FROM items WHERE group_id IS NOT NULL');
+      const used = [...new Set(rows.map((r) => r.group_id))].filter((id) => itemGroups[id]);
+      types = {
+        groups: Object.fromEntries(used.map((id) => [id, itemGroups[id]])),
+        items: Object.fromEntries(rows.map((r) => [r.type_id, r.group_id])),
+      };
+      setCached('item_types', types, 86400000); // 24h
+    }
+    res.json(types);
+  } catch (err) {
+    logger.error('Item types error:', err.message);
+    res.status(500).json({ error: clientErrMsg(err) });
   }
 });
 

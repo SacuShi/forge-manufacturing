@@ -29,15 +29,7 @@ interface InterHubTabProps {
   canDockKeestar?:    boolean;
 }
 
-const HUB_NAMES: Record<number, string> = {
-  10000002: 'Jita',
-  10000043: 'Amarr',
-  10000032: 'Dodixie',
-  10000042: 'Hek',
-  10000030: 'Rens',
-  10000041: 'Syndicate',
-  10099000: 'C-J6MT',
-};
+const HUB_NAMES: Record<number, string> = Object.fromEntries(MARKETS.map((m) => [m.id, m.name]));
 
 type SortKey = 'est_daily_profit' | 'net_profit' | 'net_margin_pct' | 'isk_per_m3' | 'avg_daily_volume';
 

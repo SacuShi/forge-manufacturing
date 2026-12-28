@@ -24,6 +24,12 @@ const respond = (data, pages) => ({
 
 beforeAll(async () => {
   const fakeFetch = async (url) => {
+    if (String(url).includes('/markets/structures/')) {
+      return respond([
+        { type_id: RIFTER, price: 700_000, volume_remain: 3, is_buy_order: false },
+        { type_id: TRITANIUM, price: 4, volume_remain: 100, is_buy_order: true },
+      ], 1);
+    }
     const m = /\/markets\/(\d+)\/orders\/.*order_type=(sell|buy)&page=(\d+)/.exec(String(url));
     if (!m) throw new Error(`unexpected request in test: ${url}`);
     const [regionId, side, page] = [Number(m[1]), m[2], Number(m[3])];
@@ -36,6 +42,9 @@ beforeAll(async () => {
   };
   const fetchPath = require.resolve('node-fetch');
   require.cache[fetchPath] = { id: fetchPath, filename: fetchPath, loaded: true, exports: fakeFetch };
+
+  const tokenPath = require.resolve('../../lib/keepstar-token');
+  require.cache[tokenPath] = { id: tokenPath, filename: tokenPath, loaded: true, exports: { getOrRefreshStructureToken: async () => 'token' } };
 
   const { initDatabase, dbRun } = require('../../lib/db');
   await initDatabase(':memory:');
@@ -86,6 +95,16 @@ describe('fetchRegionPrices', () => {
     const { fetchRegionPrices } = require('../../lib/market-cache');
     offline.add(JITA);
     await expect(fetchRegionPrices(JITA)).rejects.toThrow(/incomplete sell order book \(page 1: .*EAI_AGAIN/);
+  });
+});
+
+describe('fetchStructureMarketPrices', () => {
+  // Regression: without this tag the Keepstar's own sell prices counted as "no price", so the lists showed no figures there.
+  it("tags the structure's own sell prices, and only those", async () => {
+    const { fetchStructureMarketPrices } = require('../../lib/market-cache');
+    const prices = await fetchStructureMarketPrices();
+    expect(prices[RIFTER].sellScope).toBe('hub');
+    expect(prices[TRITANIUM].sellScope).toBeUndefined();
   });
 });
 

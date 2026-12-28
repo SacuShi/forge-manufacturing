@@ -127,14 +127,28 @@ describe('saved setup and yieldFor', () => {
     expect((await R.yieldFor(1, ore, session, 'nowhere')).needs).toBe('facility');
   });
 
-  it('get_item_info uses the saved setup, and with none it gives no yield and flags the 100% figures', async () => {
+  it('get_item_info uses the saved setup, and with none it gives no yield and flags the 50% default figures', async () => {
     const withSetup = (await itemFacts(dbAll, { name: 'Veldspar' }, { characterId: 1, getSession: session })).items[0].reprocessing;
     expect(withSetup.yield_pct).toBe(90.63);
     expect(withSetup.outputs[0].quantity).toBe(Number((400 * 0.9063).toFixed(2)));
     const without = (await itemFacts(dbAll, { name: 'Veldspar' }, { characterId: 99, getSession: session })).items[0].reprocessing;
     expect(without.yield_pct).toBeNull();
-    expect(without.quantities_are_at_100_percent_only).toBe(true);
+    expect(without.quantities_are_at_default_50_percent).toBe(true);
+    expect(without.outputs[0].quantity).toBe(200);
     expect(without.yield_basis.needs).toBe('setup');
+    // The item panel only: a 50% NPC station with the refiner's own skills.
+    const panel = (await itemFacts(dbAll, { name: 'Veldspar' }, { characterId: 99, getSession: () => session(1), assumeNpc: true })).items[0].reprocessing;
+    expect(panel.yield_basis.assumed_facility).toBe(true);
+    expect(panel.yield_pct).toBe(50);
+    const noSkills = (await itemFacts(dbAll, { name: 'Veldspar' }, { characterId: 99, getSession: () => ({ skillMap: {}, implants: [], skillsSource: 'session' }), assumeNpc: true })).items[0].reprocessing;
+    expect(noSkills.yield_pct).toBe(50);
+    // An implant picked in the panel replaces the refiner's own; ids that are not refining implants are ignored.
+    const withImplant = async (implant) => (await itemFacts(dbAll, { name: 'Veldspar' }, { characterId: 99, getSession: () => session(777), assumeNpc: true, implant })).items[0].reprocessing;
+    expect((await withImplant(undefined)).yield_basis.implant_pct).toBe(4);
+    expect((await withImplant(0)).yield_basis.implant_pct).toBe(0);
+    expect((await withImplant(RX804)).yield_pct).toBe((await withImplant(undefined)).yield_pct);
+    expect((await withImplant(123)).yield_basis.implant_pct).toBe(4);
+    expect((await withImplant(0)).yield_basis.implant_options.map((o) => o.name)).toEqual(['RX-801', 'RX-802', 'RX-804']);
     const noPilot = (await itemFacts(dbAll, { name: 'Veldspar' }, undefined)).items[0].reprocessing;
     expect(noPilot.yield_basis.needs).toBe('setup');
   });

@@ -48,7 +48,6 @@ import type {
   MarketItem,
   ItemDetail,
   TopProfitableResponse,
-  AiChatResponse,
   IndustrySettings,
   EsiBlueprint,
   InterHubArbRow,
@@ -60,8 +59,7 @@ import { useItemDetail } from './hooks/useItemDetail';
 import { useBuildChoices } from './hooks/useBuildChoices';
 import { useItemNames }  from './hooks/useItemNames';
 import { useTrueCost }   from './hooks/useTrueCost';
-import { apiGet, apiPost, readJsonReply } from './api/client';
-import { formatBuildTime }  from './utils/format';
+import { apiGet, apiPost } from './api/client';
 import { QUICK_PROMPTS }    from './data/mockData';
 
 import Header                from './components/Header';
@@ -71,16 +69,16 @@ import RightSidebar          from './components/RightSidebar';
 import ChatPanel             from './components/ChatPanel';
 import LoginScreen           from './components/LoginScreen';
 import LoadingScreen         from './components/LoadingScreen';
-import OneTimeSetupPage           from './components/IndustrySettings';
 import RefiningPanel              from './components/RefiningPanel';
 import HubBar                     from './components/HubBar';
 import MakeBuyProvider            from './components/MakeBuyProvider';
 import { useUseModes }            from './hooks/useUseModes';
 import { useYourFigures }         from './hooks/useYourFigures';
+import { usePanelChoices, setPanelChoices } from './hooks/usePanelChoices';
 import { blueprintProducts }      from './utils/blueprintProduct';
 import { betterBlueprint }        from './utils/blueprintChoice';
 import CharacterManagementModal  from './components/CharacterManagementModal';
-import HelpTab                   from './components/HelpTab';
+import { IndustrySettings as OneTimeSetupPage, HelpTab } from './components/lazyTabs';
 import TradingStandalone     from './components/TradingStandalone';
 import TickerBar             from './components/TickerBar';
 import TickerIntro from './components/TickerIntro';
@@ -94,122 +92,17 @@ import { useCharacterTabData } from './hooks/useCharacterTabData';
 import { useCharacterAggregates } from './hooks/useCharacterAggregates';
 import { useMarketData } from './hooks/useMarketData';
 import { usePanelLayout } from './hooks/usePanelLayout';
+import { useAppearance } from './hooks/useAppearance';
+import { useChatActions } from './hooks/useChatActions';
+import { mapToMarketItems, toItemDetail } from './utils/marketRows';
 import { useCanBuildNow } from './hooks/useCanBuildNow';
 import { useEscapeKey } from './hooks/useEscapeKey';
-
-/**
- * Maps raw precomputed results to MarketItem display rows.
- *
- * v1.19.0 — SINGLE BASELINE: profit/margin/ISK-hr are the RAW precomputed
- * estimate straight from the server (gross spread, unresearched BP, before
- * your fees/haul) — identical to what the AI quotes (get_precomputed) and
- * what's stored in the DB. No client-side fee/ME recalculation happens here
- * any more; the per-character, all-in net figure is "True Profit" in the
- * RightSidebar info panel, a deliberately separate, clearly-labelled number
- * computed server-side by /api/true-cost. (An earlier version of this
- * function re-derived a hybrid client-side estimate — removed because it
- * matched neither the raw estimate nor True Profit, which is exactly what
- * made figures disagree across the page. See git history if reintroducing
- * client-side fee math is ever considered.)
- */
-function mapToMarketItems(
-  results: TopProfitableResponse['results'],
-  esiBlueprints: EsiBlueprint[],
-  canBuildNowMap: Map<number, boolean>,
-  rankOffset = 0
-): MarketItem[] {
-  // Map blueprint type_id → owned status (BPO wins over BPC), and the copy whose ME/TE the row uses
-  const bpMap = new Map<number, 'BPO' | 'BPC'>();
-  const best  = new Map<number, EsiBlueprint>();
-  esiBlueprints.forEach((bp) => {
-    const isBpo = bp.runs === -1;
-    if (isBpo || !bpMap.has(bp.type_id)) {
-      bpMap.set(bp.type_id, isBpo ? 'BPO' : 'BPC');
-    }
-    if (betterBlueprint(bp, best.get(bp.type_id))) best.set(bp.type_id, bp);
-  });
-
-  return results.map((item, index) => {
-    const owned = bpMap.get(item.blueprint_id) ?? '—';
-
-    const yours = best.get(item.blueprint_id);
-
-    // v1.19.0 — SINGLE BASELINE: the table shows the RAW precomputed estimate
-    // (gross spread, unresearched BP, before your fees/haul). This is identical to
-    // what the AI quotes (get_precomputed) and what's stored in the DB. The
-    // per-character, all-in net is "True Profit" in the info panel — a deliberately
-    // separate, clearly-labelled figure. We no longer re-derive a hybrid here (the
-    // old fee math matched neither the estimate nor True Profit, which is exactly
-    // what made figures disagree across the page).
-    const profitPerRun = item.profit;
-    const margin       = item.profit_margin;
-    const iskPerHour   = item.isk_per_hour;
-
-    return {
-      rank:             rankOffset + index + 1,
-      typeId:           item.product_id,
-      name:             item.product_name,
-      category:         '',
-      profitPerRun,
-      margin,
-      iskPerHour,
-      buildTime:        formatBuildTime(item.build_time ?? 0),
-      buildTimeMinutes: Math.round((item.build_time ?? 0) / 60),
-      owned,
-      blueprintId:      yours?.type_id,
-      listBlueprintId:  item.blueprint_id,
-      matCost:          item.material_cost,
-      buildSeconds:     item.build_time ?? 0,
-      bpMe:             yours?.material_efficiency,
-      bpTe:             yours?.time_efficiency,
-      // v1.33.1 — "can build" now means owned blueprint AND owned materials/ISK cover it
-      // (not just blueprint ownership). Unknown (map not yet loaded) = not buildable yet.
-      canBuild:         owned !== '—' && (canBuildNowMap.get(item.blueprint_id) ?? false),
-      priceSource:      item.price_source ?? null,
-      avg30dPrice:      item.avg_30d_price ?? null,
-      avgDailyVolume:   item.avg_daily_volume ?? null,
-      volumeSource:     item.volume_source ?? null,
-      liquidityRisk:    item.liquidity_risk ?? null,
-      haulCostPerUnit:  item.haul_cost_per_unit ?? 0,
-      haulIskPerM3:     item.haul_isk_per_m3    ?? 0,
-      haulVolumeM3:     item.haul_volume_m3      ?? 0,
-    } as MarketItem;
-  });
-}
-
-function toItemDetail(
-  item: TopProfitableResponse['results'][number],
-  owned: MarketItem['owned']
-): ItemDetail {
-  return {
-    typeId:       item.product_id,
-    name:         item.product_name,
-    category:     '',
-    owned,
-    profitPerRun: item.profit,
-    margin:       item.profit_margin,
-    iskPerHour:   item.isk_per_hour,
-    buildTime:    formatBuildTime(item.build_time ?? 0),
-    sellPrice:    item.sell_price,
-    matCost:      item.material_cost,
-    materials:    [],
-  };
-}
 
 const AppShell: FC = () => {
   const auth = useAuth();
   const { names: itemNames, loading: itemNamesLoading, resolveUnknown } = useItemNames();
 
-  const [theme, setTheme] = useState<string>(
-    () => localStorage.getItem('forge-theme') ?? 'dark'
-  );
-  // Text size as a percentage; scales the whole UI (see .app { zoom } in global.css)
-  const [fontSize, setFontSize] = useState<string>(() => {
-    try { const v = localStorage.getItem('forge-font-size'); return v && ['85', '100', '115', '130', '150'].includes(v) ? v : '100'; } catch { return '100'; }
-  });
-  const [font, setFont] = useState<string>(
-    () => localStorage.getItem('forge-font') ?? 'forge'
-  );
+  const { theme, setTheme, fontSize, setFontSize, font, setFont } = useAppearance();
   const [activeTab, setActiveTab] = useState('market');
   const [chatOpen, setChatOpen] = useState(false);
   const [chatAutoOpened, setChatAutoOpened] = useState(false);
@@ -217,8 +110,6 @@ const AppShell: FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
   const [selectedName, setSelectedName] = useState('');
-  const [thinking, setThinking] = useState(false);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
   // Navigation stack — allows ← Back through chain drill-downs
   const [panelHistory, setPanelHistory] = useState<Array<{ typeId: number; name: string }>>([]);
 
@@ -297,11 +188,12 @@ const AppShell: FC = () => {
 
   const [feeCharacterId,  setFeeCharacterId]  = useState<number | null>(null);
   const [buildRuns,       setBuildRuns]       = useState(1);
-  // v1.17.1 — implant set the user chose to apply to True Profit ISK/hr (default none)
-  const [selectedImplants, setSelectedImplants] = useState<number[]>([]);
+  // The panel's implant and decryptor picks are shared with every page (usePanelChoices). null = plugged-in implants.
+  const { implants: selectedImplants, decryptor: inventionDecryptorType } = usePanelChoices();
+  const setSelectedImplants = useCallback((implants: number[] | null) => setPanelChoices({ implants }), []);
   const buildChoices = useBuildChoices();   // per-component "I build this" ticks (this browser only)
   // v1.35.0 — invention decryptor
-  const [inventionDecryptorType, setInventionDecryptorType] = useState<string | null>(null);
+  const setInventionDecryptorType = useCallback((decryptor: string | null) => setPanelChoices({ decryptor }), []);
 
   // Inter-Hub Arb — the full row of the last item clicked from the inter-hub tab.
   // Non-null → RightSidebar renders the trade view instead of the manufacturing view.
@@ -311,15 +203,6 @@ const AppShell: FC = () => {
   const [interHubHaulRefreshKey,   setInterHubHaulRefreshKey]   = useState(0);
 
   const { activeAltCharacters, allActiveJobs, allBlueprints, allBlueprintsRaw, allRawAssets, bestSkillsArray, bpMetadataApp, combinedAssets, haulCharacters, primaryInScope, safetyBlueprintCount } = useCharacterAggregates({ auth, viewCharacterId });
-
-
-
-
-
-
-
-
-
 
   // Total wallet across in-scope characters
   const totalWalletISK = useMemo(() =>
@@ -361,13 +244,12 @@ const AppShell: FC = () => {
 
   const { blueprintOwnerMap, piCharacters, queueCharacters } = useCharacterTabData({ auth, viewCharacterId });
 
-
-
   // Token to use for fee-rate and true-cost calls (primary or selected alt)
   const feeToken = useMemo(() => {
     if (!feeCharacterId) return auth.token;
     return auth.altCharacters.find((a) => a.characterId === feeCharacterId)?.token ?? auth.token;
   }, [feeCharacterId, auth.token, auth.altCharacters]);
+  useEffect(() => { setPanelChoices({ token: feeCharacterId ? feeToken : null }); }, [feeCharacterId, feeToken]);
 
   // Name of the character whose fees are being used (for the selector label)
   const feeCharacterName = useMemo(() => {
@@ -508,21 +390,6 @@ const AppShell: FC = () => {
     buildChoices.ids,
   );
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('forge-theme', theme);
-  }, [theme]);
-
-  useEffect(() => {
-    document.documentElement.style.setProperty('--ui-zoom', String(Number(fontSize) / 100));
-    try { localStorage.setItem('forge-font-size', fontSize); } catch { /* storage unavailable */ }
-  }, [fontSize]);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-font', font);
-    localStorage.setItem('forge-font', font);
-  }, [font]);
-
   // Listen for 401 events fired by apiGet/apiPost — show expiry message on login screen
   useEffect(() => {
     const handleExpiry = () => setSessionExpired(true);
@@ -624,37 +491,6 @@ const AppShell: FC = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.status]);
 
-  useEffect(() => {
-    if (auth.status !== 'authed' || !auth.token || !auth.character || historyLoaded) return;
-
-    const cid = auth.character.characterId;
-    apiGet<Array<{ role: string; content: string }>>(
-      `/api/chat-history/${cid}`,
-      auth.token
-    )
-      .then((hist) => {
-        if (hist.length > 1) {
-          const limit   = 20;
-          const limited = hist.length > limit ? hist.slice(-limit) : hist;
-          const note    = hist.length > limit
-            ? ` (Loaded last ${limit} of ${hist.length} messages)`
-            : '';
-          setChatMessages([
-            {
-              role:    'assistant',
-              content: `Welcome back! Your previous conversation has been restored.${note}`,
-            },
-            ...limited.map((m) => ({
-              role:    m.role as 'user' | 'assistant',
-              content: m.content,
-            })),
-          ]);
-          setHistoryLoaded(true);
-        }
-      })
-      .catch(() => { /* history unavailable — not a fatal error */ });
-  }, [auth.status, auth.character, auth.token, historyLoaded]);
-
   // ── Ticker ────────────────────────────────────────────────────────────────
   // The ticker's "Free slots" pin is MANUFACTURING slots (a reaction slot can't run a manufacturing job)
   const totalFreeSlots = useMemo(() =>
@@ -753,126 +589,9 @@ const AppShell: FC = () => {
     if (overlay && getComputedStyle(overlay).display !== 'none') handleCloseDetail();
   }, drawerOpen || detailOpen);
 
-
-
-
-
-  const handleSendMessage = useCallback(async (text: string) => {
-    const now    = Date.now();
-    const userMsg: ChatMessage = {
-      id:        `user-${now}`,
-      role:      'user',
-      content:   text,
-      timestamp: new Date(now),
-    };
-
-    setChatMessages((prev) => [...prev, userMsg]);
-    setChatOpen(true);
-    setThinking(true);
-
-    if (auth.character && auth.token) {
-      apiPost('/api/save-message', {
-        characterId:    auth.character.characterId,
-        role:           'user',
-        content:        text,
-        conversationId: 'default',
-      }, auth.token).catch(() => {});
-    }
-
-    try {
-      const history = [...chatMessages.slice(-10), userMsg].map((m) => ({
-        role: m.role as 'user' | 'assistant',
-        content: m.content,
-      }));
-
-      const response = await fetch('/api/ai-chat', {
-        method:  'POST',
-        headers: {
-          'Content-Type':  'application/json',
-          'Authorization': `Bearer ${auth.token ?? ''}`,
-          // v1.23 — corp access in the AI follows the selected view character (the
-          // sidebar chip), mirroring the Corp tab. corpToken is a Director alt's token
-          // when one is selected, else the primary's. Lets the AI see corp blueprints
-          // whenever the Corp tab can.
-          'X-Viewer-Token': corpToken ?? '',
-        },
-        body: JSON.stringify({
-          messages: history,
-          build_ids: buildChoices.ids,   // so the advisor's figures use the components you chose to build
-          // Pass the currently viewed item so the AI knows what the user is looking at
-          // and whether they own a blueprint for it — used by the server to extend builtContext.
-          ...(selectedTypeId && selectedName ? {
-            viewedItem: {
-              typeId: selectedTypeId,
-              name:   selectedName,
-              bpOwned: !!selectedBp,
-              bpType:  selectedBp ? (selectedBp.runs === -1 ? 'BPO' : 'BPC') : null,
-              bpME:    selectedBp?.material_efficiency ?? null,
-              bpTE:    selectedBp?.time_efficiency     ?? null,
-            },
-          } : {}),
-        }),
-      });
-
-      const data = await readJsonReply<AiChatResponse>(response);
-
-      if (!response.ok || data.error) {
-        const msg = data.code === 'SESSION_EXPIRED'
-          ? 'Session expired — please refresh the page to reconnect your character.'
-          : (data.error ?? `Server error ${response.status}`);
-        throw new Error(msg);
-      }
-
-      const assistantText =
-        data.content?.find((b) => b.type === 'text')?.text ??
-        'No response received.';
-
-      const assistantMsg: ChatMessage = {
-        id:        `assist-${Date.now()}`,
-        role:      'assistant',
-        content:   assistantText,
-        timestamp: new Date(),
-      };
-
-      setChatMessages((prev) => [...prev, assistantMsg]);
-
-      if (auth.character && auth.token) {
-        apiPost('/api/save-message', {
-          characterId:    auth.character.characterId,
-          role:           'assistant',
-          content:        assistantText,
-          conversationId: 'default',
-        }, auth.token).catch(() => {});
-      }
-
-    } catch (e) {
-      const errMsg: ChatMessage = {
-        id:        `err-${Date.now()}`,
-        role:      'assistant',
-        content:   `Sorry, I couldn't process that: ${(e as Error).message}`,
-        timestamp: new Date(),
-      };
-      setChatMessages((prev) => [...prev, errMsg]);
-    }
-
-    setThinking(false);
-  }, [auth.token, auth.character, chatMessages, corpToken, selectedTypeId, selectedName, selectedBp, buildChoices.ids]);
-
-  const handleClearHistory = useCallback(async () => {
-    if (!auth.character || !auth.token) return;
-    try {
-      const res = await fetch(`/api/chat-history/${auth.character.characterId}`, {
-        method:  'DELETE',
-        headers: { 'Authorization': `Bearer ${auth.token}` },
-      });
-      if (res.ok) {
-        setChatMessages([]);
-        setHistoryLoaded(false);
-      }
-    } catch {
-      // ignore
-    }
-  }, [auth.character, auth.token]);
+  const { thinking, handleSendMessage, handleClearHistory } = useChatActions({
+    auth, chatMessages, setChatMessages, setChatOpen, corpToken, selectedTypeId, selectedName, selectedBp, buildIds: buildChoices.ids,
+  });
 
   if (auth.status === 'idle' || auth.status === 'error') {
     const everAuthed = !!localStorage.getItem('forge_ever_authed');

@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
 import { apiPost } from '../api/client';
+import { usePanelChoices, choiceFields, choiceKey } from '../hooks/usePanelChoices';
 import { MakeBuyContext, makeBuyKey, type MakeBuyItem } from '../utils/makeBuyContext';
 import type { MakeOrBuy } from '../types';
 
@@ -23,8 +24,12 @@ interface ProviderProps {
   children:         ReactNode;
 }
 
-const MakeBuyProvider: FC<ProviderProps> = ({ active, token, regionId, materialRegionId, settingsVersion, children }) => {
-  const scope = `${regionId}.${materialRegionId}.${settingsVersion}`;
+const MakeBuyProvider: FC<ProviderProps> = ({ active, token: pageToken, regionId, materialRegionId, settingsVersion, children }) => {
+  const panel = usePanelChoices();
+  const token = panel.token ?? pageToken;
+  const scope = `${regionId}.${materialRegionId}.${settingsVersion}.${choiceKey(panel)}`;
+  const panelRef = useRef(panel);
+  useEffect(() => { panelRef.current = panel; }, [panel]);
   const [results, setResults] = useState<ReadonlyMap<string, MakeOrBuy | null>>(new Map());
   const queue   = useRef(new Map<string, { item: MakeBuyItem; regionId: number; materialRegionId: number; tries: number }>());
   const asked   = useRef(new Set<string>());
@@ -50,6 +55,7 @@ const MakeBuyProvider: FC<ProviderProps> = ({ active, token, regionId, materialR
     try {
       const res = await apiPost<{ results: Result[]; prices_warm: boolean }>('/api/make-or-buy', {
         items: batch.map(([, q]) => q.item), regionId: first.regionId, materialRegionId: first.materialRegionId,
+        ...choiceFields(panelRef.current),
       }, tokenRef.current);
       const done: [string, MakeOrBuy | null][] = [];
       for (const [key, q] of batch) {

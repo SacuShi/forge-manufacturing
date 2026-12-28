@@ -92,8 +92,10 @@ const MarketTabView: FC<MarketTabViewProps> = ({ activeTab, displayItems, filter
             {/* Mini stats bar */}
             {marketItems.length > 0 && (() => {
               const buildable  = marketItems.filter((i) => i.canBuild).length;
-              const topProfit  = Math.max(...marketItems.map((i) => i.profitPerRun));
-              const avgMargin  = marketItems.reduce((s, i) => s + i.margin, 0) / marketItems.length;
+              // Only rows whose net figures are in; the rest still hold the unpersonalised estimate.
+              const net        = marketItems.filter((i) => !i.figureState || i.figureState === 'net');
+              const topProfit  = net.length ? Math.max(...net.map((i) => i.profitPerRun)) : null;
+              const avgMargin  = net.length ? net.reduce((s, i) => s + i.margin, 0) / net.length : null;
               const fmt = (n: number) =>
                 n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' :
                 n >= 1e6 ? (n / 1e6).toFixed(0) + 'M' :
@@ -102,9 +104,13 @@ const MarketTabView: FC<MarketTabViewProps> = ({ activeTab, displayItems, filter
                 <div className="market-stats-bar">
                   <span><span className="stat-hi">{buildable}</span> buildable now</span>
                   <span className="stat-sep">·</span>
-                  <span>Top: <span className="stat-hi">{fmt(topProfit)} ISK</span></span>
+                  <span>Top: <span className="stat-hi">{topProfit == null ? '…' : `${fmt(topProfit)} ISK`}</span></span>
                   <span className="stat-sep">·</span>
-                  <span>Avg margin: <span className="stat-hi">{avgMargin.toFixed(1)}%</span></span>
+                  <span>Avg margin: <span className="stat-hi">{avgMargin == null ? '…' : `${avgMargin.toFixed(1)}%`}</span></span>
+                  <span className="stat-sep">·</span>
+                  <span>{marketItems.some((i) => i.figureState)
+                    ? "Blueprints you don't own are worked out at ME 0 / TE 0"
+                    : 'Sign in for True Profit: these figures are before fees, tax and job costs'}</span>
                 </div>
               );
             })()}

@@ -45,6 +45,7 @@ function executeAiTool(...args) {
     aiTools = require('../lib/ai-tools').createAiTools({
       CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, ensureHubPollerRunning, resolveViewerCorpAccess, security,
       yourFactors: require('./true-cost').yourFactors,
+      panelFigures: require('./true-cost').panelFigures,
     });
   }
   return aiTools.executeAiTool(...args);

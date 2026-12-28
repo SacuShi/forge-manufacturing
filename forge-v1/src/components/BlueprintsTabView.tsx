@@ -1,4 +1,4 @@
-import { GROSS_HINT } from '../utils/profitHints';
+import { TRUE_HINT, figureGap } from '../utils/profitHints';
 import MakeBuyTag from './MakeBuyTag';
 import { blueprintBaseName } from '../utils/blueprintProduct';
 import { itemIconUrl } from '../utils/icons';
@@ -64,7 +64,7 @@ const BlueprintsTabView: FC<BlueprintsTabViewProps> = ({ activeTab, blueprintOwn
                 {f.toUpperCase()}
               </button>
             ))}
-            <span style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginLeft: 4 }} title={GROSS_HINT}>
+            <span style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginLeft: 4 }} title={TRUE_HINT}>
               before job costs and fees · your ME/TE
             </span>
             <button
@@ -86,7 +86,7 @@ const BlueprintsTabView: FC<BlueprintsTabViewProps> = ({ activeTab, blueprintOwn
             {([
               ['iskPerHour', 'ISK/hr'],
               ['margin',     'Margin'],
-              ['profit',     'Total ISK'],
+              ['profit',     'True Profit'],
               ['level',      'Level'],
               ['name',       'Name'],
             ] as [BpSortField, string][]).map(([key, label]) => (
@@ -100,7 +100,7 @@ const BlueprintsTabView: FC<BlueprintsTabViewProps> = ({ activeTab, blueprintOwn
                 {label}{bpSort === key ? <span className="sort-arrow">{bpSortDir === 'asc' ? '↑' : '↓'}</span> : ''}
               </button>
             ))}
-            <span style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginLeft: 4 }} title={GROSS_HINT}>
+            <span style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginLeft: 4 }} title={TRUE_HINT}>
               before job costs and fees · your ME/TE
             </span>
           </div>
@@ -204,21 +204,21 @@ const BlueprintsTabView: FC<BlueprintsTabViewProps> = ({ activeTab, blueprintOwn
                       return <div className="bp-metrics bp-metrics-empty">no market<br/>data</div>;
                     }
                     return (
-                      <div className="bp-metrics" title={GROSS_HINT}>
+                      <div className="bp-metrics" title={TRUE_HINT}>
                         <div className={`bp-metric${bpSort === 'iskPerHour' ? ' active' : ''}`}>
                           <span className="bp-metric-label">ISK/hr</span>
                           <span className="bp-metric-val" style={{ color: p.iskPerHour > 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
-                            {formatISK(p.iskPerHour)}
+                            {figureGap(p.figureState) ?? formatISK(p.iskPerHour)}
                           </span>
                         </div>
                         <div className={`bp-metric${bpSort === 'margin' ? ' active' : ''}`}>
                           <span className="bp-metric-label">Margin</span>
-                          <span className="bp-metric-val">{formatMargin(p.margin)}</span>
+                          <span className="bp-metric-val">{figureGap(p.figureState) ?? formatMargin(p.margin)}</span>
                         </div>
                         <div className={`bp-metric${bpSort === 'profit' ? ' active' : ''}`}>
-                          <span className="bp-metric-label">Total ISK</span>
+                          <span className="bp-metric-label">True Profit</span>
                           <span className="bp-metric-val" style={{ color: p.profit > 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
-                            {formatISK(p.profit)}
+                            {figureGap(p.figureState) ?? formatISK(p.profit)}
                           </span>
                         </div>
                       </div>

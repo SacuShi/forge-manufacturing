@@ -8,6 +8,8 @@
  * the primary to avoid "no session data" errors when an alt is isolated.
  */
 
+import { usePanelChoices, choiceFields } from '../hooks/usePanelChoices';
+import { useBuildChoices } from '../hooks/useBuildChoices';
 import { useState, useEffect, useCallback, useMemo, useRef, type FC } from 'react';
 import { apiPost }       from '../api/client';
 import { formatISK, formatISKDisplay } from '../utils/format';
@@ -125,6 +127,8 @@ function initials(name: string): string {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryToken, regionId, materialRegionId, onSelectItem, onOpenSettings, haulConfigured }) => {
+  const panel = usePanelChoices();
+  const build = useBuildChoices();
   const [result,        setResult]        = useState<QueuePlanResult | null>(null);
   const [loading,       setLoading]       = useState(false);
   const [error,         setError]         = useState<string | null>(null);
@@ -174,6 +178,7 @@ const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryTok
       includeCorpBps,
       activityFilter,
       characters,
+      build_ids: build.ids, ...choiceFields(panel),
     }, primaryToken)
       .then(d => {
         if (!latest.isCurrent(requestId)) return;   // a newer plan request superseded this one
@@ -204,14 +209,14 @@ const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryTok
           setLoading(false);
         }
       });
-  }, [primaryToken, queueCharacters, regionId, materialRegionId, horizonHours, budgetCapInput, includeCorpBps, activityFilter, latest]);
+  }, [primaryToken, queueCharacters, regionId, materialRegionId, horizonHours, budgetCapInput, includeCorpBps, activityFilter, latest, build.ids, panel]);
 
   // Keep runPlanRef pointing at the latest closure so the retry setTimeout never calls a stale version
   useEffect(() => { runPlanRef.current = runPlan; }, [runPlan]);
 
   // Re-plan when the token or hubs change (other inputs re-plan only on the button). Guarded request loader.
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
-  useEffect(() => { if (primaryToken) runPlan(); }, [primaryToken, regionId, materialRegionId]);
+  useEffect(() => { if (primaryToken) runPlan(); }, [primaryToken, regionId, materialRegionId, panel.implants, panel.decryptor, build.key]);
 
   // Clean up any pending retry on unmount
   useEffect(() => () => { if (sessionRetryRef.current) clearTimeout(sessionRetryRef.current); }, []);
@@ -501,10 +506,7 @@ const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryTok
               {(result.importMaterials ?? 0) > 0 && (
                 <div className="bp-ownership-note">
                   ⚠ {result.importMaterials} material{result.importMaterials === 1 ? " isn't" : "s aren't"} fully stocked at your Buy In hub. What it can&apos;t
-                  supply is priced at Jita and has to be imported or manufactured (marked <strong>J</strong> below). These plan figures don&apos;t include freight —{' '}
-                  {haulConfigured
-                    ? <>open an item&apos;s True Profit for the figure with your import freight included.</>
-                    : <>for an accurate profit, set up your haulage costs in{' '}
+                  supply is priced at Jita and has to be imported or manufactured (marked <strong>J</strong> below). {haulConfigured ? <>Job profits include your import freight.</> : <>To include freight, set up your haulage costs in{' '}
                         <button type="button" onClick={() => onOpenSettings?.('haulage')}
                           style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>
                           ⚙ One-Time Setup → Haulage
@@ -541,9 +543,7 @@ const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryTok
           )}
 
           <p className="qp-footnote">
-            ISK/hr = estimated profit ÷ effective build time (ME/TE/skills/structure applied) ·
-            profit is net of materials, job cost (SCI + SCC + facility tax), and your sales fees —
-            but does NOT include haul cost, unlike the per-item True Profit panel ·
+            Profit and ISK/hr are the item panel&apos;s True Profit: materials, job cost, sales fees, invention and your haulage ·
             materials priced at your Buy In hub, finished goods at your Sell At hub ·
             runs capped at {result.horizonHours}h horizon and market liquidity ·
             character assignments are suggestive — start on whichever character meets the skill requirements

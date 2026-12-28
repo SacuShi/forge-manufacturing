@@ -44,19 +44,20 @@ describe('itemFacts', () => {
 
   it('shows ice refined is smaller than compressed ice, and ore the other way round', async () => {
     const [ice] = (await itemFacts(dbAll, { name: 'Blue Ice' })).items;
-    expect(ice.reprocessing.output_m3_per_batch).toBe(57.02);          // 69×0.4 + 35×0.4 + 414×0.03 + 1×3
+    expect(ice.reprocessing.output_m3_per_batch).toBe(28.51);          // half of 69×0.4 + 35×0.4 + 414×0.03 + 1×3 (the 50% default)
     const share = Object.fromEntries(ice.reprocessing.outputs.map((o) => [o.name, o.share_of_output_m3_pct]));
     expect(share).toEqual({ 'Heavy Water': 48.4, 'Liquid Ozone': 24.6, 'Oxygen Isotopes': 21.8, 'Strontium Clathrates': 5.3 });   // each product on its own
-    expect(ice.reprocessing.all_products_x_smaller_than_compressed).toBe(1.75);
+    expect(ice.reprocessing.all_products_x_smaller_than_compressed).toBe(3.51);
     const [ore] = (await itemFacts(dbAll, { name: 'Veldspar' })).items;
     expect(ore.compressed_form.hauls_x_more_per_m3).toBe(100);
     expect(ore.reprocessing.all_products_x_smaller_than_compressed).toBeLessThan(1);   // refined Veldspar takes MORE room
   });
 
-  it('scales outputs by the yield the pilot gave; with none given there is no yield, only the 100% figures, flagged', async () => {
+  it('scales outputs by the yield the pilot gave; with none given there is no yield, the 50% default, flagged', async () => {
     const at = async (y) => (await itemFacts(dbAll, { name: 'Blue Ice', yield_pct: y })).items[0].reprocessing;
     expect((await at(undefined)).yield_pct).toBeNull();
-    expect((await at(undefined)).quantities_are_at_100_percent_only).toBe(true);
+    expect((await at(undefined)).quantities_are_at_default_50_percent).toBe(true);
+    expect((await at(undefined)).output_m3_per_batch).toBe((await at(50)).output_m3_per_batch);
     expect((await at(50)).output_m3_per_batch).toBe(28.51);
     expect((await at(500)).yield_pct).toBe(100);                          // out of range: ignored, not trusted
   });

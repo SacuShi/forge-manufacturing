@@ -13,6 +13,7 @@
  * Security: no dangerouslySetInnerHTML; icon URLs use numeric typeId only.
  */
 
+import { usePanelChoices } from '../hooks/usePanelChoices';
 import { useState, useEffect, useMemo, type FC } from 'react';
 import type { EsiBlueprint, ResearchRoiItem, ResearchRoiResponse } from '../types';
 import { apiPost } from '../api/client';
@@ -47,6 +48,8 @@ interface ResearchTabProps {
   /** Your own skills: Metallurgy (3409, −5% ME research time/lvl) and Advanced Industry (3388, −3%/lvl). */
   skills?:         Array<{ skill_id: number; active_skill_level: number }>;
   blueprints:      EsiBlueprint[];
+  token:           string | null;
+  settingsVersion: number;
   /** Selected market hub region id — drives material prices. */
   regionId:        number;
   /** Open an item in the right sidebar. */
@@ -65,7 +68,8 @@ function formatDuration(seconds: number | null): string {
   return `${m}m`;
 }
 
-const ResearchTab: FC<ResearchTabProps> = ({ skills = [], blueprints, regionId, onSelectItem, selectedTypeId }) => {
+const ResearchTab: FC<ResearchTabProps> = ({ token: pageToken, settingsVersion, skills = [], blueprints, regionId, onSelectItem, selectedTypeId }) => {
+  const token = usePanelChoices().token ?? pageToken;
   const levelOf = (id: number) => skills.find(s => s.skill_id === id)?.active_skill_level ?? 0;
   const metallurgy       = levelOf(3409);
   const advancedIndustry = levelOf(3388);
@@ -96,7 +100,7 @@ const ResearchTab: FC<ResearchTabProps> = ({ skills = [], blueprints, regionId, 
     setError(null);
     apiPost<ResearchRoiResponse>('/api/me-research-roi', {
       blueprints: ownedBpos, regionId, targetME: 10, metallurgy, advancedIndustry,
-    })
+    }, token ?? undefined)
       .then(res => { if (!cancelled) setData(res); })
       .catch(() => {
         if (cancelled) return;
@@ -105,7 +109,7 @@ const ResearchTab: FC<ResearchTabProps> = ({ skills = [], blueprints, regionId, 
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); };
-  }, [ownedBpos, regionId, retry, metallurgy, advancedIndustry]);
+  }, [ownedBpos, regionId, retry, metallurgy, advancedIndustry, token, settingsVersion]);
 
   const builds = Math.max(0, parseInt(buildsPerMonth, 10) || 0);
 

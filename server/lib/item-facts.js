@@ -82,7 +82,10 @@ async function compressedVariant(dbAll, item, rows) {
   return out;
 }
 
-// pilot = { characterId, getSession, location? } for the signed-in character, or undefined (then there is no yield at all).
+// Shown when the pilot's own yield is unknown: what a character with no refining skills gets at an NPC station.
+const DEFAULT_YIELD_PCT = 50;
+
+// pilot = { characterId, getSession, location?, assumeNpc?, implant? } for the signed-in character, or undefined (then there is no yield at all).
 async function itemFacts(dbAll, input = {}, pilot) {
   const explicitYield = input.yield_pct != null;
   const found = await findItems(dbAll, input);
@@ -91,9 +94,9 @@ async function itemFacts(dbAll, input = {}, pilot) {
   const items = [];
   for (const item of found) {
     const rows = await reprocessRows(dbAll, item.type_id);
-    const sy = explicitYield || !pilot ? null : await yieldFor(pilot.characterId, item, pilot.getSession, pilot.location || input.location);
+    const sy = explicitYield || !pilot ? null : await yieldFor(pilot.characterId, item, pilot.getSession, pilot.location || input.location, pilot.assumeNpc, pilot.implant);
     const known = explicitYield || (sy && sy.yield_pct != null);
-    const yieldPct = explicitYield ? clampYield(input.yield_pct) : (known ? sy.yield_pct : 100);
+    const yieldPct = explicitYield ? clampYield(input.yield_pct) : (known ? sy.yield_pct : DEFAULT_YIELD_PCT);
     const out = {
       name: item.name,
       m3_each: item.packaged_volume ?? null,
@@ -111,12 +114,12 @@ async function itemFacts(dbAll, input = {}, pilot) {
       if (explicitYield) out.reprocessing.yield_basis = { source: 'yield given by the pilot or caller' };
       else if (known) out.reprocessing.yield_basis = { source: "the pilot's saved refining location and the refiner character's skills", ...sy };
       else {
-        // No yield is known: the quantities below are the game's 100% figures, NOT what this pilot gets. Never quote them as theirs.
+        // No yield is known: the quantities below are the 50% no-skills default, NOT what this pilot gets. Never quote them as theirs.
         out.reprocessing.yield_pct = null;
-        out.reprocessing.quantities_are_at_100_percent_only = true;
+        out.reprocessing.quantities_are_at_default_50_percent = true;
         out.reprocessing.yield_basis = sy
           ? { source: 'unknown', needs: sy.needs, message: sy.message }
-          : { source: 'unknown', needs: 'setup', message: 'No signed-in pilot, so no refining yield. Outputs are the game base figures at 100%.' };
+          : { source: 'unknown', needs: 'setup', message: 'No signed-in pilot, so no refining yield. Outputs are the 50% default for a character with no refining skills.' };
       }
       const c = out.compressed_form;
       const cM3 = c && c.m3_each != null && c.reprocess_batch_units ? round(c.m3_each * c.reprocess_batch_units) : null;

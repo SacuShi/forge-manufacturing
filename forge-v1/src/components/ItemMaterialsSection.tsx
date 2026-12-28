@@ -1,6 +1,7 @@
 import { useState, type FC, type Dispatch, type SetStateAction } from 'react';
 import type { MaterialSupply, Purchase } from '../utils/hubSupply';
-import { formatISKDisplay as formatISK, plainDescription } from '../utils/format';
+import { formatISKDisplay as formatISK } from '../utils/format';
+import CollapseBox from './CollapseBox';
 import { jobQuantity } from '../utils/jobQuantity';
 import { Fragment } from 'react';
 import { itemIconUrl } from '../utils/icons';
@@ -44,8 +45,11 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
   // Per-unit buy-vs-build hints for the Buy | Build switches (the same one-level breakdown the chain tree uses).
   const hintFor = useMaterialBreakdown(trueCostData?.product_id ?? null, selectedMarket.id, blueprints).data;
   const hintOf = (id: number) => hintFor?.materials.find((m) => m.materialId === id);
-  // The Invention box starts collapsed for every item; opening it applies to the item on screen only.
-  const [inventionOpenFor, setInventionOpenFor] = useState<number | null>(null);
+  // Both boxes start closed for every item; what is opened applies to the item on screen only.
+  const itemKey = apiDetail?.name ?? '';
+  const [openFor, setOpenFor] = useState<{ invention?: string; materials?: string }>({});
+  const isOpen = (box: 'invention' | 'materials') => openFor[box] === itemKey;
+  const toggle = (box: 'invention' | 'materials') => () => setOpenFor((o) => ({ ...o, [box]: o[box] === itemKey ? undefined : itemKey }));
   return (
     <>
 {!interHubContext && apiDetail && !detailLoading && (
@@ -124,7 +128,7 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                   </div>
                 )}
 
-                <div className="price-grid">
+                <div className="price-grid price-grid-market">
                   <div>
                     <div className="price-cell-label">
                       LOWEST SELL
@@ -196,16 +200,182 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
               </div>
             )}
 
+            {/* ── Invention origin (T2 items) ───────────────────────────────── */}
+            {apiDetail.inventionInfo && (() => {
+              const decr = INVENTION_DECRYPTORS.find(d => d.type === (inventionDecryptorType || 'none')) ?? INVENTION_DECRYPTORS[0];
+              // Prefer the server's authoritative, skill-and-rig-aware probability
+              // (/api/true-cost's calcInventionCost — factors in science/encryption
+              // skills and invention rigs, which this naive fallback doesn't) once
+              // it's loaded; the naive base×decryptor-only estimate below is only
+              // for the brief window before trueCostData arrives. Previously this
+              // stat card ALWAYS used the naive number even after the authoritative
+              // one loaded, while the cost card a few rows down (see hasSkills
+              // below) already preferred it — the two disagreed for any character
+              // with science/encryption skills or invention rigs, which is nearly
+              // every real T2 inventor.
+              const skillProb  = trueCostData?.invention_cost?.effective_probability;
+              const naiveProb  = Math.min(1, (apiDetail.inventionInfo.skilledProbability ?? apiDetail.inventionInfo.baseProbability) * (1 + decr.probMult / 100));
+              const adjProb     = skillProb ?? naiveProb;
+              const adjAttempts = 1 / adjProb;
+              const hasSkillProb = skillProb != null;
+              const adjRuns = apiDetail.inventionInfo.outputRuns + decr.runs;
+              const bpcCost = trueCostData?.invention_cost?.per_bpc_cost ?? (apiDetail.inventionInfo.perBpcCost > 0 ? apiDetail.inventionInfo.perBpcCost : null);
+              return (
+                <CollapseBox tone="invention" title="Invention" open={isOpen('invention')} onToggle={toggle('invention')}
+                  summary={`${(adjProb * 100).toFixed(1)}%${bpcCost ? ' · ' + formatISK(bpcCost) + '/BPC' : ''}`}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+                    <DecryptorSelect
+                      value={inventionDecryptorType || 'none'}
+                      onChange={val => onInventionDecryptorChange(val === 'none' ? null : val)}
+                    />
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
+                    Invented from:{' '}
+                    <span style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
+                      {apiDetail.inventionInfo.t1BlueprintName ?? `Blueprint #${apiDetail.inventionInfo.t1BlueprintId}`}
+                    </span>
+                  </div>
+                  <div className="stat-card" style={{ marginBottom: 2 }}>
+                    <div className="stat-card-label">
+                      Chance per attempt
+                      {hasSkillProb
+                        ? <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(your skills + decryptor)</span>
+                        : <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(base prob, no skills)</span>
+                      }
+                    </div>
+                    <div className="stat-card-value" style={{ fontWeight: 600 }}>
+                      {(adjProb * 100).toFixed(1)}%
+                      {(decr.probMult !== 0 || hasSkillProb) && (
+                        <span style={{ color: 'var(--color-text-tertiary)', fontSize: 10, marginLeft: 4 }}>
+                          (base {(apiDetail.inventionInfo.baseProbability * 100).toFixed(1)}%)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="stat-card" style={{ marginBottom: 2 }}>
+                    <div className="stat-card-label">Expected attempts per BPC</div>
+                    <div className="stat-card-value">{adjAttempts.toFixed(2)}×</div>
+                  </div>
+                  <div className="stat-card" style={{ marginBottom: 6 }}>
+                    <div className="stat-card-label">Runs per invented BPC</div>
+                    <div className="stat-card-value">
+                      {adjRuns}
+                      {decr.runs !== 0 && <span style={{ color: 'var(--color-text-tertiary)', fontSize: 10, marginLeft: 4 }}>(base {apiDetail.inventionInfo.outputRuns})</span>}
+                    </div>
+                  </div>
+                  {decr.type !== 'none' && (
+                    <div style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginBottom: 6 }}>
+                      Decryptor: ME{decr.me >= 0 ? '+' : ''}{decr.me} · TE{decr.te >= 0 ? '+' : ''}{decr.te} on output BPC
+                    </div>
+                  )}
+                  <div style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginBottom: 4 }}>Datacores per attempt:</div>
+                  {apiDetail.inventionInfo.datacores.map(dc => (
+                    <div key={dc.materialId} className="stat-card" style={{ marginBottom: 2 }}>
+                      <div className="stat-card-label">{dc.name} ×{dc.quantity}</div>
+                      <div className="stat-card-value">{dc.unitPrice > 0 ? formatISK(dc.unitPrice) + '/ea' : '—'}</div>
+                    </div>
+                  ))}
+                  {(() => {
+                    const skillCost = trueCostData?.invention_cost?.per_bpc_cost;
+                    const displayCost = skillCost ?? (apiDetail.inventionInfo.perBpcCost > 0 ? apiDetail.inventionInfo.perBpcCost : null);
+                    if (!displayCost) return null;
+                    const hasSkills = skillCost != null;
+                    return (
+                      <div className="stat-card" style={{ marginTop: 4, borderTop: '1px solid var(--color-border)' }}>
+                        <div className="stat-card-label">
+                          Est. cost/BPC
+                          {hasSkills
+                            ? <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(your skills + decryptor)</span>
+                            : <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(base prob, no skills)</span>
+                          }
+                        </div>
+                        <div className="stat-card-value" style={{ color: 'var(--color-danger)' }}>
+                          {formatISK(displayCost)}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </CollapseBox>
+              );
+            })()}
+
+            {/* ── Invention options (T1 items) ──────────────────────────────── */}
+            {apiDetail.inventionOptions && apiDetail.inventionOptions.length > 0 && (() => {
+              const decr = INVENTION_DECRYPTORS.find(d => d.type === (inventionDecryptorType || 'none')) ?? INVENTION_DECRYPTORS[0];
+              return (
+                <CollapseBox tone="invention" title="Invention" open={isOpen('invention')} onToggle={toggle('invention')}
+                  summary={`${apiDetail.inventionOptions.length} T2 outcome${apiDetail.inventionOptions.length === 1 ? '' : 's'}`}>
+                  {/* Header row with decryptor selector */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <div className="detail-section-heading" style={{ color: '#ff9800', marginBottom: 0 }}>
+                      Can Invent Into (T2)
+                    </div>
+                    <DecryptorSelect
+                      value={inventionDecryptorType || 'none'}
+                      onChange={val => onInventionDecryptorChange(val === 'none' ? null : val)}
+                    />
+                  </div>
+
+                  {/* Decryptor stats badge (when one is selected) */}
+                  {decr.type !== 'none' && (
+                    <div style={{ fontSize: 10, color: '#ff9800', opacity: 0.75, marginBottom: 8, padding: '3px 6px', background: 'rgba(255,152,0,0.08)', borderRadius: 'var(--radius-sm)', border: '0.5px solid rgba(255,152,0,0.2)' }}>
+                      {decr.name}: {decr.probMult > 0 ? '+' : ''}{decr.probMult}% chance · {decr.runs >= 0 ? '+' : ''}{decr.runs} runs · ME{decr.me >= 0 ? '+' : ''}{decr.me} · TE{decr.te >= 0 ? '+' : ''}{decr.te}
+                    </div>
+                  )}
+
+                  <div style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginBottom: 8 }}>
+                    Chances include your skills and the decryptor — nothing else in the game changes them.
+                  </div>
+
+                  {/* Datacores */}
+                  {apiDetail.inventionDatacores && apiDetail.inventionDatacores.length > 0 && (
+                    <div style={{ marginBottom: 8 }}>
+                      <div style={{ fontSize: 10, color: '#ff9800', opacity: 0.7, marginBottom: 4 }}>Datacores per attempt:</div>
+                      {apiDetail.inventionDatacores.map(dc => (
+                        <div key={dc.materialId} className="stat-card" style={{ marginBottom: 2, border: '0.5px solid rgba(255,152,0,0.2)' }}>
+                          <div className="stat-card-label" style={{ color: '#ff9800', opacity: 0.85 }}>{dc.name} ×{dc.quantity}</div>
+                          <div className="stat-card-value">{dc.unitPrice > 0 ? formatISK(dc.unitPrice) + '/ea' : '—'}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* T2 outcome list */}
+                  <div style={{ fontSize: 10, color: '#ff9800', opacity: 0.7, marginBottom: 4 }}>T2 outcomes — click to view item:</div>
+                  {apiDetail.inventionOptions.map(opt => {
+                    const adjProb = Math.min(1, (opt.skilledProbability ?? opt.baseProbability) * (1 + decr.probMult / 100));
+                    const adjRuns = opt.outputRuns + decr.runs;
+                    return (
+                      <button type="button"
+                        key={opt.t2BlueprintId}
+                        className="btn-reset stat-card"
+                        style={{ marginBottom: 3, cursor: 'pointer', border: '0.5px solid rgba(255,152,0,0.3)' }}
+                        onClick={() => onSelectItem(opt.t2ProductId, opt.t2Name)}
+                      >
+                        <div className="stat-card-label" style={{ color: '#ff9800' }}>
+                          {opt.t2Name}
+                          <span style={{ color: 'rgba(255,152,0,0.55)', marginLeft: 6 }}>
+                            {(adjProb * 100).toFixed(1)}% / attempt
+                            {adjRuns > 1 && ` · ${adjRuns} runs`}
+                          </span>
+                        </div>
+                        <div className="stat-card-value" style={{ textAlign: 'right' }}>
+                          {opt.t2SellPrice > 0 ? <span style={{ color: 'var(--color-success)' }}>{formatISK(opt.t2SellPrice)}</span> : '—'}
+                          {opt.perBpcCost > 0 && (
+                            <span style={{ color: 'rgba(255,152,0,0.55)', fontSize: 10, marginLeft: 6 }}>(cost ~{formatISK(opt.perBpcCost)})</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </CollapseBox>
+              );
+            })()}
             {/* ── Build requirements + materials ───────────────────────────── */}
             {apiDetail.buildInfo && (
-              <div className="detail-section">
-                <div className="detail-section-heading">
-                  Build Requirements
-                  <span style={{ float: 'right', fontSize: 10, color: 'var(--color-text-tertiary)',
-                    fontWeight: 400, letterSpacing: 0 }}>
-                    have / needed
-                  </span>
-                </div>
+              <CollapseBox tone="materials" title="Materials" open={isOpen('materials')} onToggle={toggle('materials')}
+                summary={`${apiDetail.buildInfo.materials.length} item${apiDetail.buildInfo.materials.length === 1 ? '' : 's'}${missing.length > 0 ? ` · ${missing.length} short` : ''}`}>
+                <div className="collapse-note">have / needed</div>
 
                 {/* Cost summary row */}
                 {apiDetail.pricesWarm === false && (
@@ -221,8 +391,6 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                 {/* v1.19.0 — money figures (material cost, profit, ISK/hr) live ONLY in the
                     True Profit panel below, to avoid showing competing numbers for the same
                     item. This section is purely the build's material requirements. */}
-                <div className="mat-section-heading">Materials required</div>
-
                 {/* Materials list — every row is clickable → drills into that item */}
                 <div className="mat-list">
                   {apiDetail.buildInfo.materials.map((mat) => {
@@ -453,200 +621,9 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                   );
                 })()}
 
-              </div>
+              </CollapseBox>
             )}
 
-            {/* Description */}
-            {apiDetail.description && (
-              <div className="description-text">
-                {plainDescription(apiDetail.description)}
-              </div>
-            )}
-
-            {/* ── Invention origin (T2 items) ───────────────────────────────── */}
-            {apiDetail.inventionInfo && (() => {
-              const decr = INVENTION_DECRYPTORS.find(d => d.type === (inventionDecryptorType || 'none')) ?? INVENTION_DECRYPTORS[0];
-              // Prefer the server's authoritative, skill-and-rig-aware probability
-              // (/api/true-cost's calcInventionCost — factors in science/encryption
-              // skills and invention rigs, which this naive fallback doesn't) once
-              // it's loaded; the naive base×decryptor-only estimate below is only
-              // for the brief window before trueCostData arrives. Previously this
-              // stat card ALWAYS used the naive number even after the authoritative
-              // one loaded, while the cost card a few rows down (see hasSkills
-              // below) already preferred it — the two disagreed for any character
-              // with science/encryption skills or invention rigs, which is nearly
-              // every real T2 inventor.
-              const skillProb  = trueCostData?.invention_cost?.effective_probability;
-              const naiveProb  = Math.min(1, (apiDetail.inventionInfo.skilledProbability ?? apiDetail.inventionInfo.baseProbability) * (1 + decr.probMult / 100));
-              const adjProb     = skillProb ?? naiveProb;
-              const adjAttempts = 1 / adjProb;
-              const hasSkillProb = skillProb != null;
-              const adjRuns = apiDetail.inventionInfo.outputRuns + decr.runs;
-              const inventionOpen = inventionOpenFor === apiDetail.inventionInfo.t1BlueprintId;
-              const bpcCost = trueCostData?.invention_cost?.per_bpc_cost ?? (apiDetail.inventionInfo.perBpcCost > 0 ? apiDetail.inventionInfo.perBpcCost : null);
-              return (
-                <div className="detail-section invention-section">
-                  <button type="button" className="invention-toggle" aria-expanded={inventionOpen}
-                    onClick={() => setInventionOpenFor(inventionOpen ? null : apiDetail.inventionInfo!.t1BlueprintId)}>
-                    <span className="invention-chevron" aria-hidden="true">{inventionOpen ? '▾' : '▸'}</span>
-                    <span className="invention-title">Invention</span>
-                    <span className="invention-summary">
-                      {(adjProb * 100).toFixed(1)}%{bpcCost ? ' · ' + formatISK(bpcCost) + '/BPC' : ''}
-                    </span>
-                    <span className="invention-hint">{inventionOpen ? 'Hide' : 'Show details'}</span>
-                  </button>
-                  {inventionOpen && (<>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
-                    <DecryptorSelect
-                      value={inventionDecryptorType || 'none'}
-                      onChange={val => onInventionDecryptorChange(val === 'none' ? null : val)}
-                    />
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
-                    Invented from:{' '}
-                    <span style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
-                      {apiDetail.inventionInfo.t1BlueprintName ?? `Blueprint #${apiDetail.inventionInfo.t1BlueprintId}`}
-                    </span>
-                  </div>
-                  <div className="stat-card" style={{ marginBottom: 2 }}>
-                    <div className="stat-card-label">
-                      Chance per attempt
-                      {hasSkillProb
-                        ? <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(your skills + decryptor)</span>
-                        : <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(base prob, no skills)</span>
-                      }
-                    </div>
-                    <div className="stat-card-value" style={{ fontWeight: 600 }}>
-                      {(adjProb * 100).toFixed(1)}%
-                      {(decr.probMult !== 0 || hasSkillProb) && (
-                        <span style={{ color: 'var(--color-text-tertiary)', fontSize: 10, marginLeft: 4 }}>
-                          (base {(apiDetail.inventionInfo.baseProbability * 100).toFixed(1)}%)
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="stat-card" style={{ marginBottom: 2 }}>
-                    <div className="stat-card-label">Expected attempts per BPC</div>
-                    <div className="stat-card-value">{adjAttempts.toFixed(2)}×</div>
-                  </div>
-                  <div className="stat-card" style={{ marginBottom: 6 }}>
-                    <div className="stat-card-label">Runs per invented BPC</div>
-                    <div className="stat-card-value">
-                      {adjRuns}
-                      {decr.runs !== 0 && <span style={{ color: 'var(--color-text-tertiary)', fontSize: 10, marginLeft: 4 }}>(base {apiDetail.inventionInfo.outputRuns})</span>}
-                    </div>
-                  </div>
-                  {decr.type !== 'none' && (
-                    <div style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginBottom: 6 }}>
-                      Decryptor: ME{decr.me >= 0 ? '+' : ''}{decr.me} · TE{decr.te >= 0 ? '+' : ''}{decr.te} on output BPC
-                    </div>
-                  )}
-                  <div style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginBottom: 4 }}>Datacores per attempt:</div>
-                  {apiDetail.inventionInfo.datacores.map(dc => (
-                    <div key={dc.materialId} className="stat-card" style={{ marginBottom: 2 }}>
-                      <div className="stat-card-label">{dc.name} ×{dc.quantity}</div>
-                      <div className="stat-card-value">{dc.unitPrice > 0 ? formatISK(dc.unitPrice) + '/ea' : '—'}</div>
-                    </div>
-                  ))}
-                  {(() => {
-                    const skillCost = trueCostData?.invention_cost?.per_bpc_cost;
-                    const displayCost = skillCost ?? (apiDetail.inventionInfo.perBpcCost > 0 ? apiDetail.inventionInfo.perBpcCost : null);
-                    if (!displayCost) return null;
-                    const hasSkills = skillCost != null;
-                    return (
-                      <div className="stat-card" style={{ marginTop: 4, borderTop: '1px solid var(--color-border)' }}>
-                        <div className="stat-card-label">
-                          Est. cost/BPC
-                          {hasSkills
-                            ? <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(your skills + decryptor)</span>
-                            : <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(base prob, no skills)</span>
-                          }
-                        </div>
-                        <div className="stat-card-value" style={{ color: 'var(--color-danger)' }}>
-                          {formatISK(displayCost)}
-                        </div>
-                      </div>
-                    );
-                  })()}
-                  </>)}
-                </div>
-              );
-            })()}
-
-            {/* ── Invention options (T1 items) ──────────────────────────────── */}
-            {apiDetail.inventionOptions && apiDetail.inventionOptions.length > 0 && (() => {
-              const decr = INVENTION_DECRYPTORS.find(d => d.type === (inventionDecryptorType || 'none')) ?? INVENTION_DECRYPTORS[0];
-              return (
-                <div className="detail-section" style={{
-                  border: '1px solid rgba(255,152,0,0.35)', borderRadius: 'var(--radius-sm)',
-                  padding: '8px 10px', background: 'rgba(255,152,0,0.04)',
-                }}>
-                  {/* Header row with decryptor selector */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <div className="detail-section-heading" style={{ color: '#ff9800', marginBottom: 0 }}>
-                      Can Invent Into (T2)
-                    </div>
-                    <DecryptorSelect
-                      value={inventionDecryptorType || 'none'}
-                      onChange={val => onInventionDecryptorChange(val === 'none' ? null : val)}
-                    />
-                  </div>
-
-                  {/* Decryptor stats badge (when one is selected) */}
-                  {decr.type !== 'none' && (
-                    <div style={{ fontSize: 10, color: '#ff9800', opacity: 0.75, marginBottom: 8, padding: '3px 6px', background: 'rgba(255,152,0,0.08)', borderRadius: 'var(--radius-sm)', border: '0.5px solid rgba(255,152,0,0.2)' }}>
-                      {decr.name}: {decr.probMult > 0 ? '+' : ''}{decr.probMult}% chance · {decr.runs >= 0 ? '+' : ''}{decr.runs} runs · ME{decr.me >= 0 ? '+' : ''}{decr.me} · TE{decr.te >= 0 ? '+' : ''}{decr.te}
-                    </div>
-                  )}
-
-                  <div style={{ fontSize: 10, color: 'var(--color-text-tertiary)', marginBottom: 8 }}>
-                    Chances include your skills and the decryptor — nothing else in the game changes them.
-                  </div>
-
-                  {/* Datacores */}
-                  {apiDetail.inventionDatacores && apiDetail.inventionDatacores.length > 0 && (
-                    <div style={{ marginBottom: 8 }}>
-                      <div style={{ fontSize: 10, color: '#ff9800', opacity: 0.7, marginBottom: 4 }}>Datacores per attempt:</div>
-                      {apiDetail.inventionDatacores.map(dc => (
-                        <div key={dc.materialId} className="stat-card" style={{ marginBottom: 2, border: '0.5px solid rgba(255,152,0,0.2)' }}>
-                          <div className="stat-card-label" style={{ color: '#ff9800', opacity: 0.85 }}>{dc.name} ×{dc.quantity}</div>
-                          <div className="stat-card-value">{dc.unitPrice > 0 ? formatISK(dc.unitPrice) + '/ea' : '—'}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* T2 outcome list */}
-                  <div style={{ fontSize: 10, color: '#ff9800', opacity: 0.7, marginBottom: 4 }}>T2 outcomes — click to view item:</div>
-                  {apiDetail.inventionOptions.map(opt => {
-                    const adjProb = Math.min(1, (opt.skilledProbability ?? opt.baseProbability) * (1 + decr.probMult / 100));
-                    const adjRuns = opt.outputRuns + decr.runs;
-                    return (
-                      <button type="button"
-                        key={opt.t2BlueprintId}
-                        className="btn-reset stat-card"
-                        style={{ marginBottom: 3, cursor: 'pointer', border: '0.5px solid rgba(255,152,0,0.3)' }}
-                        onClick={() => onSelectItem(opt.t2ProductId, opt.t2Name)}
-                      >
-                        <div className="stat-card-label" style={{ color: '#ff9800' }}>
-                          {opt.t2Name}
-                          <span style={{ color: 'rgba(255,152,0,0.55)', marginLeft: 6 }}>
-                            {(adjProb * 100).toFixed(1)}% / attempt
-                            {adjRuns > 1 && ` · ${adjRuns} runs`}
-                          </span>
-                        </div>
-                        <div className="stat-card-value" style={{ textAlign: 'right' }}>
-                          {opt.t2SellPrice > 0 ? <span style={{ color: 'var(--color-success)' }}>{formatISK(opt.t2SellPrice)}</span> : '—'}
-                          {opt.perBpcCost > 0 && (
-                            <span style={{ color: 'rgba(255,152,0,0.55)', fontSize: 10, marginLeft: 6 }}>(cost ~{formatISK(opt.perBpcCost)})</span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })()}
           </>
         )}
     </>

@@ -159,9 +159,9 @@ function groupFactories(pins: EsiPin[]): Array<{ schematicId: number; count: num
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-interface PiTabProps { piCharacters: PiCharacter[]; }
+interface PiTabProps { piCharacters: PiCharacter[]; regionId: number; hubName: string; }
 
-const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
+const PiTab: FC<PiTabProps> = ({ piCharacters, regionId, hubName }) => {
   const [data,          setData]          = useState<PiData | null>(null);
   const [loading,       setLoading]       = useState(false);
   const [error,         setError]         = useState<string | null>(null);
@@ -184,7 +184,7 @@ const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
     // Fetch PI colonies for every character in parallel, then merge.
     void Promise.allSettled(
       piCharacters.map(c =>
-        apiGet<PiData>('/api/pi/colonies', c.token)
+        apiGet<PiData>(`/api/pi/colonies?regionId=${regionId}`, c.token)
           .then(d => ({ d, name: c.name }))
       )
     ).then(results => {
@@ -231,7 +231,7 @@ const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
     });
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [charKey]);
+  }, [charKey, regionId]);
 
   // Market rankings only need one call (not character-specific) — refetches when the
   // POCO tax rate changes so rankings reflect the user's real rate.
@@ -240,12 +240,12 @@ const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- guarded request loader: clears the previous error before the request
     setMarketError(null);
-    apiGet<MarketData>(`/api/pi/market?pocoTaxRate=${pocoTaxRate}`, piCharacters[0].token)
+    apiGet<MarketData>(`/api/pi/market?pocoTaxRate=${pocoTaxRate}&regionId=${regionId}`, piCharacters[0].token)
       .then(d  => { if (!cancelled) setMarket(d); })
       .catch(e => { if (!cancelled) setMarketError(e.message || 'Failed to load market data'); });
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [charKey, pocoTaxRate]);
+  }, [charKey, pocoTaxRate, regionId]);
 
   useEffect(() => {
     const id = setInterval(() => forceUpdate(n => n + 1), 60_000);
@@ -262,7 +262,7 @@ const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
   const allYieldLines = useMemo(() => yieldByColony.flat(), [yieldByColony]);
 
   if (!piCharacters.length) return <div className="pi-state-msg">Log in to view PI colonies.</div>;
-  if (loading)              return <ForgeWait message="Loading PI colonies…" detail="Fetching colony data and Jita market prices — please wait." quip="I am contacting your planets. The planets have been informed you are waiting. They did not respond. I am told this is normal." />;
+  if (loading)              return <ForgeWait message="Loading PI colonies…" detail={`Fetching colony data and ${hubName} market prices — please wait.`} quip="I am contacting your planets. The planets have been informed you are waiting. They did not respond. I am told this is normal." />;
   if (error)                return <div className="pi-state-msg pi-error-msg">{error}</div>;
   if (!data)                return null;
 
@@ -328,7 +328,7 @@ const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
             <span className="pi-summary-tax">−{formatISK(totalTax)} tax</span>
             <span className="pi-summary-sep">·</span>
             <span className="pi-summary-net">{formatISK(totalNet)} ISK/day</span>
-            <span className="pi-summary-note">Jita · est.</span>
+            <span className="pi-summary-note">{hubName} · est.</span>
           </>
         ) : (
           <span className="pi-summary-note">Prices not yet loaded — check back shortly</span>
@@ -356,7 +356,7 @@ const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
       {hasPrices && anyShortfall && (
         <div className="pi-alert-banner pi-alert-warn">
           ⓘ&nbsp; Negative lines (<em>short …/day</em>) are inputs a planet's factories use but the planet makes none of — they
-          have to come from another planet or be bought, so they count against that planet at Jita sell price. If another of
+          have to come from another planet or be bought, so they count against that planet at {hubName} sell price. If another of
           your planets has that product spare, it is counted there as spare output and the two cancel out in the portfolio
           total. Factories fed by their own planet run only as fast as that planet supplies them, as in game. Hover a line for
           the detail.
@@ -577,7 +577,7 @@ const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
         <div className="pi-rankings">
           <div className="pi-rankings-header">
             <span className="pi-rankings-title">Schematic Market Rankings</span>
-            <span className="pi-rankings-sub">net ISK/day for one factory running full time · output minus inputs at Jita sell · {Math.round(pocoTaxRate * 100)}% POCO tax out, half on inputs in</span>
+            <span className="pi-rankings-sub">net ISK/day for one factory running full time · output minus inputs at {hubName} sell · {Math.round(pocoTaxRate * 100)}% POCO tax out, half on inputs in</span>
           </div>
           <div className="pi-rankings-table">
             <div className="pi-rankings-thead">
@@ -602,7 +602,7 @@ const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
                 </span>
                 <span className="pi-rankqty-col">{fmtQty(r.unitsPerDay)}</span>
                 <span className="pi-rankgross-col">{r.sell > 0 ? formatISK(r.grossPerDay) : '—'}</span>
-                <span className="pi-rankinput-col" title={r.inputCostPerDay == null ? 'Recipe inputs unknown — not subtracted' : r.inputsPriced === false ? 'An input has no Jita price — net is overstated' : undefined}>
+                <span className="pi-rankinput-col" title={r.inputCostPerDay == null ? 'Recipe inputs unknown — not subtracted' : r.inputsPriced === false ? `An input has no ${hubName} price — net is overstated` : undefined}>
                   {r.inputCostPerDay == null ? '?' : `−${formatISK(r.inputCostPerDay)}${r.inputsPriced === false ? '*' : ''}`}
                 </span>
                 <span className="pi-ranktax-col">{r.sell > 0 ? `−${formatISK(r.taxPerDay)}` : '—'}</span>
@@ -662,7 +662,7 @@ const PiTab: FC<PiTabProps> = ({ piCharacters }) => {
       )}
 
       <p className="pi-footnote">
-        Colony layouts cached ~10 min by ESI · Prices: Jita sell · POCO tax {Math.round(pocoTaxRate * 100)}% export, half that on imports (your rate, set above) ·
+        Colony layouts cached ~10 min by ESI · Prices: {hubName} sell · POCO tax {Math.round(pocoTaxRate * 100)}% export, half that on imports (your rate, set above) ·
         Extraction uses CCP's decay formula over each program · Factories fed from another planet assumed to run full time · Each product is valued once, on what's left after this planet's own factories use it; factories fed by their own planet run as fast as that supply allows; inputs a planet makes none of count against it
       </p>
     </div>

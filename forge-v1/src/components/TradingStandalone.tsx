@@ -7,7 +7,7 @@
  */
 
 import { useState, useEffect, type FC } from 'react';
-import TradingTab from './TradingTab';
+import { TradingTab } from './lazyTabs';
 
 const TOKEN_KEY = 'forge_trading_token';
 
@@ -15,7 +15,7 @@ const TradingStandalone: FC = () => {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [tokenAge, setTokenAge] = useState<string>('');
 
-  // Re-check token every 30s (it can expire after ~20 min).
+  // Re-check token every 30s: the main window renews it (api/tokenKeeper).
   useEffect(() => {
     const interval = setInterval(() => {
       const t = localStorage.getItem(TOKEN_KEY);

@@ -82,7 +82,7 @@ export function useTrueCost(
   te:                  number,        // time efficiency — passed through to server for future use
   token:               string | null,
   runs:                number = 1,    // number of manufacturing runs
-  implants:            number[] = [], // v1.17.1 — selected implant set (default none)
+  implants:            number[] | null = null, // null = the pilot's plugged-in implants; [] = none
   decryptorType:       string | null = null, // v1.35.0 — invention decryptor
   // Bumped by the caller whenever Manufacturing Setup (system/structure/rigs/
   // tax) is saved. The server reads rig_ids etc. fresh from the DB on every
@@ -96,7 +96,7 @@ export function useTrueCost(
   const [settled, setSettled] = useState<Settled | null>(null);
 
   const active      = productTypeId !== null && !!token;
-  const implantsKey = implants.join(',');
+  const implantsKey = implants ? implants.join(',') : 'plugged';
   const buildKey    = buildIds.join(',');
   const requestRuns = Math.max(1, runs);
   // Identifies one exact request. Anything that should trigger a refetch is in here.
@@ -120,7 +120,7 @@ export function useTrueCost(
           runs:                 requestRuns,
           regionId:             sellRegionId,
           materialRegionId:     materialRegionId,
-          implants:             implantsKey ? implantsKey.split(',').map(Number) : [],
+          ...(implantsKey === 'plugged' ? {} : { implants: implantsKey ? implantsKey.split(',').map(Number) : [] }),
           decryptor_type:       decryptorType || 'none',
           build_ids:            buildKey ? buildKey.split(',').map(Number) : [],
         }, token);

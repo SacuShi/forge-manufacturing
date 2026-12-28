@@ -38,6 +38,7 @@ export const CASES = [
   { route: 'GET /api/jita-prices', url: '/api/jita-prices' },
   { route: 'GET /api/prices/:regionId', url: `/api/prices/${REGION}` },
   { route: 'GET /api/item-names', url: '/api/item-names' },
+  { route: 'GET /api/item-types', url: '/api/item-types' },
   { route: 'POST /api/resolve-type-names', url: '/api/resolve-type-names', body: { typeIds: [U.TRIT, U.PRODUCT, 999999999] }, exact: true },
   { route: 'GET /api/blueprint-database', url: '/api/blueprint-database' },
   { route: 'GET /api/system-search', url: '/api/system-search?q=jit', exact: true },
@@ -47,6 +48,8 @@ export const CASES = [
   // --- login and remembered characters
   { route: 'POST /api/eve-token', url: '/api/eve-token', body: { code: 'abc', redirect_uri: 'http://localhost:5173/' } },
   { route: 'POST /api/eve-token', url: '/api/eve-token', body: {}, label: 'missing code' },
+  { route: 'POST /api/eve-refresh', url: '/api/eve-refresh', body: {}, label: 'no session' },
+  { route: 'POST /api/eve-logout', url: '/api/eve-logout', body: { tokens: [] } },
   { route: 'GET /api/remember/status', url: '/api/remember/status' },
   { route: 'POST /api/remember/status', url: '/api/remember/status', body: { enabled: true } },
   { route: 'GET /api/remember/list', url: '/api/remember/list' },

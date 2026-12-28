@@ -1,4 +1,4 @@
-import { GROSS_HINT } from '../utils/profitHints';
+import { TRUE_HINT, figureGap } from '../utils/profitHints';
 import MakeBuyTag from './MakeBuyTag';
 /**
  * FORGE v1.0 — ItemTable component
@@ -63,13 +63,13 @@ interface ColDef {
 // Column header tooltips — visible on hover, explain what each number means.
 
 const MARGIN_HINT =
-  'Margin — gross profit as a percentage of sell price. Higher margin = more buffer if prices move against you. ' +
+  'Margin — True Profit as a percentage of sell price. Higher margin = more buffer if prices move against you. ' +
   'Below 5% is very thin. 10–20% is healthy. Above 30% often means low volume or high competition risk.';
 
 const ISKHR_HINT =
-  'Est. ISK/hr — gross profit normalised by build time. Usually the best column to sort by: a slow battleship ' +
+  'ISK/hr — True Profit divided by build time. Usually the best column to sort by: a slow battleship ' +
   'with 50M profit/run may lose to a fast module with 3M profit/run × many jobs per hour. ' +
-  'Open an item to see your true ISK/hr after fees and your blueprint ME.';
+  'Same figure as on the item panel.';
 
 // Liquidity column: how much the market actually absorbs per day. A fat margin on a
 // 2/day item is a trap — you crater your own price trying to offload a batch.
@@ -92,9 +92,9 @@ import { itemIconUrl } from '../utils/icons';
 const BASE_COLUMNS: ColDef[] = [
   { label: '#',            field: 'rank',            align: 'center' },
   { label: 'Item',         field: null                               },
-  { label: 'Est. Gross',   field: 'profitPerRun',    align: 'right', hint: GROSS_HINT   },
+  { label: 'True Profit',  field: 'profitPerRun',    align: 'right', hint: TRUE_HINT    },
   { label: 'Margin',       field: 'margin',          align: 'right', hint: MARGIN_HINT  },
-  { label: 'Est. ISK/hr',  field: 'iskPerHour',      align: 'right', hint: ISKHR_HINT   },
+  { label: 'ISK/hr',       field: 'iskPerHour',      align: 'right', hint: ISKHR_HINT   },
   { label: 'Build Time',   field: 'buildTimeMinutes',align: 'right', hint: BUILDTIME_HINT },
   { label: 'Sellable/day', field: 'avgDailyVolume',  align: 'right', hint: VOL_HINT     },
   { label: 'Owned',        field: null,              align: 'center', hint: OWNED_HINT  },
@@ -221,7 +221,7 @@ const ItemTable: FC<ItemTableProps> = ({
               {/* Profit/Run */}
               <td className="align-right">
                 <span className={`num ${profitClass}`}>
-                  {formatISK(item.profitPerRun)}
+                  {figureGap(item.figureState) ?? formatISK(item.profitPerRun)}
                 </span>
                 {item.priceSource === 'jita_fallback' && (
                   <span
@@ -240,14 +240,14 @@ const ItemTable: FC<ItemTableProps> = ({
               {/* Margin */}
               <td className="align-right">
                 <span className={`num ${marginClass}`}>
-                  {formatMargin(item.margin)}
+                  {figureGap(item.figureState) ?? formatMargin(item.margin)}
                 </span>
               </td>
 
               {/* ISK/hr */}
               <td className="align-right">
                 <span className={`num ${iskHrClass}`}>
-                  {formatISKPerHour(item.iskPerHour)}
+                  {figureGap(item.figureState) ?? formatISKPerHour(item.iskPerHour)}
                 </span>
               </td>
 

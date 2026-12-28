@@ -28,6 +28,7 @@
     "GET /api/inter-hub-haul  [3 handlers]",
     "GET /api/inter-hub-item-profitable  [2 handlers]",
     "GET /api/item-names  [2 handlers]",
+    "GET /api/item-types  [2 handlers]",
     "GET /api/jita-prices  [2 handlers]",
     "GET /api/job-cost-check  [3 handlers]",
     "GET /api/ks-test-auth  [1 handlers]",
@@ -73,6 +74,8 @@
     "POST /api/corp/admin/whitelist  [2 handlers]",
     "POST /api/corp/refresh  [4 handlers]",
     "POST /api/corp/setup  [2 handlers]",
+    "POST /api/eve-logout  [2 handlers]",
+    "POST /api/eve-refresh  [2 handlers]",
     "POST /api/eve-token  [2 handlers]",
     "POST /api/get-blueprint  [2 handlers]",
     "POST /api/get-price  [2 handlers]",
@@ -129,16 +132,24 @@
       "routesBefore": 0
     },
     {
+      "use": "/assets serveStatic",
+      "routesBefore": 0
+    },
+    {
+      "use": "/assets <anonymous>",
+      "routesBefore": 0
+    },
+    {
       "use": "/ serveStatic",
       "routesBefore": 0
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 106
+      "routesBefore": 109
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 106
+      "routesBefore": 109
     }
   ],
   "orderMatters": []

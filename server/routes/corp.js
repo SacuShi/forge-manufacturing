@@ -7,7 +7,7 @@ const express = require('express');
 const fetch = require('node-fetch');
 const config = require('../lib/config');
 const logger = require('../lib/logger');
-const { readSsoReply } = require('../lib/eve-sso');
+const { requestSsoToken } = require('../lib/eve-sso');
 const security = require('../forge-security');
 const { dbAll, dbGet, dbRun } = require('../lib/db');
 const { esiFetch } = require('../lib/esi');
@@ -100,21 +100,8 @@ router.post('/api/corp/setup', security.adminLimiter, async (req, res) => {
 
   try {
     // 1. Exchange auth code for EVE tokens
-    const clientId     = config.eve.clientId;
-    const clientSecret = config.eve.clientSecret;
-    const authHeader   = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
 
-    const tokenRes = await fetch('https://login.eveonline.com/v2/oauth/token', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Basic ${authHeader}`,
-        'Content-Type':  'application/x-www-form-urlencoded',
-        'Host':          'login.eveonline.com',
-      },
-      body: `grant_type=authorization_code&code=${encodeURIComponent(String(code))}&redirect_uri=${encodeURIComponent(redirect_uri)}`,
-    });
-
-    const tokenData = await readSsoReply(tokenRes);
+    const { res: tokenRes, data: tokenData } = await requestSsoToken(fetch, { grant_type: 'authorization_code', code, redirect_uri });
     if (!tokenRes.ok) {
       return res.status(400).json({ error: tokenData.error_description || 'Token exchange failed' });
     }

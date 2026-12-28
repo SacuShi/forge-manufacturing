@@ -55,7 +55,7 @@ router.get('/api/refining/item/:typeId', security.apiLimiter, security.verifyEve
     res.set('Cache-Control', 'private, no-store');
     const typeId = parseInt(req.params.typeId, 10);
     if (!Number.isSafeInteger(typeId) || typeId <= 0) return res.status(400).json({ error: 'Invalid type id' });
-    const facts = await itemFacts(dbAll, { type_id: typeId }, { characterId: req.characterId, getSession: getCharacterSession, location: req.query.location });
+    const facts = await itemFacts(dbAll, { type_id: typeId }, { characterId: req.characterId, getSession: getCharacterSession, location: req.query.location, assumeNpc: true, implant: req.query.implant === undefined ? undefined : Number(req.query.implant) });
     const item = facts.items && facts.items[0];
     if (!item || !item.reprocessing) return res.json({ refinable: false });
     res.json({ refinable: true, name: item.name, m3_each: item.m3_each, reprocess_batch_units: item.reprocess_batch_units, reprocessing: item.reprocessing, compressed_form: item.compressed_form || null, advice: item.advice || null });

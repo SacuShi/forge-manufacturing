@@ -4,9 +4,50 @@ import { type TrueCostResponse } from '../types';
 
 interface TrueProfitBoxProps {
   trueCostData: TrueCostResponse;
+  /** The selling hub picked on the page */
+  hubName:      string;
 }
 
-const TrueProfitBox: FC<TrueProfitBoxProps> = ({ trueCostData }) => {
+/** The suggested listing price for one item, and on mouseover where it comes from. */
+const SellPrice: FC<TrueProfitBoxProps> = ({ trueCostData: d, hubName }) => {
+  const units = d.units || 1;
+  const price = d.sell_price / units;
+  // Sales fees scale with the price; everything else stays as it is.
+  const feeRate = d.sell_price > 0 ? d.sales_tax.total / d.sell_price : 0;
+  const otherCosts = d.sell_price - d.sales_tax.total - d.true_profit;
+  const source = !d.prices_warm ? 'Last stored price (live prices loading)'
+    : d.sell_price_scope === 'jita' ? `Jita lowest sell (${hubName} has none listed)`
+    : d.sell_price_scope === 'region' ? `Lowest sell in ${hubName}'s region`
+    : `Lowest sell order at ${hubName}`;
+
+  return (
+    <div className="tp-price">
+      <span className="tp-price-label">Suggested sell price{units > 1 ? ' (each)' : ''} <span className="tp-price-help">?</span></span>
+      <span className="tp-price-value">{price > 0 ? formatISK(price) : '—'}</span>
+      <div className="cost-tooltip tp-price-tip">
+        {price > 0 ? (
+          <>
+            <div className="cost-tooltip-row"><span>{source}</span><span>{formatISK(price)}</span></div>
+            <div className="cost-tooltip-row"><span>Units made</span><span>{units.toLocaleString()}</span></div>
+            <div className="cost-tooltip-row"><span>Sell revenue</span><span>{formatISK(d.sell_price)}</span></div>
+            {feeRate < 1 && (
+              <div className="cost-tooltip-row total">
+                <span>Break-even price</span><span>about {formatISK(Math.max(0, otherCosts) / (1 - feeRate) / units)}</span>
+              </div>
+            )}
+            <div className="cost-tooltip-setup">
+              Matches the cheapest seller now. True Profit already takes off broker fee and sales tax at this price.
+            </div>
+          </>
+        ) : (
+          <div>No sell price is known for this item, so none is suggested.</div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const TrueProfitBox: FC<TrueProfitBoxProps> = ({ trueCostData, hubName }) => {
   return (
     <>
 {(() => {
@@ -55,13 +96,14 @@ const TrueProfitBox: FC<TrueProfitBoxProps> = ({ trueCostData }) => {
                           </span>
                         )}
                       </div>
+                      <SellPrice trueCostData={trueCostData} hubName={hubName} />
                       {/* Tooltip — full formula so users can verify the math */}
                       <div className="cost-tooltip">
 
                         {/* ── Formula rows ─────────────────────────── */}
                         <div className="cost-tooltip-row">
                           <span>Sell Revenue</span>
-                          <span>{formatISK(trueCostData.sell_price * trueCostData.runs)}</span>
+                          <span>{formatISK(trueCostData.sell_price)}</span>
                         </div>
                         <div className="cost-tooltip-row">
                           <span>− Materials</span>

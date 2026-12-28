@@ -195,8 +195,21 @@ const ME_LEVEL_SECONDS_L1 = ME_LEVEL_SECONDS[1]; // 105 — normaliser for the S
 // Materials are rounded once per JOB (CCP), so a per-run saving is averaged over a typical job of this many runs
 // using the shared rounding rule; a single-run figure would hide savings on small quantities (5 → ceil(4.5) = 5).
 const ROI_JOB_RUNS = 10;
-function qtyPerRunAtME(baseQty, me) {
-  return IM.jobQuantity(baseQty, ROI_JOB_RUNS, IM.blueprintMeMult(me)) / ROI_JOB_RUNS;
+function qtyPerRunAtME(baseQty, me, matMult = 1) {
+  return IM.jobQuantity(baseQty, ROI_JOB_RUNS, IM.blueprintMeMult(me) * matMult) / ROI_JOB_RUNS;
+}
+
+/** The logged-in pilot's saved manufacturing structure and rigs; null = none (or not logged in). */
+async function savedSetup(req) {
+  if (!req.headers.authorization) return null;
+  try {
+    const { characterId } = await security.extractCharacterFromToken(req.headers.authorization);
+    const s = await dbGet('SELECT structure_type_id, rig_ids, system_id FROM character_industry_settings WHERE character_id = ?', [characterId]);
+    if (!s) return null;
+    const sys = s.system_id ? await dbGet('SELECT security_status FROM sde_systems WHERE system_id = ?', [s.system_id]) : null;
+    return IM.describeSetup({ structureTypeId: s.structure_type_id || null, rigIds: JSON.parse(s.rig_ids || '[]'),
+                              systemSecurity: sys ? sys.security_status : null });
+  } catch { return null; }
 }
 
 router.post('/api/me-research-roi', security.apiLimiter, async (req, res) => {
@@ -240,6 +253,7 @@ router.post('/api/me-research-roi', security.apiLimiter, async (req, res) => {
 
     let researchTimeAvailable = false;
     const items = [];
+    const setup = await savedSetup(req);   // your structure and rigs use less material, so change what a level of ME saves
 
     for (const { typeId, me } of bpoByType.values()) {
       if (me >= target) continue; // already at/above target — nothing to research
@@ -259,12 +273,15 @@ router.post('/api/me-research-roi', security.apiLimiter, async (req, res) => {
       );
       if (!mats.length) continue;
 
+      const product = setup ? await dbGet('SELECT group_id FROM items WHERE type_id = ?', [bp.product_id]) : null;
+      const matMult = setup ? IM.modifiersForProduct(setup, product?.group_id).matMult : 1;
+
       // Material cost for ONE run at current ME vs target ME (sell-sourced).
       let costNow = 0, costTarget = 0;
       for (const m of mats) {
         const unit = unitMarketCost(m.material_id, prices);
-        costNow    += unit * qtyPerRunAtME(m.quantity, me);
-        costTarget += unit * qtyPerRunAtME(m.quantity, target);
+        costNow    += unit * qtyPerRunAtME(m.quantity, me, matMult);
+        costTarget += unit * qtyPerRunAtME(m.quantity, target, matMult);
       }
       const savingPerRun = costNow - costTarget;
       if (savingPerRun <= 0 && costNow === 0) continue; // no price data — skip noise

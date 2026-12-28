@@ -3,9 +3,8 @@
 // token refresh, and the 4-hourly market-history poll.
 
 const fetch = require('node-fetch');
-const config = require('./config');
 const logger = require('./logger');
-const { readSsoReply } = require('./eve-sso');
+const { requestSsoToken } = require('./eve-sso');
 const { dbAll, dbGet, dbRun } = require('./db');
 const { encryptToken, decryptToken } = require('./token-crypto');
 const { KEEPSTAR_STRUCTURE_ID, KEEPSTAR_REGION_ID } = require('./hubs');
@@ -73,14 +72,8 @@ async function refreshStructureToken(structureId) {
   if (!row) return null;
 
   const refreshToken = decryptToken(row.enc_refresh_token, row.token_iv, row.token_tag);
-  const authHdr      = 'Basic ' + Buffer.from(`${config.eve.clientId}:${config.eve.clientSecret}`).toString('base64');
 
-  const res  = await fetch('https://login.eveonline.com/v2/oauth/token', {
-    method:  'POST',
-    headers: { 'Authorization': authHdr, 'Content-Type': 'application/x-www-form-urlencoded', 'Host': 'login.eveonline.com' },
-    body:    `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`,
-  });
-  const data = await readSsoReply(res);
+  const { res, data } = await requestSsoToken(fetch, { grant_type: 'refresh_token', refresh_token: refreshToken });
   if (!res.ok || !data.access_token) {
     logger.error(`[KS poll] Token refresh failed (${res.status}):`, data.error_description || data.error);
     return null;

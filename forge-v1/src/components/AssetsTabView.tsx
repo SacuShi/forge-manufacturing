@@ -1,8 +1,8 @@
 import AssetSafetyPanel from './AssetSafetyPanel';
 import { itemIconUrl } from '../utils/icons';
-import { assetRowKey } from '../utils/assetSafety';
+import { treeOrder, type AssetRow } from '../utils/assetTree';
 import { type EsiAsset } from '../types';
-import type { FC, Dispatch, SetStateAction } from 'react';
+import type { FC, Dispatch, SetStateAction, CSSProperties } from 'react';
 
 interface AssetsTabViewProps {
   activeTab: string;
@@ -15,7 +15,7 @@ interface AssetsTabViewProps {
   expandedLocs: Set<number>;
   hideAssetSafety: boolean;
   lastExportIdx: number | null;
-  locationGroups: { locationId: number; items: { name: string; qty: number; typeId: number; locationId: number; isCopy?: boolean; }[]; }[];
+  locationGroups: { locationId: number; items: AssetRow[]; }[];
   locationLabelFor: (id: number) => string | undefined;
   onSelectItem: (typeId: number, name: string) => void;
   rawAssets: EsiAsset[];
@@ -47,15 +47,31 @@ const AssetsTabView: FC<AssetsTabViewProps> = ({ activeTab, assetExportSet, asse
             Click a line to select it · <strong style={{ color: 'var(--color-text-secondary)' }}>Shift+click</strong> to extend the selection · <strong style={{ color: 'var(--color-text-secondary)' }}>Ctrl+click</strong> to add or remove individual lines · then click <strong style={{ color: 'var(--color-accent-primary)' }}>Appraise →</strong> to value them using FORGE's live market data.
           </div>
 
-          <input
-            type="text"
-            value={assetSearch}
-            onChange={(e) => setAssetSearch(e.target.value)}
-            placeholder="Search assets…"
-            className="filter-input"
-            style={{ width: '100%', marginBottom: 8 }}
-            aria-label="Search assets"
-          />
+          {/* Typing filters at once; Search / Enter also opens every location that has a match */}
+          <form
+            style={{ display: 'flex', gap: 6, marginBottom: 8 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (assetSearch.trim()) setExpandedLocs(new Set(locationGroups.map((g) => g.locationId)));
+            }}
+          >
+            <input
+              type="text"
+              value={assetSearch}
+              onChange={(e) => setAssetSearch(e.target.value)}
+              placeholder="Item name, or a type: ships, rigs, boosters…"
+              className="filter-input"
+              style={{ flex: 1, minWidth: 0 }}
+              aria-label="Search assets"
+            />
+            <button
+              type="submit"
+              className="pill-filter"
+              title={'Search by item name, or by type to list everything of that kind:\nships, frigates, cruisers, modules, rigs, ammo, drones, boosters, implants,\nmaterials, minerals, ore, blueprints, skills, commodities, PI, structures…\nAny in-game item group or category name works.'}
+            >
+              Search
+            </button>
+          </form>
           {/* Appraise toolbar — appears when items are selected via Ctrl/Shift+click */}
           {assetExportSet.size > 0 && (
             <div style={{
@@ -150,9 +166,7 @@ const AssetsTabView: FC<AssetsTabViewProps> = ({ activeTab, assetExportSet, asse
             }).map(({ locationId, items }) => {
               const locationLabel = locationLabelFor(locationId);
               const isCollapsed   = !expandedLocs.has(locationId);
-              const sortedItems   = assetSort === 'name'
-                ? [...items].sort((a, b) => a.name.localeCompare(b.name) * assetSortDir)
-                : [...items].sort((a, b) => b.qty - a.qty);
+              const sortedItems   = treeOrder(items, assetSort, assetSortDir);
               const totalItems = items.length;
 
               return (
@@ -195,13 +209,12 @@ const AssetsTabView: FC<AssetsTabViewProps> = ({ activeTab, assetExportSet, asse
                   </button>
 
                   {/* Item rows within this location */}
-                  {!isCollapsed && sortedItems.map(({ name, qty, typeId, isCopy }, i) => {
-                    const itemKey     = assetRowKey(typeId, locationId, isCopy);
+                  {!isCollapsed && sortedItems.map(({ key: itemKey, name, qty, typeId, isCopy, depth, last }, i) => {
                     const isSelected  = assetExportSet.has(itemKey);
                     return (
                       <button
                         type="button"
-                        className="btn-reset"
+                        className={`btn-reset${depth ? ` asset-child${last ? ' last' : ''}` : ''}`}
                         aria-pressed={isSelected}
                         key={itemKey}
                         title="Click to select · Shift+click to range-select · Ctrl+click to add/remove"
@@ -209,7 +222,8 @@ const AssetsTabView: FC<AssetsTabViewProps> = ({ activeTab, assetExportSet, asse
                           display: 'flex',
                           alignItems: 'center',
                           gap: 10,
-                          padding: '6px 12px 6px 28px',
+                          padding: `6px 12px 6px ${28 + depth * 32}px`,
+                          '--indent': `${28 + depth * 32}px`,
                           borderBottom: '0.5px solid var(--color-border-light)',
                           cursor: 'pointer',
                           userSelect: 'none',
@@ -219,7 +233,7 @@ const AssetsTabView: FC<AssetsTabViewProps> = ({ activeTab, assetExportSet, asse
                           boxShadow: isSelected
                             ? 'inset 0 0 0 1px rgba(212, 150, 14, 0.55)'
                             : undefined,
-                        }}
+                        } as CSSProperties}
                         onMouseEnter={e => {
                           if (!isSelected)
                             (e.currentTarget as HTMLElement).style.boxShadow = 'inset 0 0 0 1px rgba(212, 150, 14, 0.55)';

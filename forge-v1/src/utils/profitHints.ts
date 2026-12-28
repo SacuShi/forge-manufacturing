@@ -1,5 +1,9 @@
-// Shared wording for the list figures (Market Opportunities, Your Blueprints): they are a ranking baseline,
-// not the pilot's net profit — True Profit (open an item) adds job costs, fees, tax, ME and hauling.
-export const GROSS_HINT =
-  'Est. Gross — sell price minus raw material cost, before broker fees, sales tax, or job costs. ' +
-  'Blueprints you own use their ME/TE and your skills; others assume ME 0. Open an item for your real net profit.';
+// Shared wording for the list figures (Market Opportunities, blueprint lists): they are the item panel's own.
+export const TRUE_HINT =
+  'True Profit (net) — one run after materials, job fees, broker fee, sales tax, invention and freight, with your ' +
+  'blueprint (ME 0 if you own none), skills, structure, rigs and the implants and decryptor picked on the item panel. ' +
+  '… = still being worked out; — = a price is missing.';
+
+/** What a list shows in place of a figure it does not have yet, or cannot claim; null = show the figure. */
+export const figureGap = (state: 'pending' | 'unpriced' | 'net' | undefined): string | null =>
+  state === 'pending' ? '…' : state === 'unpriced' ? '—' : null;

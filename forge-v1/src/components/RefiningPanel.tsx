@@ -6,6 +6,7 @@
 import { useEffect, useState, type FC } from 'react';
 import { apiGet } from '../api/client';
 import type { RefiningItemResponse } from '../types';
+import CollapseBox from './CollapseBox';
 
 interface Props {
   typeId:       number | null;
@@ -21,21 +22,29 @@ const RefiningPanel: FC<Props> = ({ typeId, token, onOpenSetup, refreshKey = 0 }
   // A non-default saved location picked here; it belongs to the item it was picked for.
   const [pick, setPick] = useState<{ typeId: number | null; name: string | null }>({ typeId: null, name: null });
   const location = pick.typeId === typeId ? pick.name : null;
-  // The answer is kept with the request it answers, so a slow reply for the previous item is never shown for this one.
-  const requestKey = typeId && token ? `${typeId}|${location ?? ''}|${refreshKey}` : null;
-  const [answer, setAnswer] = useState<{ key: string; data: RefiningItemResponse | null } | null>(null);
+  // The refining implant picked here ('' = whatever the refiner has plugged in). It is about the character, so it stays across items.
+  const [implant, setImplant] = useState('');
+  // Closed for every item; kept here so that changing the location does not close the box.
+  const [openFor, setOpenFor] = useState<number | null>(null);
+  // The answer is kept with the item it answers, so a slow reply for the previous item is never shown for this one.
+  const requestKey = typeId && token ? `${typeId}|${location ?? ''}|${implant}|${refreshKey}` : null;
+  const [answer, setAnswer] = useState<{ typeId: number; data: RefiningItemResponse | null } | null>(null);
 
   useEffect(() => {
     if (!requestKey || !typeId || !token) return;
     let cancelled = false;
-    const q = location ? `?location=${encodeURIComponent(location)}` : '';
+    const params = new URLSearchParams();
+    if (location) params.set('location', location);
+    if (implant) params.set('implant', implant);
+    const q = params.size ? `?${params}` : '';
     apiGet<RefiningItemResponse>(`/api/refining/item/${typeId}${q}`, token)
-      .then((r) => { if (!cancelled) setAnswer({ key: requestKey, data: r }); })
-      .catch(() => { if (!cancelled) setAnswer({ key: requestKey, data: null }); });
+      .then((r) => { if (!cancelled) setAnswer({ typeId, data: r }); })
+      .catch(() => { if (!cancelled) setAnswer({ typeId, data: null }); });
     return () => { cancelled = true; };
-  }, [requestKey, typeId, token, location]);
+  }, [requestKey, typeId, token, location, implant]);
 
-  const data = answer && answer.key === requestKey ? answer.data : null;
+  // While a changed location or implant is loading, the same item's previous figures stay up so the box does not blink.
+  const data = requestKey && answer?.typeId === typeId ? answer.data : null;
   const r = data?.reprocessing;
   if (!data?.refinable || !r) return null;
   const basis = r.yield_basis;
@@ -43,23 +52,31 @@ const RefiningPanel: FC<Props> = ({ typeId, token, onOpenSetup, refreshKey = 0 }
   const saved = basis.saved_locations ?? [];
 
   return (
-    <div className="item-section" style={{ margin: '8px 0', border: '1px solid var(--color-border)', borderRadius: 6, padding: 10, fontSize: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <strong style={{ textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: 11 }}>Refining</strong>
-        {saved.length > 1 && (
-          <select
-            className="settings-input" aria-label="Refining location" value={location ?? ''}
-            onChange={(e) => setPick({ typeId, name: e.target.value || null })} style={{ marginLeft: 'auto', maxWidth: 160 }}
-          >
-            <option value="">Default location</option>
-            {saved.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        )}
-      </div>
+    <CollapseBox tone="refining" title="Refining" open={openFor === typeId} onToggle={() => setOpenFor(openFor === typeId ? null : typeId)}
+      summary={known ? `${fmt(r.yield_pct)}% yield` : <span className="collapse-warn">50% default</span>}>
+      {saved.length > 1 && (
+        <select
+          className="settings-input" aria-label="Refining location" value={location ?? ''}
+          onChange={(e) => setPick({ typeId, name: e.target.value || null })} style={{ maxWidth: 160, marginBottom: 6 }}
+        >
+          <option value="">Default location</option>
+          {saved.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      )}
+
+      {!!basis.implant_options?.length && (
+        <select
+          className="settings-input" aria-label="Refining implant" value={implant}
+          onChange={(e) => setImplant(e.target.value)} style={{ display: 'block', maxWidth: 220, marginBottom: 6 }}
+        >
+          <option value="">Implant: the refiner&apos;s own</option>
+          <option value="0">No implant</option>
+          {basis.implant_options.map((o) => <option key={o.id} value={o.id}>{o.name} (+{o.pct}%)</option>)}
+        </select>
+      )}
 
       {known ? (
         <>
-          <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--color-accent-primary)' }}>{fmt(r.yield_pct)}% yield</div>
           <div style={{ color: 'var(--color-text-secondary)', fontSize: 11, marginBottom: 6 }}>
             {basis.facility?.name || basis.facility?.kind === 'npc' ? `${basis.facility?.name || 'NPC station'}` : 'Your structure'}
             {basis.rig_used ? ` · ${basis.rig_used}` : ''}
@@ -68,6 +85,12 @@ const RefiningPanel: FC<Props> = ({ typeId, token, onOpenSetup, refreshKey = 0 }
             {basis.implant_pct ? ` · +${basis.implant_pct}% implant` : ''}
           </div>
           {basis.note && <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 6 }}>{basis.note}</div>}
+          {basis.assumed_facility && (
+            <div style={{ marginBottom: 6 }}>
+              <div style={{ color: 'var(--color-warning)' }}>No refining location is saved, so this assumes a 50% NPC station.</div>
+              <button type="button" className="btn" style={{ marginTop: 6 }} onClick={onOpenSetup}>Open Refining Setup</button>
+            </div>
+          )}
         </>
       ) : (
         <div style={{ marginBottom: 6 }}>
@@ -75,12 +98,12 @@ const RefiningPanel: FC<Props> = ({ typeId, token, onOpenSetup, refreshKey = 0 }
             {basis.message ?? 'No refining yield yet.'}
           </div>
           <button type="button" className="btn" style={{ marginTop: 6 }} onClick={onOpenSetup}>Open Refining Setup</button>
-          <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginTop: 6 }}>Below: the game&apos;s 100% figures, not yours.</div>
+          <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginTop: 6 }}>Below: the 50% figures for a character with no refining skills, not yours.</div>
         </div>
       )}
 
       <div style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginBottom: 4 }}>
-        {known ? 'You get' : 'At 100%, one batch gives'} from {fmt(r.per_batch_of_units, 0)} unit{r.per_batch_of_units === 1 ? '' : 's'}:
+        {known ? 'You get' : 'At 50%, one batch gives'} from {fmt(r.per_batch_of_units, 0)} unit{r.per_batch_of_units === 1 ? '' : 's'}:
       </div>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <tbody>
@@ -94,7 +117,7 @@ const RefiningPanel: FC<Props> = ({ typeId, token, onOpenSetup, refreshKey = 0 }
         </tbody>
       </table>
       {data.advice && <div style={{ marginTop: 6, fontSize: 11, color: 'var(--color-text-secondary)' }}>{data.advice}</div>}
-    </div>
+    </CollapseBox>
   );
 };
 

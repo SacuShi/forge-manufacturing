@@ -6,6 +6,7 @@ const logger = require('../lib/logger');
 const security = require('../forge-security');
 const HP = require('../lib/hub-price');
 const IM = require('../lib/industry-math'); // shared manufacturing mechanics (rigs, ME, EIV, job cost, time)
+const { trueCost, listFigures } = require('./true-cost');     // the item panel's own calculation
 const { loadReactionSetup } = require('../lib/reaction-setup');
 const { dbAll, dbGet, SQL_VARIABLE_LIMIT } = require('../lib/db');
 const { getCached } = require('../lib/cache');
@@ -428,6 +429,28 @@ async function calcAggregateShortfall({ recommendations, assets, hubPrices, jita
     .sort((a, b) => b.shortageISK - a.shortageISK);
 }
 
+// Which jobs to run comes from the allocation above; what each one costs and earns is the item panel's calculation
+// (haulage, invention, implants and build ticks included), so the two screens show the same figures.
+async function withPanelFigures(recommendations, { characterId, bpByType, regionId, materialRegionId, choices }) {
+  const out = [];
+  for (const rec of recommendations) {
+    const bp = bpByType.get(rec.blueprintId);
+    const { status, body } = await trueCost(rec.assignedCharacterId ?? characterId, {
+      ...choices, product_id: rec.productId, me: bp.me, te: bp.te || 0, runs: rec.runs, regionId, materialRegionId,
+    });
+    const f = status === 200 ? listFigures(body) : null;
+    if (!f) { out.push(rec); continue; }   // prices still loading: the plan's own estimate stands (pricesWarm says so)
+    if (f.profit <= 0) continue;           // a loss once everything is counted: not worth a slot
+    out.push({
+      ...rec,
+      materialCost: body.total_material_cost, jobCost: body.mfg_fees.total,
+      estimatedProfit: f.profit, iskPerHour: f.isk_per_hour,
+      buildTimeSec: f.total_seconds, buildTimePerRunSec: Math.round(f.total_seconds / rec.runs),
+    });
+  }
+  return out;
+}
+
 router.post('/api/queue-planner', security.apiLimiter, security.verifyEveToken, async (req, res) => {
   try {
     const characterId = req.characterId;
@@ -563,12 +586,17 @@ router.post('/api/queue-planner', security.apiLimiter, security.verifyEveToken, 
     const totalSalesFeeRate = brokerFeeRate + transactionTaxRate;
 
     // ── Greedy slot allocation ────────────────────────────────────────────────
-    const { recommendations, remainingBudget: _unusedBudget } = runQueuePlannerAllocation({
+    const allocation = runQueuePlannerAllocation({
       candidates, reqsByBp, skillMap, bpByType, setup, implantPct,
       safeHorizon, horizonDays, totalSalesFeeRate,
       effectiveBudget, mfgFreeSlots, reactionFreeSlots, multiCharMode, characters,
       adjustedPrices, sci, reactionSci, facilityTaxDecimal, reactionSetup,
       hubPrices: matHubPrices, jitaPrices: matJitaPrices, hubIsJita: safeMaterialRegionId === 10000002, coldMatCost,
+    });
+    const { implants: pickedImplants, decryptor_type, build_ids } = req.body;
+    const recommendations = await withPanelFigures(allocation.recommendations, {
+      characterId, bpByType, regionId: safeRegionId, materialRegionId: safeMaterialRegionId,
+      choices: { implants: pickedImplants, decryptor_type, build_ids },
     });
 
     // ── Aggregate material shortfall for one combined shopping trip ───────────

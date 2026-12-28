@@ -165,7 +165,7 @@ const HelpTab: FC = () => (
           You only do this again if something changes.</li>
         <li style={S.li}><strong>Pick your hubs</strong> in the strip at the top of a page: where you buy materials and where you sell.</li>
         <li style={S.li}><strong>Click any item</strong> to open its <strong>True Profit</strong> on the right: what you would really
-          make, after materials, job fees, sales fees and haulage.</li>
+          make, after materials, job fees, sales fees, invention and haulage. The lists show the same figure.</li>
       </ol>
     </Section>
 
@@ -201,6 +201,9 @@ const HelpTab: FC = () => (
         <li style={S.li}><strong>Haulage</strong>: tick <em>Haulage Costs</em> and set your rates to include freight in True Profit.
           <em> Materials in</em> is the trip from where you buy to where you build (including anything that has to come from
           Jita). <em>Goods out</em> is the trip from where you build to where you sell.</li>
+        <li style={S.li}><strong>Refining</strong>: up to 5 places you refine (an NPC station, or your Athanor or Tatara with its
+          system and rigs), which one is the default, and which character does the refining. That character&apos;s skills and
+          implant set your yield.</li>
       </ul>
     </Section>
 
@@ -220,6 +223,7 @@ const HelpTab: FC = () => (
 
       <ul style={S.ul}>
         <li style={S.li}><strong>Market Opportunities, My Blueprints, Queue Planner</strong>: buy and sell.</li>
+        <li style={S.li}><strong>PI Colonies</strong>: values your planets at the selling hub you last picked.</li>
         <li style={S.li}><strong>Research ROI, Corp, LP Store</strong>: sell only.</li>
         <li style={S.li}><strong>Appraise, Station Trading, Inter-Hub Arbitrage, PI Planner</strong>: have their own choices on the page.</li>
         <li style={S.li}>C-J6MT only appears if your character can dock there.</li>
@@ -266,23 +270,24 @@ const HelpTab: FC = () => (
     {/* ── Market Opportunities ── */}
     <Section title="Market Opportunities">
       <p style={S.p}>
-        Ranks items you could build, using live prices. It is for finding ideas: the profit is <strong>gross</strong>, with
-        <strong> no sales fees, job fees, invention or haulage taken off</strong>. The True Profit panel is the <strong>net</strong>
-        figure, so it is always lower. Click a row for it.
+        Ranks items you could build, using live prices. Each row shows <strong>True Profit</strong>: the same figure you get
+        when you click it, with materials, job fees, sales fees, invention and haulage taken off. Rows show <em>…</em> while
+        they are being worked out, and <em>—</em> if something has no price.
       </p>
       <ul style={S.ul}>
-        <li style={S.li}><strong>Every component is bought by default.</strong> The list prices an item as if you bought all its
-          materials, components included, at the hub. That is the same assumption True Profit starts from, so the two agree.</li>
-        <li style={S.li}><strong>Rows marked <em>Your BP</em></strong> use your own blueprint&apos;s ME and TE, your skills, structure
-          and rigs. All other rows assume an unresearched blueprint.</li>
+        <li style={S.li}><strong>Blueprints you don&apos;t own</strong> are worked out at ME 0 / TE 0. Rows marked <em>Your BP</em> use
+          your own blueprint&apos;s ME and TE. All rows use your skills, structure and rigs.</li>
+        <li style={S.li}><strong>Sorting</strong> works on the rows loaded so far. Which items load first is chosen on profit before
+          fees, so use <em>Load more</em> or search if you want to look further.</li>
         <li style={S.li}><strong>Rows marked <em>your build choices</em></strong> include components you set to Build yourself
           (see below). Hover the marker to see which ones. Their build time is added to the hours behind ISK/hr.</li>
-        <li style={S.li}><strong>Profit/run</strong>: sale price minus materials, for everything one run makes.</li>
-        <li style={S.li}><strong>Margin %</strong>: profit as a share of the sale price. Higher means more room if prices drop.</li>
-        <li style={S.li}><strong>ISK/hr</strong>: profit for each hour of build time. <em>Usually the best column to sort by.</em></li>
+        <li style={S.li}><strong>True Profit</strong>: what one run really makes you.</li>
+        <li style={S.li}><strong>Margin %</strong>: that profit as a share of the sale price. Higher means more room if prices drop.</li>
+        <li style={S.li}><strong>ISK/hr</strong>: True Profit for each hour of build time. <em>Usually the best column to sort by.</em></li>
         <li style={S.li}><strong>Owned</strong>: whether you have an original (BPO) or a copy (BPC).</li>
         <li style={S.li}>Items nobody builds say where they come from instead (planets, ore, ice, moons, salvage).</li>
         <li style={S.li}>If a material has no price anywhere, no profit is shown. FORGE never treats an unknown cost as free.</li>
+        <li style={S.li}>Signed out, the list shows a rough estimate before fees, tax and job costs, and says so.</li>
       </ul>
 
       <p style={S.p}><strong>Build it or buy it, component by component:</strong></p>
@@ -304,9 +309,21 @@ const HelpTab: FC = () => (
       <p style={S.p}><strong>The True Profit panel</strong> (right-hand side):</p>
       <ul style={S.ul}>
         <li style={S.li}>Takes everything off: materials, job fees, sales fees, invention and haulage.</li>
+        <li style={S.li}><strong>Suggested sell price</strong> sits under True Profit: the cheapest sell order at your selling hub
+          (Jita&apos;s if the hub has none). Hover it to see where it comes from and your break-even price.</li>
         <li style={S.li}>Buys every component unless you ticked <em>build</em> on it; a note says which ones are built, and the
           ISK/hr covers the whole chain&apos;s hours.</li>
         <li style={S.li}>Pick a character in its drop-down to use <em>that</em> character&apos;s skills and fees.</li>
+        <li style={S.li}><strong>Implants</strong>: your plugged-in ones are used unless you pick others or <em>No implants</em>. They
+          change build time only, so they move ISK/hr, not cost. Reactions don&apos;t use them.</li>
+        <li style={S.li}><strong>Decryptor</strong> (invented items): picked in the panel.</li>
+        <li style={S.li}>The character, implants and decryptor you pick here <strong>apply on every page</strong>, so an item shows the
+          same figure wherever you look. They last until you reload.</li>
+        <li style={S.li}><strong>Invention, Materials and Refining</strong> are boxes you open and close. Each shows its key figure
+          while closed.</li>
+        <li style={S.li}><strong>Refining</strong> (items that can be refined): what one batch gives you at your saved location and
+          your refiner&apos;s skills. With nothing saved it assumes a 50% NPC station and says so. You can also try a different
+          refining implant (ore and ice).</li>
         <li style={S.li}><strong>Amber boxes</strong> say when a figure rests on an assumption, such as a material priced at Jita.
           Read them before trusting the number.</li>
       </ul>
@@ -315,12 +332,12 @@ const HelpTab: FC = () => (
     {/* ── Your Blueprints ── */}
     <Section title="My Blueprints">
       <p style={S.p}>
-        Shows every blueprint across all your logged-in characters with live profit calculations.
+        Shows every blueprint across all your logged-in characters with its True Profit.
         Sort by ISK/hr, margin, total profit, ME level, or name.
       </p>
       <p style={S.p}>
-        The figures use each blueprint&apos;s own ME and TE, your skills, structure and rigs, <strong>before job fees and sales
-        fees</strong>. Where you hold several copies, the best one is used. Click a blueprint for your full True Profit.
+        The figures use each blueprint&apos;s own ME and TE, your skills, structure and rigs, with job fees, sales fees,
+        invention and haulage taken off. They match the item panel. Where you hold several copies, the best one is used.
       </p>
       <p style={S.p}><strong>Blueprint icon types:</strong></p>
       <ul style={S.ul}>
@@ -363,7 +380,8 @@ const HelpTab: FC = () => (
         Shows which of your BPOs are worth researching to ME 10. For each blueprint: ISK saved per run once it reaches
         ME 10, and how long the research takes. The saving follows the game's rounding (materials are rounded once per
         job, so it's averaged over a 10-run job; small quantities often only save on bigger jobs). The time uses CCP's
-        research table and your own Metallurgy and Advanced Industry skills.
+        research table and your own Metallurgy and Advanced Industry skills. Savings include your structure and rigs.
+        Research structure time bonuses are not included.
       </p>
       <div style={S.tip}>💡 Material prices come from your <strong>selling</strong> hub. Research job fees aren't included —
         they're small next to the saving on most blueprints.</div>
@@ -376,7 +394,10 @@ const HelpTab: FC = () => (
         Locations are <strong>collapsed by default</strong> — click a location header to expand it and see what's inside.
       </p>
       <ul style={S.ul}>
-        <li style={S.li}><strong>Search</strong> — filters items by name across all locations simultaneously.</li>
+        <li style={S.li}><strong>Search</strong> — type an item name, or a type such as <em>ships</em>, <em>rigs</em>, <em>boosters</em>,
+          <em> minerals</em> or <em>ore</em> to list everything of that kind. Press <kbd style={S.kbd}>Enter</kbd> to open every
+          location with a match. Hover the Search button for the list of types.</li>
+        <li style={S.li}><strong>Fitted ships</strong> — fittings, drones and cargo are shown under their ship, joined by a line.</li>
         <li style={S.li}><strong>Sort pills</strong> — Location sorts groups alphabetically; Quantity sorts groups by
           total items; Item sorts rows within each group by name.</li>
         <li style={S.li}><strong>Blueprint icons</strong> — blueprints appear with their correct icon:
@@ -538,7 +559,8 @@ const HelpTab: FC = () => (
       <ul style={S.ul}>
         <li style={S.li}>It prices materials with the same rules as True Profit: your <strong>buying</strong> hub first, anything it
           can't supply from Jita. Those materials are marked <strong>J</strong> in the shopping list and an amber note says how many
-          you'd have to import. The plan figures don't include freight; open an item's True Profit for the figure with freight.</li>
+          you'd have to import. Each job's profit is its True Profit, and jobs that would lose money are left out.</li>
+        <li style={S.li}>The shopping list buys every component, even ones you set to <em>Build</em>.</li>
         <li style={S.li}>Reaction jobs are timed with your Reactions skill plus your refinery and reactor rigs from One-Time Setup →
           Reactions (Advanced Industry doesn't speed up reactions in game) and priced on the system's reaction cost index. Blueprints locked in Asset Safety are never offered.</li>
       </ul>
@@ -562,7 +584,7 @@ const HelpTab: FC = () => (
           for launching PI goods off the planet. This affects profitability calculations.</li>
         <li style={S.li}>Click any planet to see the list of blueprints (PI schematics) installed and their
           input/output materials.</li>
-        <li style={S.li}><strong>Est. daily value</strong> — each product is valued once, at Jita's sell price, on what is left
+        <li style={S.li}><strong>Est. daily value</strong> — each product is valued once, at your selling hub's sell price (Jita's if the hub has none), on what is left
           after the planet's own factories use it. As in game, factories fed by their own planet run only as fast as that planet supplies
           them (for example 2 Water factories can keep 3 Coolant factories busy two-thirds of the time). A <strong>negative
           line</strong> (<em>short …/day</em>) is an input the planet makes none of: it has to come from another planet or be
@@ -668,7 +690,8 @@ const HelpTab: FC = () => (
     <Section title="AI Advisor — Getting the Most Out of It">
       <p style={S.p}>
         The <strong>Ask F.O.R.G.E. AI</strong> button opens the AI advisor. It has full access to your
-        assets, blueprints, skills, wallet, active jobs, LP balances, and live market prices. It is
+        assets, blueprints, skills, wallet, active jobs, LP balances, and live market prices. It also looks up item sizes,
+        compression, refining yields, what an item is used in, PI recipes and planets, and station trading at any hub. It is
         specifically tuned to answer EVE manufacturing and market questions — nothing else.
       </p>
       <p style={S.p}><strong>Example prompts that work well:</strong></p>
@@ -709,6 +732,8 @@ const HelpTab: FC = () => (
         re-adding your whole roster every time your main logs back in:
       </p>
       <ul style={S.ul}>
+        <li style={S.li}>Up to 30 alts can be remembered. If one can&apos;t be saved, FORGE says why.</li>
+        <li style={S.li}>FORGE logs you out after 20 minutes without activity, and after 1 hour in any case.</li>
         <li style={S.li}>Turn it <strong>on</strong> once, then add characters as normal — from then on, each one
           you add is remembered under your current main character.</li>
         <li style={S.li}>Next time your main logs in, FORGE shows a list of remembered characters and lets you

@@ -140,15 +140,18 @@ async function securityOf(systemId) {
 
 /**
  * The yield for one item for this signed-in character, using their saved refining setup and their refiner character's skills.
- * Never assumes: returns { needs: 'setup' } when no location is saved, { needs: 'skills' } when the refiner's skills aren't known.
+ * Returns { needs: 'setup' } when no location is saved, { needs: 'skills' } when the refiner's skills aren't known.
+ * With assumeNpc (the item panel), no saved location means a 50% NPC station with the refiner's skills, marked assumed_facility.
+ * implant (item panel): a type id from DATA.implants, or 0 for none, replaces whatever the refiner has plugged in.
  * @param {(id:number)=>{skillMap:Object, implants:number[], skillsSource:string}} getSession  getCharacterSession
  * @param {string|number} [facilityName]  pick a saved location by name instead of the default
  */
-async function yieldFor(characterId, item, getSession, facilityName) {
+async function yieldFor(characterId, item, getSession, facilityName, assumeNpc, implant) {
   const setup = await loadSetup(characterId);
-  if (setup.facilities.length === 0) return { needs: 'setup', message: 'No refining location is saved. Set one up under Setup → Refining (where you refine, its rigs, and which character refines).' };
-  let facility = setup.facilities[setup.default_index];
-  if (facilityName) {
+  const assumed = assumeNpc && setup.facilities.length === 0;
+  if (setup.facilities.length === 0 && !assumed) return { needs: 'setup', message: 'No refining location is saved. Set one up under Setup → Refining (where you refine, its rigs, and which character refines).' };
+  let facility = assumed ? { kind: 'npc', name: null, plant_pct: 50 } : setup.facilities[setup.default_index];
+  if (facilityName && !assumed) {
     const found = setup.facilities.find((f) => f.name && f.name.toLowerCase() === String(facilityName).toLowerCase());
     if (!found) return { needs: 'facility', message: `No saved refining location is called "${facilityName}". Saved: ${setup.facilities.map((f) => f.name || f.kind).join(', ')}.`, saved: setup.facilities.map((f) => f.name) };
     facility = found;
@@ -158,8 +161,11 @@ async function yieldFor(characterId, item, getSession, facilityName) {
   if (!session || session.skillsSource === 'none') {
     return { needs: 'skills', message: `FORGE has no skills for ${setup.refiner_name || 'the refiner character'}. Load that character in FORGE (sign in or add them) so their skills can be read.` };
   }
-  const result = refineYield(facility, session, item, await securityOf(facility.system_id));
-  return { ...result, refiner: setup.refiner_name || (setup.refiner_character_id ? `character ${setup.refiner_character_id}` : 'the signed-in character'), saved_locations: setup.facilities.map((f) => f.name || f.kind) };
+  const chosen = implant === 0 || DATA.implants[implant] ? implant : null;   // anything else: the refiner's own
+  const result = refineYield(facility, chosen === null ? session : { ...session, implants: [chosen] }, item, await securityOf(facility.system_id));
+  // Only ore and ice are affected, so scrap offers no choice. The RX number is 80 followed by the bonus (RX-804 = +4%).
+  const options = item.reprocess_skill_id ? Object.entries(DATA.implants).map(([id, pct]) => ({ id: Number(id), name: `RX-80${pct}`, pct })).sort((a, b) => a.pct - b.pct) : [];
+  return { ...result, ...(assumed ? { assumed_facility: true } : {}), implant_options: options, refiner: setup.refiner_name || (setup.refiner_character_id ? `character ${setup.refiner_character_id}` : 'the signed-in character'), saved_locations: setup.facilities.map((f) => f.name || f.kind) };
 }
 
 module.exports = { REFINING_STRUCTURES, REFINING_RIGS, MAX_FACILITIES, cleanFacility, refineYield, loadSetup, saveSetup, yieldFor, classOfSkill };

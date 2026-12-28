@@ -33,6 +33,15 @@ const router = express.Router();
  * The True Profit calculation for one product. Returns { status, body }, plus `own`: the multipliers for the blueprint
  * exactly as sent (a T2 copy you hold keeps its real ME/TE; `body` assumes a freshly invented one).
  */
+/** The panel's figures for a list, only when the product and every material have a price; null = claim nothing. */
+function listFigures(body) {
+  const priced = body.prices_warm && body.sell_price_scope && body.material_sourcing?.lines?.every((l) => l.cost > 0);
+  return priced ? {
+    profit: body.true_profit, margin: body.true_margin,
+    isk_per_hour: body.time.isk_per_hour, total_seconds: body.time.total_seconds,
+  } : null;
+}
+
 async function trueCost(characterId, input) {
     const {
       product_id,
@@ -41,10 +50,9 @@ async function trueCost(characterId, input) {
       runs: runsRaw  = 1,
       regionId       = 10000002,  // sell hub (backward-compat param name)
       materialRegionId = regionId, // source hub — where materials are purchased
-      // v1.17.1 — implant set to apply to the ISK/hr calc. DEFAULT = none.
-      // The client passes the type_ids of the clone/implant set the user explicitly
-      // selected; otherwise True Profit reflects NO implants (honest default).
-      implants: selectedImplants = [],
+      // Implant set for the ISK/hr calc: the type_ids picked on the item panel ([] = none). Left out = what the
+      // pilot has plugged in.
+      implants: selectedImplants,
       // v1.35.0 — invention decryptor + manual probability bonus
       decryptor_type        = 'none',
       // The components the pilot ticked "I build this" on (type ids). Everything else is bought. Only those whose blueprint
@@ -68,8 +76,7 @@ async function trueCost(characterId, input) {
 
     // ── Session: skills + standings ────────────────────────────────────────
     const { skillMap, standings, skillsSource, skillsUpdatedAt } = getCharacterSession(characterId);
-    // Implant set is whatever the client explicitly selected (default none).
-    const implants = Array.isArray(selectedImplants) ? selectedImplants : [];
+    const implants = Array.isArray(selectedImplants) ? selectedImplants : getCharacterSession(characterId).implants;
 
     // ── Industry settings (system, structure, rigs, facility tax) ──────────
     const settings = await dbGet(
@@ -438,7 +445,8 @@ async function trueCost(characterId, input) {
       make_or_buy: makeOrBuy,
       product_id,
       runs,
-      sell_price: sellPrice,
+      sell_price: sellPrice,   // for everything the runs make
+      units: productUnits,
 
       // Box 1 — materials (source hub sell price, ME-adjusted)
       total_material_cost: totalMaterialCost,
@@ -543,6 +551,7 @@ async function trueCost(characterId, input) {
         advanced_industry_level: advIndustryLvl,
         structure_te_bonus_pct:  structureTeBonus,
         time_multiplier:         timeMult,   // blueprint TE × skills (incl. science) × structure × applicable rigs × implant
+        is_reaction:    isReaction,   // manufacturing implants don't touch reactions
         mfg_implant:    mfgImplant   ? { name: mfgImplant.name,   pct: mfgImplant.pct }   : null,
         reproc_implant: reprocImplant ? { name: reprocImplant.name, pct: reprocImplant.pct } : null,
       },
@@ -665,7 +674,7 @@ const MAKE_OR_BUY_LIMIT = 50;
 
 router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, async (req, res) => {
   try {
-    const { items, regionId, materialRegionId } = req.body;
+    const { items, regionId, materialRegionId, implants, decryptor_type } = req.body;
     if (!Array.isArray(items) || items.length === 0 || items.length > MAKE_OR_BUY_LIMIT) {
       return res.status(400).json({ error: `items must be a list of 1 to ${MAKE_OR_BUY_LIMIT}` });
     }
@@ -685,6 +694,7 @@ router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, as
       if (!productId) continue;
       const { status, body, own } = await trueCost(req.characterId, {
         product_id: productId, me: item.me, te: item.te, runs: 1, regionId, materialRegionId, build_ids: buildIds,
+        implants, decryptor_type,
       });
       if (status !== 200) continue;
       if (!body.prices_warm) warm = false;
@@ -694,7 +704,8 @@ router.post('/api/make-or-buy', security.apiLimiter, security.verifyEveToken, as
         helpers   = helpers   || await chainHelpers(own);   // your skills and structure: the same for every row
         yours = chainBase ? wholeChainFactors(own, chainBase, helpers, ownedBuildSet(buildIds, chainBase, own.ownedByBp)) : null;
       }
-      results.push({ product_id: productId, blueprint_id: blueprintId, make_or_buy: body.make_or_buy, yours });
+      results.push({ product_id: productId, blueprint_id: blueprintId, make_or_buy: body.make_or_buy, yours,
+                     figures: listFigures(body) });
     }
     await nameBuilt(results);
     res.json({ results, prices_warm: warm });
@@ -720,3 +731,10 @@ async function nameBuilt(results) {
 
 module.exports = router;
 module.exports.yourFactors = yourFactors;
+module.exports.trueCost = trueCost;
+module.exports.listFigures = listFigures;
+module.exports.panelFigures = async (characterId, input) => {
+  const { status, body } = await trueCost(characterId, input);
+  const f = status === 200 ? listFigures(body) : null;
+  return f && { ...f, material_cost: body.total_material_cost };
+};

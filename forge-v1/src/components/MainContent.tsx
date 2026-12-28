@@ -38,8 +38,11 @@
  *                 margin and how quickly a job completes.
  */
 
+import { MARKETS } from '../data/markets';
 import { useState, useMemo, useEffect, type FC, type ReactNode } from 'react';
-import { findAssetSafetyItemIds, ASSET_SAFETY_LOCATION_ID, ASSET_SAFETY_WRAP_TYPE_ID, assetRowKey } from '../utils/assetSafety';
+import { buildAssetRows, treeOrder } from '../utils/assetTree';
+import { useItemTypes } from '../hooks/useItemTypes';
+import { findAssetSafetyItemIds, ASSET_SAFETY_LOCATION_ID, ASSET_SAFETY_WRAP_TYPE_ID } from '../utils/assetSafety';
 import { activityLabel } from '../utils/jobs';
 import { useYourBpProfits } from '../hooks/useYourFigures';
 import { bestFirst, bestMeByType } from '../utils/blueprintChoice';
@@ -58,21 +61,12 @@ import type {
   InterHubArbRow,
   BlueprintProfit,
 } from '../types';
-import CorpTab      from './CorpTab';
-import ResearchTab  from './ResearchTab';
-import PiTab           from './PiTab';
-import PiPlannerTab    from './PiPlannerTab';
-import QueuePlannerTab from './QueuePlannerTab';
-import TradingTab      from './TradingTab';
-import InterHubTab     from './InterHubTab';
-import LPStoreTab      from './LPStoreTab';
 import {
   IconMarket, IconBlueprint, IconResearch, IconAssets, IconJobs,
   IconQueue, IconPI, IconPIPlanner, IconCorp, IconTrading, IconInterhub, IconLPStore, IconHelp,
   IconAppraise, IconSetup,
 } from './NavIcons';
-import HelpTab from './HelpTab';
-import AppraisalTab from './AppraisalTab';
+import { AppraisalTab, CorpTab, HelpTab, InterHubTab, LPStoreTab, PiPlannerTab, PiTab, QueuePlannerTab, ResearchTab, TradingTab } from './lazyTabs';
 import { useLocationNames } from '../hooks/useLocationNames';
 import JobsTabView from './JobsTabView';
 import AssetsTabView from './AssetsTabView';
@@ -269,6 +263,7 @@ const MainContent: FC<MainContentProps> = ({
   // v1.33.0 — "Can Build Now" filter: owned materials + wallet ISK cover the shortfall
   const [bpBuildableOnly, setBpBuildableOnly] = useState(false);
   const [assetSearch,      setAssetSearch]      = useState('');
+  const itemTypes = useItemTypes(activeTab === 'assets');
   // Items locked in Asset Safety are hidden by default (they can't be used); the pill shows them.
   const [hideAssetSafety,  setHideAssetSafety]  = useState(true);
   const [assetSort,        setAssetSort]        = useState<'qty' | 'name' | 'location'>('location');
@@ -367,8 +362,11 @@ const MainContent: FC<MainContentProps> = ({
     list.sort((a, b) => {
       // Coerce null/undefined (e.g. un-enriched avgDailyVolume) to -Infinity so
       // those rows always sink to the bottom regardless of sort direction.
-      const aRaw = a[sortField as keyof MarketItem] as number | null | undefined;
-      const bRaw = b[sortField as keyof MarketItem] as number | null | undefined;
+      // Rows whose net figures aren't in yet (or can't be worked out) don't compete on the estimate behind them.
+      const value = (i: MarketItem) => (i.figureState && i.figureState !== 'net' && ['profitPerRun', 'margin', 'iskPerHour'].includes(sortField)
+        ? null : i[sortField as keyof MarketItem] as number | null | undefined);
+      const aRaw = value(a);
+      const bRaw = value(b);
       const aVal = aRaw == null ? -Infinity : aRaw;
       const bVal = bRaw == null ? -Infinity : bRaw;
       return sortDirection === 'asc' ? aVal - bVal : bVal - aVal;
@@ -420,6 +418,7 @@ const MainContent: FC<MainContentProps> = ({
     const dir = bpSortDir === 'asc' ? 1 : -1;
     const metric = (typeId: number): number | null => {
       const p = bpProfits[typeId];
+      if (p?.figureState && p.figureState !== 'net') return null;
       if (!p) return null;
       return bpSort === 'margin' ? p.margin
            : bpSort === 'profit' ? p.profit
@@ -447,53 +446,10 @@ const MainContent: FC<MainContentProps> = ({
   // Items in Asset Safety wraps (kept out of every calculation; shown only when the pill is off).
   const safetyIds = useMemo(() => findAssetSafetyItemIds(rawAssets), [rawAssets]);
 
-  const assetGroups = useMemo(() => {
-    // Map each item_id → its direct location_id so we can walk the parent chain.
-    // Items inside ships/containers have location_id = the ship/container's item_id.
-    // We walk up until we reach an ID that is NOT another asset's item_id —
-    // that will be the actual station or structure.
-    const itemToLocation = new Map<number, number>();
-    rawAssets.forEach((a) => itemToLocation.set(a.item_id, a.location_id));
-
-    function resolveStation(locationId: number): number {
-      const visited = new Set<number>();
-      let cur = locationId;
-      while (itemToLocation.has(cur) && !visited.has(cur)) {
-        visited.add(cur);
-        cur = itemToLocation.get(cur)!;
-      }
-      return cur;
-    }
-
-    const g = new Map<string, { name: string; qty: number; typeId: number; locationId: number; isCopy: boolean }>();
-    rawAssets.forEach((a) => {
-      // A blueprint COPY is a different thing from the original (BPO): contract-only, no market price.
-      const isCopy     = !!a.is_blueprint_copy;
-      const baseName   = itemNames.get(a.type_id) ?? `Item #${a.type_id}`;
-      const name       = isCopy ? `${baseName} (Copy)` : baseName;
-      // The wrap container itself is just the box: only what is inside it is listed.
-      if (a.type_id === ASSET_SAFETY_WRAP_TYPE_ID) return;
-      const inSafety   = safetyIds.has(a.item_id);
-      if (inSafety && hideAssetSafety) return;                  // the pill: view assets WITHOUT Asset Safety
-      let locationId   = resolveStation(a.location_id);
-      // Skip items whose resolved location is 0 (no real location data)
-      if (!locationId) return;
-      // Asset Safety items are grouped apart from the same station's usable items (negative id = "locked in a wrap
-      // at |id|"; -2004 = not yet delivered anywhere), so they can never be mistaken for, or merged with, usable stock.
-      if (inSafety) locationId = -locationId;
-      const key  = assetRowKey(a.type_id, locationId, isCopy);
-      const prev = g.get(key);
-      if (prev) {
-        prev.qty += a.quantity;
-      } else {
-        g.set(key, { name, qty: a.quantity, typeId: a.type_id, locationId, isCopy });
-      }
-    });
-    return Array.from(g.values())
-      .filter(({ name }) =>
-        !assetSearch || name.toLowerCase().includes(assetSearch.toLowerCase())
-      );
-  }, [rawAssets, itemNames, assetSearch, safetyIds, hideAssetSafety]);
+  const assetGroups = useMemo(
+    () => buildAssetRows({ assets: rawAssets, itemNames, itemTypes, safetyIds, hideSafety: hideAssetSafety, search: assetSearch }),
+    [rawAssets, itemNames, itemTypes, safetyIds, hideAssetSafety, assetSearch],
+  );
 
   const assetLocationIds = useMemo(
     () => [...new Set(assetGroups.map((g) => Math.abs(g.locationId)).filter((id) => id !== ASSET_SAFETY_LOCATION_ID))],
@@ -557,7 +513,7 @@ const MainContent: FC<MainContentProps> = ({
   const assetItemMap = useMemo(() => {
     const map = new Map<string, { name: string; qty: number; typeId: number; isCopy: boolean }>();
     for (const item of assetGroups) {
-      map.set(assetRowKey(item.typeId, item.locationId, item.isCopy), { name: item.name, qty: item.qty, typeId: item.typeId, isCopy: item.isCopy });
+      map.set(item.key, { name: item.name, qty: item.qty, typeId: item.typeId, isCopy: item.isCopy });
     }
     return map;
   }, [assetGroups]);
@@ -578,12 +534,7 @@ const MainContent: FC<MainContentProps> = ({
     });
     for (const { locationId, items } of sorted) {
       if (!expandedLocs.has(locationId)) continue;
-      const sortedItems = assetSort === 'name'
-        ? [...items].sort((a, b) => a.name.localeCompare(b.name) * assetSortDir)
-        : [...items].sort((a, b) => b.qty - a.qty);
-      for (const item of sortedItems) {
-        keys.push(assetRowKey(item.typeId, locationId, item.isCopy));
-      }
+      for (const item of treeOrder(items, assetSort, assetSortDir)) keys.push(item.key);
     }
     return keys;
     // locationLabelFor is rebuilt every render; locationNames is the input it reads, so key on that instead.
@@ -647,6 +598,8 @@ const MainContent: FC<MainContentProps> = ({
       {/* v1.11.0 — ME Research ROI tab */}
       {activeTab === 'research' && (
         <ResearchTab
+          token={token}
+          settingsVersion={settingsVersion}
           skills={researchSkills}
           blueprints={blueprints}
           regionId={regionId}
@@ -670,7 +623,7 @@ const MainContent: FC<MainContentProps> = ({
 
       {/* v1.25.0 — PI Colonies tab */}
       {activeTab === 'pi' && (
-        <PiTab piCharacters={piCharacters} />
+        <PiTab piCharacters={piCharacters} regionId={regionId} hubName={MARKETS.find((m) => m.id === regionId)?.name ?? 'Jita'} />
       )}
 
       {/* PI Planner — recommends system/planet layout for a target PI chain */}

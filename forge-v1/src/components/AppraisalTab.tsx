@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, type FC } from 'react';
 import { itemIconUrl } from '../utils/icons';
 import { formatISK } from '../utils/format';
 import ForgeWait from './ForgeWait';
+import { MARKETS } from '../data/markets';
 import { useLatestRequest } from '../hooks/useLatestRequest';
 
 interface AppraisalInput {
@@ -30,14 +31,8 @@ interface AppraisalResponse {
   hubName: string;
 }
 
-const HUBS = [
-  { regionId: 10000002, label: 'Jita' },
-  { regionId: 10000043, label: 'Amarr' },
-  { regionId: 10000032, label: 'Dodixie' },
-  { regionId: 10000042, label: 'Hek' },
-  { regionId: 10000030, label: 'Rens' },
-  { regionId: 10099000, label: 'C-J6MT' },
-];
+// Every market except Syndicate, which has no appraisal
+const HUBS = MARKETS.filter((m) => m.id !== 10000041).map((m) => ({ regionId: m.id, label: m.name }));
 
 const PCT_OPTIONS = [80, 85, 90, 95, 100];
 

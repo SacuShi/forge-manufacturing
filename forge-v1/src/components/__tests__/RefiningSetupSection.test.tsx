@@ -77,19 +77,31 @@ describe('RefiningPanel', () => {
     apiGet.mockResolvedValue(item({}));
     render(<RefiningPanel typeId={1230} token="t" onOpenSetup={() => {}} />);
     expect(await screen.findByText('84.2% yield')).toBeTruthy();
+    expect(screen.queryByText('Tritanium')).toBeNull();                                                       // starts closed
+    fireEvent.click(screen.getByRole('button', { name: /Refining/ }));
     expect(screen.getByText(/skills of Miner Alt/)).toBeTruthy();
     expect(screen.getByText('Tritanium')).toBeTruthy();
   });
 
-  it('with no setup shows no yield, labels the figures as 100%, and offers the setup page', async () => {
+  it('with no setup shows no yield, labels the figures as the 50% default, and offers the setup page', async () => {
     const open = vi.fn();
-    apiGet.mockResolvedValue(item({ yield_pct: null, quantities_are_at_100_percent_only: true, yield_basis: { source: 'unknown', needs: 'setup', message: 'No refining location is saved.' } }));
+    apiGet.mockResolvedValue(item({ yield_pct: null, quantities_are_at_default_50_percent: true, yield_basis: { source: 'unknown', needs: 'setup', message: 'No refining location is saved.' } }));
     render(<RefiningPanel typeId={1230} token="t" onOpenSetup={open} />);
-    expect(await screen.findByText('No refining location is saved.')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /Refining/ }));
+    expect(screen.getByText('No refining location is saved.')).toBeTruthy();
     expect(screen.queryByText(/% yield/)).toBeNull();
-    expect(screen.getByText(/100% figures, not yours/)).toBeTruthy();
+    expect(screen.getByText(/50% figures for a character with no refining skills, not yours/)).toBeTruthy();
     fireEvent.click(screen.getByText('Open Refining Setup'));
     expect(open).toHaveBeenCalled();
+  });
+
+  it('asks again with the implant picked in the box', async () => {
+    apiGet.mockResolvedValue(item({ yield_basis: { source: 'x', implant_options: [{ id: 27174, name: 'RX-804', pct: 4 }] } }));
+    render(<RefiningPanel typeId={1230} token="t" onOpenSetup={() => {}} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Refining/ }));
+    fireEvent.change(screen.getByLabelText('Refining implant'), { target: { value: '27174' } });
+    await waitFor(() => expect(apiGet).toHaveBeenLastCalledWith('/api/refining/item/1230?implant=27174', 't'));
+    expect(screen.getByLabelText('Refining implant')).toBeTruthy();   // stays up while loading
   });
 
   it('renders nothing for an item that cannot be refined', async () => {

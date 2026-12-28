@@ -18,5 +18,9 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // lazyTab wraps a component, so its exports are components
+      'react-refresh/only-export-components': ['error', { allowConstantExport: true, extraHOCs: ['lazyTab'] }],
+    },
   },
 ])

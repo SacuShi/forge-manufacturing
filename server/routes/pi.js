@@ -7,7 +7,8 @@ const security = require('../forge-security');
 const { dbAll, SQL_VARIABLE_LIMIT } = require('../lib/db');
 const { esiFetch } = require('../lib/esi');
 const { getCached } = require('../lib/cache');
-const { ensureJitaPrices } = require('../lib/market-cache');
+const { VALID_REGIONS } = require('../lib/hubs');
+const { ensureJitaPrices, getHubPrices, kickRegionWarm } = require('../lib/market-cache');
 const { normalisePins, pinSchematicId, planetDisplayName, rankPiRecipes } = require('../lib/pi-colony');
 
 const router = express.Router();
@@ -233,8 +234,22 @@ async function resolvePiProductNames({ allPiTypeIds }) {
   return productNames;
 }
 
-// PI commodities are primarily traded in Jita — use The Forge (10000002) as baseline.
-// `jita` is the Jita price map from ensureJitaPrices() (null when unavailable).
+/** The selling hub picked on screen (Jita if none or unknown). */
+function piRegion(req) {
+  const id = parseInt(req.query.regionId, 10);
+  return VALID_REGIONS.includes(id) ? id : 10000002;
+}
+
+/** That hub's prices, with Jita's for what it doesn't stock; null while they are still loading. */
+async function piPriceMap(regionId) {
+  const jita = await ensureJitaPrices();
+  if (regionId === 10000002) return jita;
+  const hub = getHubPrices(regionId);
+  if (!hub) kickRegionWarm(regionId);
+  return hub;
+}
+
+// `jita` here is the selected hub's price map from piPriceMap() (null when unavailable).
 function resolvePiPrices({ allPiTypeIds, jita }) {
   jita = jita || {};
   const prices = {};
@@ -301,7 +316,9 @@ router.get('/api/pi/colonies', security.apiLimiter, security.verifyEveToken, asy
     const eveToken    = (req.headers.authorization || '').slice(7);
 
     // Serve from the 10-minute detail cache when available (avoids ESI round-trips).
-    const hit = piDetailCache.get(characterId);
+    const regionId = piRegion(req);
+    const detailKey = `${characterId}:${regionId}`;
+    const hit = piDetailCache.get(detailKey);
     if (hit && (Date.now() - hit.fetchedAt) < 600_000) return res.json(hit.data);
 
     const { planets, sessionBlueprints } = await fetchPiPlanetList({ characterId, eveToken });
@@ -312,7 +329,7 @@ router.get('/api/pi/colonies', security.apiLimiter, security.verifyEveToken, asy
 
     // Jita prices load alongside the colony layouts. Just after a restart the price cache can still be empty; this
     // fetches it rather than returning every product as "no price". null = prices really unavailable right now.
-    const jitaPromise = ensureJitaPrices().catch(err => {
+    const jitaPromise = piPriceMap(regionId).catch(err => {
       logger.warn('PI colonies: Jita prices unavailable —', err.message);
       return null;
     });
@@ -345,7 +362,7 @@ router.get('/api/pi/colonies', security.apiLimiter, security.verifyEveToken, asy
       if (piDetailCache.size >= 200) {
         piDetailCache.delete(piDetailCache.keys().next().value);
       }
-      piDetailCache.set(characterId, { data, fetchedAt: Date.now() });
+      piDetailCache.set(detailKey, { data, fetchedAt: Date.now() });
     }
     logger.info(`🌍 PI loaded for ${characterId}: ${colonies.length} planets, ${Object.keys(bpCrossRef).length} PI materials in owned BPs`);
     res.json(data);
@@ -375,7 +392,8 @@ router.get('/api/pi/market', security.apiLimiter, security.verifyEveToken, async
     const pocoTaxRate = Number.isFinite(parsedTaxRate) ? Math.min(Math.max(parsedTaxRate, 0), 1) : 0.10;
 
     // Cache key includes the tax rate so different rates don't collide.
-    const cacheKey = `${characterId}:${pocoTaxRate}`;
+    const regionId = piRegion(req);
+    const cacheKey = `${characterId}:${pocoTaxRate}:${regionId}`;
 
     // Return cached result if still fresh (5-minute TTL matches Jita price cadence).
     const cached = piMarketCache.get(cacheKey);
@@ -388,7 +406,7 @@ router.get('/api/pi/market', security.apiLimiter, security.verifyEveToken, async
     // what the inputs are worth (Jita sell — the price to buy them, or what you give up by not selling your own),
     // minus export tax on the output and import tax on the inputs.
     // Jita price map { [typeId]: { sell, buy } }, loaded if the cache is still empty (e.g. just after a restart).
-    const jitaMap = await ensureJitaPrices().catch(err => {
+    const jitaMap = await piPriceMap(regionId).catch(err => {
       logger.warn('PI market: Jita prices unavailable —', err.message);
       return null;
     });

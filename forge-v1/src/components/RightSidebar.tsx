@@ -28,7 +28,7 @@ import InterHubTradeView from './InterHubTradeView';
 import ItemMaterialsSection from './ItemMaterialsSection';
 import TrueProfitPanel from './TrueProfitPanel';
 import { apiPost } from '../api/client';
-import { formatISKDisplay as formatISK } from '../utils/format';
+import { formatISKDisplay as formatISK, plainDescription } from '../utils/format';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -82,8 +82,8 @@ interface RightSidebarProps {
   activeImplants:       number[];
   /** v1.32.0 — jump clones (each may have mfg implants; drives the clone selector options) */
   jumpClones:           JumpClone[];
-  selectedImplants:     number[];
-  onImplantsChange:     (implants: number[]) => void;
+  selectedImplants:     number[] | null;
+  onImplantsChange:     (implants: number[] | null) => void;
   // v1.35.0 — invention decryptor + manual probability bonus
   inventionDecryptorType:      string | null;
   onInventionDecryptorChange:  (type: string | null) => void;
@@ -623,6 +623,12 @@ const RightSidebar: FC<RightSidebarProps> = ({
         )}
 
         {!interHubContext && refiningSlot}
+
+        {!interHubContext && !detailLoading && apiDetail?.description && (
+          <div className="description-text">
+            {plainDescription(apiDetail.description)}
+          </div>
+        )}
 
         {/* ── True Profit — 4-box breakdown ──────────────────────────────── */}
         <TrueProfitPanel activeImplants={activeImplants} altCharacters={altCharacters} apiDetail={apiDetail} blueprintME={blueprintME} commitRuns={commitRuns} displayName={displayName} displayRuns={displayRuns} effectiveTrueCostError={effectiveTrueCostError} feeCharacterId={feeCharacterId} feeCharacterName={feeCharacterName} handleRunsChange={handleRunsChange} interHubContext={interHubContext} isBlueprintClick={isBlueprintClick} itemNames={itemNames} jumpClones={jumpClones} materialMarketName={materialMarketName} onFeeCharacterChange={onFeeCharacterChange} onImplantsChange={onImplantsChange} onOpenSettings={onOpenSettings} primaryCharacterName={primaryCharacterName} runsInputVal={runsInputVal} selectedImplants={selectedImplants} selectedLiquidityRisk={selectedLiquidityRisk} selectedMarket={selectedMarket} selectedTypeId={selectedTypeId} selectedVolume={selectedVolume} selectedVolumeSource={selectedVolumeSource} trueCostData={trueCostData} trueCostError={trueCostError} trueCostLoading={trueCostLoading} />

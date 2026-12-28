@@ -51,6 +51,7 @@ import type {
   RememberedCharacter,
 } from '../types';
 import { esiFetchAll, esiGet, esiErrorStatus, apiGet, apiPost } from '../api/client';
+import { endSessions } from '../api/tokenKeeper';
 import { splitAssetSafety, isInAssetSafety } from '../utils/assetSafety';
 import { SLOT_HOLDING_STATUSES, jobTimeRemaining } from '../utils/jobs';
 
@@ -104,7 +105,10 @@ const REMEMBER_ADD_KEY     = 'forge_remember_this_add';
 // the same key instead of a duplicated string literal.
 export const REMEMBER_PROMPT_SHOWN_KEY = 'forge_remember_prompt_shown';
 
-const ABSOLUTE_TIMEOUT_MS   = 20 * 60 * 1000; // 20 min: the lifetime of an EVE access token
+const INACTIVITY_TIMEOUT_MS = 20 * 60 * 1000; // 20 min
+const ABSOLUTE_TIMEOUT_MS   = 60 * 60 * 1000; // 1 hour; api/tokenKeeper renews the 20-minute EVE token meanwhile
+
+const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'] as const;
 
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -253,6 +257,52 @@ async function resolveTypeNames(typeIds: number[]): Promise<Map<number, string>>
   return map;
 }
 
+type SkillsReply = { skills: Array<{ skill_id: number; active_skill_level: number }>; total_sp: number };
+
+/** Marks a request as handled, so one that fails before it is awaited is not reported as unhandled. */
+function started<T>(p: Promise<T>): Promise<T> {
+  p.catch(() => {});
+  return p;
+}
+
+async function fetchStandings(cid: number, acc: string): Promise<EsiStanding[]> {
+  const get = () => esiGet<EsiStanding[]>(`/characters/${cid}/standings/`, acc);
+  try {
+    return await get();
+  } catch (e) {
+    if (esiErrorStatus(e) === 403) throw e;
+    // One retry: a rate limit or ESI blip during the login burst should not cost the standings.
+    await new Promise((r) => setTimeout(r, STANDINGS_RETRY_MS));
+    return get();
+  }
+}
+
+function toStandings(raw: EsiStanding[]): StandingsData {
+  const data: StandingsData = { factions: {}, corps: {} };
+  for (const s of raw) {
+    if (s.from_type === 'faction')  data.factions[s.from_id] = s.standing;
+    if (s.from_type === 'npc_corp') data.corps[s.from_id]    = s.standing;
+  }
+  return data;
+}
+
+/** The ESI data every character needs, all requested at once (shared by the primary and alt loaders). */
+function fetchCharacterEsi(cid: number, acc: string) {
+  const blueprints = started(esiFetchAll<EsiBlueprint>(`/characters/${cid}/blueprints/`, acc));
+  // Fire-and-forget: warm the bp/bpc icon cache as soon as the blueprints are known, rather than at the end of login.
+  blueprints.then((b) => { if (b.length > 0) apiPost('/api/warm-blueprint-icons', { blueprints: b }, acc).catch(() => {}); }, () => {});
+  return {
+    blueprints,
+    info:      started(esiGet<EsiCharacter>(`/characters/${cid}/`, acc)),
+    assets:    started(esiFetchAll<EsiAsset>(`/characters/${cid}/assets/`, acc)),
+    wallet:    started(esiGet<number>(`/characters/${cid}/wallet/`, acc)),
+    jobs:      started(esiGet<EsiJob[]>(`/characters/${cid}/industry/jobs/?include_completed=true`, acc).then(toActiveJobs)),
+    skills:    started(esiGet<SkillsReply>(`/characters/${cid}/skills/`, acc)),
+    standings: started(fetchStandings(cid, acc)),
+    implants:  started(esiGet<number[]>(`/characters/${cid}/implants/`, acc)),
+  };
+}
+
 // ── Hook ─────────────────────────────────────────────────────────────────────
 
 export function useAuth(): AuthState & {
@@ -305,9 +355,17 @@ export function useAuth(): AuthState & {
    * removal doesn't write stale data back into state.
    */
   const altCancelledRef    = useRef<Set<number>>(new Set());
+  const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const absoluteTimerRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Session timeout ───────────────────────────────────────────────────────
+
+  const resetInactivityTimer = useCallback(() => {
+    if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+    inactivityTimerRef.current = setTimeout(() => {
+      window.dispatchEvent(new Event('forge:session-expired'));
+    }, INACTIVITY_TIMEOUT_MS);
+  }, []);
 
   useEffect(() => {
     if (status !== 'authed') return;
@@ -327,10 +385,15 @@ export function useAuth(): AuthState & {
       window.dispatchEvent(new Event('forge:session-expired'));
     }, remaining);
 
+    resetInactivityTimer();
+    ACTIVITY_EVENTS.forEach(e => window.addEventListener(e, resetInactivityTimer, { passive: true }));
+
     return () => {
-      if (absoluteTimerRef.current) clearTimeout(absoluteTimerRef.current);
+      if (absoluteTimerRef.current)   clearTimeout(absoluteTimerRef.current);
+      if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+      ACTIVITY_EVENTS.forEach(e => window.removeEventListener(e, resetInactivityTimer));
     };
-  }, [status]);
+  }, [status, resetInactivityTimer]);
 
   // ── loadCharacterData ──────────────────────────────────────────────────────
 
@@ -348,16 +411,29 @@ export function useAuth(): AuthState & {
       // ── 1. Decode JWT → characterId ──────────────────────────────────────
       const cid = characterIdFromJwt(acc);
 
+      // Everything is requested at once; the steps below only read the replies, in a fixed order for the log.
+      const esi = fetchCharacterEsi(cid, acc);
+      type Planet = {
+        planet_id: number; planet_type: string; upgrade_level: number;
+        num_pins: number; solar_system_id: number; last_update: string;
+      };
+      const planetsReq = started(esiGet<Planet[]>(`/characters/${cid}/planets/`, acc));
+      const clonesReq  = started(esiGet<{
+        jump_clones: Array<{ jump_clone_id: number; location_id: number; location_type: string; implants: number[] }>;
+      }>(`/characters/${cid}/clones/`, acc));
+      const lpReq = started(fetch('/api/lp-balance', { headers: { Authorization: `Bearer ${acc}` } }));
+      const ksReq = started(fetch('/api/can-dock-keepstar', { headers: { Authorization: `Bearer ${acc}` } }));
+
       // ── 2. Character info ─────────────────────────────────────────────────
       setLoadStep('Loading character…');
-      const charInfo = await esiGet<EsiCharacter>(`/characters/${cid}/`, acc);
+      const charInfo = await esi.info;
       addLog('Character', 'ok', charInfo.name);
 
       // ── 3. Assets ─────────────────────────────────────────────────────────
       setLoadStep('Scanning asset hold…');
       let aData: EsiAsset[] = [];
       try {
-        aData = await esiFetchAll<EsiAsset>(`/characters/${cid}/assets/`, acc);
+        aData = await esi.assets;
         setAssets(aData);
         addLog('Assets', aData.length > 0 ? 'ok' : 'warn',
           `${aData.length} stacks${aData.length === 0 ? ' — check scopes or corp hangar' : ''}`);
@@ -369,14 +445,10 @@ export function useAuth(): AuthState & {
       setLoadStep('Cataloguing blueprints…');
       let bData: EsiBlueprint[] = [];
       try {
-        bData = await esiFetchAll<EsiBlueprint>(`/characters/${cid}/blueprints/`, acc);
+        bData = await esi.blueprints;
         setBlueprints(bData);
         addLog('Blueprints', bData.length > 0 ? 'ok' : 'warn',
           `${bData.length} blueprints${bData.length === 0 ? ' — check scopes or corp hangar' : ''}`);
-        // Fire-and-forget: start warming bp/bpc icon cache now, at step 4, instead of
-        // waiting for the full session-data POST at the end of login. Gives the warm
-        // job the maximum head start before the user can reach the Blueprints tab.
-        apiPost('/api/warm-blueprint-icons', { blueprints: bData }, acc).catch(() => {});
       } catch (e) {
         addLog('Blueprints', 'err', (e as Error).message);
       }
@@ -385,7 +457,7 @@ export function useAuth(): AuthState & {
       setLoadStep('Reading wallet…');
       let wallet = 0;
       try {
-        wallet = await esiGet<number>(`/characters/${cid}/wallet/`, acc);
+        wallet = await esi.wallet;
         addLog('Wallet', 'ok', `${(wallet / 1e9).toFixed(2)}B ISK`);
       } catch (e) {
         addLog('Wallet', 'err', (e as Error).message);
@@ -395,10 +467,7 @@ export function useAuth(): AuthState & {
       setLoadStep('Checking industry jobs…');
       let activeJobs: ActiveJob[] = [];
       try {
-        const allJobs       = await esiGet<EsiJob[]>(
-          `/characters/${cid}/industry/jobs/?include_completed=true`, acc
-        );
-        activeJobs = await toActiveJobs(allJobs);
+        activeJobs = await esi.jobs;
         addLog('Industry Jobs', 'ok', `${activeJobs.length} active`);
       } catch (e) {
         addLog('Industry Jobs', 'err', (e as Error).message);
@@ -409,11 +478,7 @@ export function useAuth(): AuthState & {
       let skillData: Array<{ skill_id: number; active_skill_level: number }> = [];
       let totalSp = 0;
       try {
-        const skillsResponse = await esiGet<{
-          skills:      Array<{ skill_id: number; active_skill_level: number }>;
-          total_sp:    number;
-          unallocated_sp?: number;
-        }>(`/characters/${cid}/skills/`, acc);
+        const skillsResponse = await esi.skills;
         skillData = skillsResponse.skills ?? [];
         totalSp   = skillsResponse.total_sp ?? 0;
         setSkills(skillData);
@@ -427,16 +492,9 @@ export function useAuth(): AuthState & {
       // and number of pins (structures). Used by the AI to reason about PI capacity.
       // Gracefully degrades — a missing scope or ESI error just leaves planetData empty.
       setLoadStep('Loading PI colonies…');
-      let planetData: Array<{
-        planet_id:      number;
-        planet_type:    string;
-        upgrade_level:  number;
-        num_pins:       number;
-        solar_system_id: number;
-        last_update:    string;
-      }> = [];
+      let planetData: Planet[] = [];
       try {
-        planetData = await esiGet<typeof planetData>(`/characters/${cid}/planets/`, acc);
+        planetData = await planetsReq;
         addLog('PI Colonies', 'ok', `${planetData.length} planet${planetData.length !== 1 ? 's' : ''}`);
       } catch (e) {
         // 403 = scope not yet granted (old session); other errors = ESI issue
@@ -445,23 +503,11 @@ export function useAuth(): AuthState & {
 
       // ── 9. Character standings (for broker fee accuracy) ──────────────────
       setLoadStep('Loading standings…');
-      const standingsData: StandingsData = { factions: {}, corps: {} };
+      let standingsData: StandingsData = { factions: {}, corps: {} };
       let standingsScopeGranted        = false;
-      const fetchStandings = () => esiGet<EsiStanding[]>(`/characters/${cid}/standings/`, acc);
       try {
-        let rawStandings: EsiStanding[];
-        try {
-          rawStandings = await fetchStandings();
-        } catch (e) {
-          if (esiErrorStatus(e) === 403) throw e;
-          // One retry: a rate limit or ESI blip during the login burst should not cost the standings.
-          await new Promise((r) => setTimeout(r, STANDINGS_RETRY_MS));
-          rawStandings = await fetchStandings();
-        }
-        for (const s of rawStandings) {
-          if (s.from_type === 'faction')  standingsData.factions[s.from_id] = s.standing;
-          if (s.from_type === 'npc_corp') standingsData.corps[s.from_id]    = s.standing;
-        }
+        const rawStandings = await esi.standings;
+        standingsData = toStandings(rawStandings);
         standingsScopeGranted = true;
         setHasStandingsScope(true);
         setPrimaryStandings(standingsData);
@@ -488,7 +534,7 @@ export function useAuth(): AuthState & {
       setLoadStep('Loading implants…');
       let implantData: number[] = [];
       try {
-        implantData = await esiGet<number[]>(`/characters/${cid}/implants/`, acc);
+        implantData = await esi.implants;
         setImplants(implantData);
         addLog('Implants', 'ok', `${implantData.length} plugged in`);
       } catch (e) {
@@ -500,14 +546,7 @@ export function useAuth(): AuthState & {
       // Graceful: old sessions without read_clones scope just leave the list empty.
       setLoadStep('Loading jump clones…');
       try {
-        const clonesData = await esiGet<{
-          jump_clones: Array<{
-            jump_clone_id: number;
-            location_id: number;
-            location_type: string;
-            implants: number[];
-          }>;
-        }>(`/characters/${cid}/clones/`, acc);
+        const clonesData = await clonesReq;
         const parsed: JumpClone[] = (clonesData.jump_clones ?? []).map(c => ({
           jumpCloneId:  c.jump_clone_id,
           locationId:   c.location_id,
@@ -524,9 +563,7 @@ export function useAuth(): AuthState & {
       setLoadStep('Loading LP balances…');
       let lpPoints: import('../types').LPPoint[] = [];
       try {
-        const lpRes = await fetch('/api/lp-balance', {
-          headers: { Authorization: `Bearer ${acc}` },
-        });
+        const lpRes = await lpReq;
         if (lpRes.ok) {
           const lpData = await lpRes.json();
           lpPoints = lpData.balances || [];
@@ -546,9 +583,7 @@ export function useAuth(): AuthState & {
       // This controls whether C-J6MT appears in hub selectors across the app.
       setLoadStep('Checking Keepstar access…');
       try {
-        const ksRes = await fetch('/api/can-dock-keepstar', {
-          headers: { Authorization: `Bearer ${acc}` },
-        });
+        const ksRes = await ksReq;
         if (ksRes.ok) {
           const ksData = await ksRes.json();
           setCanDockKeestar(ksData.canDock !== false);
@@ -664,8 +699,8 @@ export function useAuth(): AuthState & {
     if (!saved.includes(acc)) saveAltTokens([...saved, acc]);
 
     try {
-      // ── Phase 1: Parallel ESI fetches ────────────────────────────────────
-      // All requests fire simultaneously — alt loading is ~7× faster than sequential.
+      // All requests fire simultaneously.
+      const esi = fetchCharacterEsi(cid, acc);
       const [
         charInfoResult,
         aDataResult,
@@ -676,19 +711,9 @@ export function useAuth(): AuthState & {
         standingsResult,
         implantsResult,
       ] = await Promise.allSettled([
-        esiGet<EsiCharacter>(`/characters/${cid}/`, acc),
-        esiFetchAll<EsiAsset>(`/characters/${cid}/assets/`, acc),
-        esiFetchAll<EsiBlueprint>(`/characters/${cid}/blueprints/`, acc),
-        esiGet<number>(`/characters/${cid}/wallet/`, acc),
-        esiGet<EsiJob[]>(
-          `/characters/${cid}/industry/jobs/?include_completed=true`, acc
-        ),
-        esiGet<{ skills: Array<{ skill_id: number; active_skill_level: number }> }>(
-          `/characters/${cid}/skills/`, acc
-        ),
-        esiGet<EsiStanding[]>(`/characters/${cid}/standings/`, acc),
+        esi.info, esi.assets, esi.blueprints, esi.wallet, esi.jobs, esi.skills, esi.standings,
         // The alt's implants matter when it is the refiner (a Reprocessing RX implant lifts the yield). Missing scope = unknown.
-        esiGet<number[]>(`/characters/${cid}/implants/`, acc),
+        esi.implants,
       ]);
 
       // Extract fulfilled values with safe fallbacks
@@ -696,7 +721,7 @@ export function useAuth(): AuthState & {
       const aData     = aDataResult.status     === 'fulfilled' ? aDataResult.value     : [];
       const bData     = bDataResult.status     === 'fulfilled' ? bDataResult.value     : [];
       const wallet    = walletResult.status    === 'fulfilled' ? walletResult.value    : 0;
-      const rawJobs   = jobsResult.status      === 'fulfilled' ? jobsResult.value      : [];
+      const activeJobs = jobsResult.status     === 'fulfilled' ? jobsResult.value      : [];
       const skillData = skillsResult.status    === 'fulfilled'
         ? (skillsResult.value.skills ?? [])
         : [];
@@ -704,26 +729,8 @@ export function useAuth(): AuthState & {
         ? standingsResult.value
         : null;
 
-      // Fire-and-forget: start warming this alt's bp/bpc icon cache as soon as its
-      // blueprints are known, rather than waiting for the primary's combined session
-      // re-POST later — same rationale as the primary-character load path above.
-      if (bData.length > 0) {
-        apiPost('/api/warm-blueprint-icons', { blueprints: bData }, acc).catch(() => {});
-      }
-
-      // ── Phase 2: Resolve job names (parallel, deduplicated) ───────────────
-      const activeJobs = await toActiveJobs(rawJobs);
-
-      // ── Build standings ───────────────────────────────────────────────────
-      const standingsData: StandingsData = { factions: {}, corps: {} };
-      let standingsScopeGranted        = false;
-      if (rawStandings) {
-        for (const s of rawStandings) {
-          if (s.from_type === 'faction')  standingsData.factions[s.from_id] = s.standing;
-          if (s.from_type === 'npc_corp') standingsData.corps[s.from_id]    = s.standing;
-        }
-        standingsScopeGranted = true;
-      }
+      const standingsData = toStandings(rawStandings ?? []);
+      const standingsScopeGranted = rawStandings !== null;
 
       // We deliberately do NOT post the full session-data here for the alt's own token: App.tsx fires
       // one debounced combined re-POST (under the primary's token) once all alts finish loading, and
@@ -824,7 +831,7 @@ export function useAuth(): AuthState & {
             }
             if (data.rememberError) {
               setRememberError(data.rememberError === 'Invalid or expired token'
-                ? 'That character was not saved: your main login is over 20 minutes old. Log out, log in again, then add it again.'
+                ? 'That character was not saved: your main login has expired. Log out, log in again, then add it again.'
                 : `That character was not saved: ${data.rememberError}`);
             }
             return loadAltCharacterData(data.access_token);
@@ -1053,6 +1060,7 @@ export function useAuth(): AuthState & {
   // ── logout ────────────────────────────────────────────────────────────────
 
   const logout = useCallback(() => {
+    endSessions(); // before the tokens leave sessionStorage
     sessionStorage.removeItem(SESSION_TOKEN_KEY);
     sessionStorage.removeItem(ALT_TOKENS_KEY);
     sessionStorage.removeItem(SESSION_START_KEY);

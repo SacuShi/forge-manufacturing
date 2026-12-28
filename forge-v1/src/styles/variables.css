@@ -11,7 +11,7 @@
 
 /* ── Dark mode (default) ───────────────────────────────────────────────────── */
 :root {
-  /* Hover affordance: the tint everything clickable lights up with (see "Hover affordance" in components.css) */
+  /* Hover affordance: the tint everything clickable lights up with (see "Hover affordance" in shell.css) */
   --hover-tint: rgba(79, 195, 247, 0.14);
   --color-bg-hover: var(--hover-tint);
 

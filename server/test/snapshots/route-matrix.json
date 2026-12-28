@@ -317,6 +317,94 @@
    }
   }
  },
+ "GET /api/item-types": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "groups": {
+     "18": {
+      "array": [
+       "string"
+      ]
+     },
+     "25": {
+      "array": [
+       "string"
+      ]
+     },
+     "26": {
+      "array": [
+       "string"
+      ]
+     },
+     "105": {
+      "array": [
+       "string"
+      ]
+     },
+     "334": {
+      "array": [
+       "string"
+      ]
+     }
+    },
+    "items": {
+     "34": "number",
+     "35": "number",
+     "36": "number",
+     "900001": "number",
+     "900002": "number",
+     "900003": "number",
+     "900101": "number",
+     "900103": "number"
+    }
+   }
+  },
+  "signedOut": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "groups": {
+     "18": {
+      "array": [
+       "string"
+      ]
+     },
+     "25": {
+      "array": [
+       "string"
+      ]
+     },
+     "26": {
+      "array": [
+       "string"
+      ]
+     },
+     "105": {
+      "array": [
+       "string"
+      ]
+     },
+     "334": {
+      "array": [
+       "string"
+      ]
+     }
+    },
+    "items": {
+     "34": "number",
+     "35": "number",
+     "36": "number",
+     "900001": "number",
+     "900002": "number",
+     "900003": "number",
+     "900101": "number",
+     "900103": "number"
+    }
+   }
+  }
+ },
  "POST /api/resolve-type-names": {
   "signedIn": {
    "status": 200,
@@ -2811,6 +2899,38 @@
    }
   }
  },
+ "POST /api/eve-refresh  (no session)": {
+  "signedIn": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
+ "POST /api/eve-logout": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "ok": "boolean"
+   }
+  },
+  "signedOut": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "ok": "boolean"
+   }
+  }
+ },
  "GET /api/remember/status": {
   "signedIn": {
    "status": 200,
@@ -3467,6 +3587,12 @@
      "array": [
       {
        "blueprint_id": "null",
+       "figures": {
+        "isk_per_hour": "number",
+        "margin": "number",
+        "profit": "number",
+        "total_seconds": "number"
+       },
        "make_or_buy": {
         "buy": {
          "from_jita": "boolean",
@@ -3501,6 +3627,12 @@
     "results": [
      {
       "blueprint_id": null,
+      "figures": {
+       "isk_per_hour": 41790532.73437499,
+       "margin": 89.1531365,
+       "profit": 4457656.825,
+       "total_seconds": 384
+      },
       "make_or_buy": {
        "buy": {
         "from_jita": false,
@@ -3694,6 +3826,7 @@
      "chain_seconds": "number",
      "effective_build_seconds": "number",
      "industry_level": "number",
+     "is_reaction": "boolean",
      "isk_per_hour": "number",
      "mfg_implant": "null",
      "reproc_implant": "null",
@@ -3704,7 +3837,8 @@
     },
     "total_material_cost": "number",
     "true_margin": "number",
-    "true_profit": "number"
+    "true_profit": "number",
+    "units": "number"
    },
    "values": {
     "build_chain": null,
@@ -3884,6 +4018,7 @@
      "chain_seconds": 0,
      "effective_build_seconds": 384,
      "industry_level": 5,
+     "is_reaction": false,
      "isk_per_hour": 41790532.73437499,
      "mfg_implant": null,
      "reproc_implant": null,
@@ -3894,7 +4029,8 @@
     },
     "total_material_cost": 15705,
     "true_margin": 89.1531365,
-    "true_profit": 4457656.825
+    "true_profit": 4457656.825,
+    "units": 1
    }
   },
   "signedOut": {

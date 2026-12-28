@@ -13,16 +13,17 @@ interface ImplantSelectorProps {
   activeImplants: number[];
   effectiveTrueCostError: string | null;
   jumpClones: JumpClone[];
-  onImplantsChange: (implants: number[]) => void;
-  selectedImplants: number[];
+  onImplantsChange: (implants: number[] | null) => void;
+  selectedImplants: number[] | null;
 }
 
 const ImplantSelector: FC<ImplantSelectorProps> = ({ activeImplants, effectiveTrueCostError, jumpClones, onImplantsChange, selectedImplants }) => {
   return (
     <>
 {!effectiveTrueCostError?.startsWith('Not manufacturable') && (() => {
-              const opts: Array<{ value: string; label: string; ids: number[] }> = [
-                { value: '', label: 'No implants (default)', ids: [] },
+              const opts: Array<{ value: string; label: string; ids: number[] | null }> = [
+                { value: '', label: 'Plugged-in implants (default)', ids: null },
+                { value: 'none', label: 'No implants', ids: [] },
               ];
               const seen = new Set<number>();
 
@@ -55,8 +56,8 @@ const ImplantSelector: FC<ImplantSelectorProps> = ({ activeImplants, effectiveTr
               }
 
               // Determine the currently selected option value
-              const curId = selectedImplants[0];
-              let curValue = '';
+              const curId = selectedImplants?.[0];
+              let curValue = selectedImplants && !curId ? 'none' : '';
               if (curId) {
                 if (activeImplants.includes(curId)) {
                   curValue = `c${curId}`;
@@ -73,15 +74,15 @@ const ImplantSelector: FC<ImplantSelectorProps> = ({ activeImplants, effectiveTr
                   <select
                     className="fee-char-select"
                     value={curValue}
-                    title="Implants affect build time → ISK/hr only (not material cost). Default applies none."
+                    title="Implants affect build time → ISK/hr only (not material cost). Applies on every page."
                     onChange={(e) => {
                       const opt = opts.find(o => o.value === e.target.value);
-                      onImplantsChange(opt ? opt.ids : []);
+                      onImplantsChange(opt ? opt.ids : null);
                     }}
                     aria-label="Implant set to apply to ISK/hr"
                     style={{ flex: 1 }}
                   >
-                    {opts.map(o => <option key={o.value || 'none'} value={o.value}>{o.label}</option>)}
+                    {opts.map(o => <option key={o.value || 'plugged'} value={o.value}>{o.label}</option>)}
                   </select>
                 </div>
               );

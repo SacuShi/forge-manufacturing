@@ -7,6 +7,7 @@
  *   • Jobs:       same columns as personal Jobs tab, colour-coded by urgency
  */
 
+import { figureGap } from '../utils/profitHints';
 import { useState, useEffect, useCallback, useRef, useMemo, type FC } from 'react';
 import type {
   CorpStatus,
@@ -190,7 +191,7 @@ const CorpBlueprintsView: FC<CorpBlueprintsProps> = ({ token, regionId, material
     const dir = bpSortDir === 'asc' ? 1 : -1;
     const metric = (typeId: number): number | null => {
       const p = bpProfits[typeId];
-      if (!p) return null;
+      if (!p || (p.figureState && p.figureState !== 'net')) return null;
       return bpSort === 'margin' ? p.margin : bpSort === 'profit' ? p.profit : p.iskPerHour;
     };
     entries.sort(([a, ac], [b, bc]) => {
@@ -248,7 +249,7 @@ const CorpBlueprintsView: FC<CorpBlueprintsProps> = ({ token, regionId, material
         {([
           ['iskPerHour', 'ISK/hr'],
           ['margin',     'Margin'],
-          ['profit',     'Total ISK'],
+          ['profit',     'True Profit'],
           ['name',       'Name'],
         ] as [BpSortField, string][]).map(([key, label]) => (
           <button key={key} type="button"
@@ -322,17 +323,17 @@ const CorpBlueprintsView: FC<CorpBlueprintsProps> = ({ token, regionId, material
                     <div className={`bp-metric${bpSort === 'iskPerHour' ? ' active' : ''}`}>
                       <span className="bp-metric-label">ISK/hr</span>
                       <span className="bp-metric-val" style={{ color: p.iskPerHour > 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
-                        {formatISK(p.iskPerHour)}
+                        {figureGap(p.figureState) ?? formatISK(p.iskPerHour)}
                       </span>
                     </div>
                     <div className={`bp-metric${bpSort === 'margin' ? ' active' : ''}`}>
                       <span className="bp-metric-label">Margin</span>
-                      <span className="bp-metric-val">{formatMargin(p.margin)}</span>
+                      <span className="bp-metric-val">{figureGap(p.figureState) ?? formatMargin(p.margin)}</span>
                     </div>
                     <div className={`bp-metric${bpSort === 'profit' ? ' active' : ''}`}>
-                      <span className="bp-metric-label">Total ISK</span>
+                      <span className="bp-metric-label">True Profit</span>
                       <span className="bp-metric-val" style={{ color: p.profit > 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
-                        {formatISK(p.profit)}
+                        {figureGap(p.figureState) ?? formatISK(p.profit)}
                       </span>
                     </div>
                   </div>

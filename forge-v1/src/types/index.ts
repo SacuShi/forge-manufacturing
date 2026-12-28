@@ -57,6 +57,8 @@ export interface MarketItem {
   bpTe?: number;
   /** True once profit, margin, ISK/hr and build time are worked out from that blueprint and your skills */
   yourFigures?: boolean;
+  /** Whether profit, margin and ISK/hr are the panel's net figures yet */
+  figureState?: 'pending' | 'unpriced' | 'net';
   /** Names of the components your "I build this" ticks build in this row's figures (empty/absent = everything bought) */
   builtComponents?: string[];
   /** v1.7 — haul cost for 1 finished unit (goods-out leg) */
@@ -899,7 +901,10 @@ export interface TrueCostResponse {
   make_or_buy?:        MakeOrBuy | null;
   product_id:          number;
   runs:                number;
+  /** Sale value of everything the runs make */
   sell_price:          number;
+  /** Items the runs make */
+  units:               number;
 
   total_material_cost: number;
 
@@ -1022,6 +1027,7 @@ export interface TrueCostResponse {
     structure_te_bonus_pct:  number;
     /** Combined build-time multiplier: TE × skills (incl. science) × structure × covering rigs × implant */
     time_multiplier?:        number;
+    is_reaction?: boolean;
     mfg_implant:    { name: string; pct: number } | null;
     reproc_implant: { name: string; pct: number } | null;
   };
@@ -1263,6 +1269,7 @@ export interface LPStoreResponse {
 
 /** Per-blueprint profitability from /api/blueprint-profits (the same data as Market Opportunities). */
 export interface BlueprintProfit {
+  figureState?: 'pending' | 'unpriced' | 'net';
   profit:         number;
   margin:         number;
   iskPerHour:     number;
@@ -1316,11 +1323,11 @@ export interface RefiningItemResponse {
     outputs: Array<{ name: string; quantity: number; m3_each: number | null; m3_total: number | null; share_of_output_m3_pct?: number }>;
     output_m3_per_batch: number | null;
     input_m3_per_batch: number | null;
-    quantities_are_at_100_percent_only?: boolean;
+    quantities_are_at_default_50_percent?: boolean;
     yield_basis: {
       source: string; needs?: 'setup' | 'skills' | 'facility'; message?: string;
       facility?: { kind: string; name: string | null }; facility_base_pct?: number; rig_used?: string | null;
-      skills_used?: Record<string, number>; implant_pct?: number; refiner?: string; saved_locations?: string[]; note?: string;
+      skills_used?: Record<string, number>; implant_pct?: number; refiner?: string; saved_locations?: string[]; note?: string; assumed_facility?: boolean; implant_options?: Array<{ id: number; name: string; pct: number }>;
     };
   };
   advice?: string | null;

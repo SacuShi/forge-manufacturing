@@ -35,6 +35,13 @@
 
 const logger = require('./lib/logger');
 const rateLimit = require('express-rate-limit');
+const crypto = require('crypto');
+
+// The AI tools call this server's own routes. This per-process secret keeps those calls
+// out of the per-IP budget, which every user would otherwise share through localhost.
+// (Never trust the loopback address itself: all Cloudflare tunnel traffic arrives on it.)
+const INTERNAL_KEY = crypto.randomBytes(24).toString('hex');
+const internalHeaders = { 'x-forge-internal': INTERNAL_KEY };
 
 // ── Rate limiters ─────────────────────────────────────────────────────────────
 
@@ -42,6 +49,7 @@ const rateLimit = require('express-rate-limit');
 const apiLimiter = rateLimit({
   windowMs:        5 * 60 * 1000,
   max:             300,
+  skip:            (req) => req.headers['x-forge-internal'] === INTERNAL_KEY,
   standardHeaders: true,
   legacyHeaders:   false,
   message:         { error: 'Too many requests, please try again later' },
@@ -361,6 +369,7 @@ function errorHandler(err, req, res, next) {
 // ── Exports ───────────────────────────────────────────────────────────────────
 
 module.exports = {
+  internalHeaders,
   apiLimiter,
   authLimiter,
   adminLimiter,

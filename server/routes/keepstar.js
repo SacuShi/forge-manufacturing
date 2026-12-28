@@ -4,7 +4,7 @@
 
 const express = require('express');
 const logger = require('../lib/logger');
-const { readSsoReply } = require('../lib/eve-sso');
+const { requestSsoToken } = require('../lib/eve-sso');
 const security = require('../forge-security');
 const crypto = require('crypto'); // built-in
 const fetch = require('node-fetch');
@@ -95,14 +95,8 @@ router.get('/api/ks-test-callback', async (req, res) => {
     _ksAuthStates.delete(state);
     if (!code) return res.status(400).send('Missing code');
 
-    const authHdr = 'Basic ' + Buffer.from(`${config.eve.clientId}:${config.eve.clientSecret}`).toString('base64');
     const redirectUri = `${req.protocol}://${req.get('host')}/api/ks-test-callback`;
-    const tokenRes = await fetch('https://login.eveonline.com/v2/oauth/token', {
-      method:  'POST',
-      headers: { 'Authorization': authHdr, 'Content-Type': 'application/x-www-form-urlencoded', 'Host': 'login.eveonline.com' },
-      body:    `grant_type=authorization_code&code=${encodeURIComponent(code)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
-    });
-    const tokenData = await readSsoReply(tokenRes);
+    const { res: tokenRes, data: tokenData } = await requestSsoToken(fetch, { grant_type: 'authorization_code', code, redirect_uri: redirectUri });
     if (!tokenRes.ok || !tokenData.refresh_token) {
       return res.status(400).json({ error: `Token exchange failed: ${tokenData.error_description || tokenData.error || tokenRes.status}` });
     }

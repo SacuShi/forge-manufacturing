@@ -3,10 +3,10 @@
 
 const express = require('express');
 const fetch = require('node-fetch');
-const config = require('../lib/config');
 const logger = require('../lib/logger');
-const { readSsoReply } = require('../lib/eve-sso');
+const { requestSsoToken } = require('../lib/eve-sso');
 const security = require('../forge-security');
+const sessionRefresh = require('../lib/session-refresh');
 const { dbAll, dbGet, dbRun } = require('../lib/db');
 const { clientErrMsg } = require('../lib/http-errors');
 const { REMEMBER_ENCRYPTION_KEY, encryptToken, decryptToken } = require('../lib/token-crypto');
@@ -21,21 +21,7 @@ router.post('/api/eve-token', security.authLimiter, async (req, res) => {
       return res.status(400).json({ error: "Missing code or redirect_uri" });
     }
 
-    const clientId = config.eve.clientId;
-    const clientSecret = config.eve.clientSecret;
-
-    const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-    const tokenRes = await fetch('https://login.eveonline.com/v2/oauth/token', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Basic ${auth}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Host': 'login.eveonline.com'
-      },
-      body: `grant_type=authorization_code&code=${encodeURIComponent(String(code))}&redirect_uri=${encodeURIComponent(redirect_uri)}`
-    });
-
-    const tokenData = await readSsoReply(tokenRes);
+    const { res: tokenRes, data: tokenData } = await requestSsoToken(fetch, { grant_type: 'authorization_code', code, redirect_uri });
     if (!tokenRes.ok) {
       logger.error("EVE OAuth error:", tokenData.error, tokenData.error_description);
       return res.status(400).json({ error: tokenData.error_description || "Token exchange failed" });
@@ -59,12 +45,32 @@ router.post('/api/eve-token', security.authLimiter, async (req, res) => {
     }
 
     // Return ONLY the access token — never send refresh_token to the client
+    sessionRefresh.remember(tokenData);
     res.json({ access_token: tokenData.access_token, rememberError });
 
   } catch (err) {
     logger.error("OAuth error:", err.message);
     res.status(500).json({ error: clientErrMsg(err) });
   }
+});
+
+// A new access token for a login under an hour old. The old token is the proof; see lib/session-refresh.js.
+router.post('/api/eve-refresh', security.apiLimiter, async (req, res) => {
+  try {
+    const old = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const access_token = old ? await sessionRefresh.renew(old, (fields) => requestSsoToken(fetch, fields)) : null;
+    if (!access_token) return res.status(401).json({ error: 'Session ended. Please log in again.' });
+    res.json({ access_token });
+  } catch (err) {
+    logger.warn('⚠ Token refresh failed:', err.message);
+    res.status(503).json({ error: clientErrMsg(err) });
+  }
+});
+
+router.post('/api/eve-logout', security.apiLimiter, (req, res) => {
+  const tokens = Array.isArray(req.body?.tokens) ? req.body.tokens.filter((t) => typeof t === 'string') : [];
+  sessionRefresh.forget(tokens);
+  res.json({ ok: true });
 });
 
 // ── "Remember my characters" ────────────────────────────────────────────────
@@ -292,23 +298,10 @@ router.post('/api/remember/restore', security.authLimiter, security.verifyEveTok
       [req.characterId, ...requested]
     );
 
-    const clientId     = config.eve.clientId;
-    const clientSecret  = config.eve.clientSecret;
-    const basicAuth     = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-
     const results = await Promise.all(rows.map(async (row) => {
       try {
         const refreshToken = decryptToken(row.enc_refresh_token, row.token_iv, row.token_tag, REMEMBER_ENCRYPTION_KEY);
-        const tokenRes = await fetch('https://login.eveonline.com/v2/oauth/token', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Basic ${basicAuth}`,
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'Host': 'login.eveonline.com',
-          },
-          body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`,
-        });
-        const data = await readSsoReply(tokenRes);
+        const { res: tokenRes, data } = await requestSsoToken(fetch, { grant_type: 'refresh_token', refresh_token: refreshToken });
         if (!tokenRes.ok) throw new Error(data.error_description || data.error || 'Refresh failed');
 
         const { characterId: refreshedId, payload } =
@@ -342,6 +335,7 @@ router.post('/api/remember/restore', security.authLimiter, security.verifyEveTok
           );
         }
 
+        sessionRefresh.remember({ access_token: data.access_token, refresh_token: data.refresh_token || refreshToken });
         return { characterId: refreshedId, name: row.character_name, access_token: data.access_token };
       } catch (e) {
         return { characterId: row.character_id, name: row.character_name, error: e.message };

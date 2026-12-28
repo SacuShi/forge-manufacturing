@@ -1,4 +1,4 @@
-// Smoke test for lib/ai-tools.js: every tool must run to completion against stub dependencies without a
+// Smoke test for lib/ai-tools.js and lib/ai-tools/: every tool must run to completion against stub dependencies without a
 // ReferenceError (a missing injected dependency is swallowed by the tool's try/catch and only shows as
 // "x is not defined" in the result). Run: node test-ai-tools.js
 const fs = require('fs');
@@ -6,7 +6,8 @@ const path = require('path');
 const assert = require('assert');
 const { createAiTools } = require('./lib/ai-tools');
 
-const names = [...fs.readFileSync(path.join(__dirname, 'lib/ai-tools.js'), 'utf8').matchAll(/case ["']([a-z_]+)["']:/g)].map((m) => m[1]);
+const toolDir = path.join(__dirname, 'lib/ai-tools');
+const names = fs.readdirSync(toolDir).flatMap((f) => Object.keys(require(path.join(toolDir, f))({})));
 assert.ok(names.length >= 10, 'found the tool cases (' + names.length + ')');
 
 const deps = {

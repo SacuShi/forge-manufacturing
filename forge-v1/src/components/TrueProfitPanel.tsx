@@ -27,11 +27,11 @@ interface TrueProfitPanelProps {
   jumpClones: JumpClone[];
   materialMarketName: string;
   onFeeCharacterChange: (characterId: number | null) => void;
-  onImplantsChange: (implants: number[]) => void;
+  onImplantsChange: (implants: number[] | null) => void;
   onOpenSettings: (section?: "haulage" | undefined) => void;
   primaryCharacterName: string;
   runsInputVal: string;
-  selectedImplants: number[];
+  selectedImplants: number[] | null;
   selectedLiquidityRisk: string | null;
   selectedMarket: Market;
   selectedTypeId: number;
@@ -137,7 +137,7 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
             {trueCostData && !trueCostLoading && <MakeOrBuyBox data={trueCostData} hubName={selectedMarket.name} />}
 
             {/* v1.17.1 — Implant selector (hidden for non-manufacturable items) */}
-            <ImplantSelector activeImplants={activeImplants} effectiveTrueCostError={effectiveTrueCostError} jumpClones={jumpClones} onImplantsChange={onImplantsChange} selectedImplants={selectedImplants} />
+            {!trueCostData?.time?.is_reaction && <ImplantSelector activeImplants={activeImplants} effectiveTrueCostError={effectiveTrueCostError} jumpClones={jumpClones} onImplantsChange={onImplantsChange} selectedImplants={selectedImplants} />}
 
             {trueCostLoading && (
               <div style={{ textAlign: 'center', padding: '12px 0',
@@ -218,7 +218,7 @@ const TrueProfitPanel: FC<TrueProfitPanelProps> = ({ activeImplants, altCharacte
             {trueCostData && !trueCostLoading && (
               <>
               {/* True Profit leads, full width; the cost tiles and build time sit under it. */}
-              <TrueProfitBox trueCostData={trueCostData} />
+              <TrueProfitBox trueCostData={trueCostData} hubName={selectedMarket.name} />
               <div className="cost-breakdown-row">
 
                 {/* Box 1 — Material Cost (with tooltip explaining ME reduction) */}

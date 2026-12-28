@@ -226,6 +226,7 @@ async function fetchStructureMarketPrices() {
   const MAX_SANE_PRICE = 100_000_000_000_000;
   Object.values(prices).forEach(p => {
     if (p.sell === Infinity) p.sell = 0;
+    if (p.sell > 0) p.sellScope = 'hub';         // the structure's own order: lists treat an untagged price as none
     if (p.buy > 0 && p.sell > p.buy * 5)       p.median = p.buy;
     else if (p.buy === 0 && p.sell > 100_000_000) p.median = p.sell * 0.1;
     else                                           p.median = (p.sell + p.buy) / 2;
