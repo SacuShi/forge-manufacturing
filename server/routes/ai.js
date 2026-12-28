@@ -12,7 +12,7 @@ const { clientErrMsg } = require('../lib/http-errors');
 const { getCached } = require('../lib/cache');
 const { REGIONS, VALID_REGIONS } = require('../lib/hubs');
 const { getItemPricesAllRegions } = require('../lib/market-cache');
-const { hubBooks } = require('../lib/hub-pollers');
+const { hubBooks, ensureHubPollerRunning } = require('../lib/hub-pollers');
 const { CORP_BP_USABLE_SQL, ensureCorpDataFresh, resolveViewerCorpAccess } = require('../lib/corp');
 const { AI_REFUSAL, checkCharAiRateLimit, sanitiseMessage, looksLikeInjection, looksOffTopic } = require('../lib/ai-guardrails');
 const { FORGE_STATIC_SYSTEM_PROMPT, AI_TOOLS } = require('../lib/ai-prompt');
@@ -43,7 +43,7 @@ let aiTools = null;
 function executeAiTool(...args) {
   if (!aiTools) {
     aiTools = require('../lib/ai-tools').createAiTools({
-      CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, resolveViewerCorpAccess, security,
+      CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, ensureHubPollerRunning, resolveViewerCorpAccess, security,
       yourFactors: require('./true-cost').yourFactors,
     });
   }

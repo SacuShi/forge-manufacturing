@@ -48,16 +48,18 @@ router.post('/api/eve-token', security.authLimiter, async (req, res) => {
     // alt while the main's remember preference is on) AND an Authorization
     // header identifying the MAIN is present. Never blocks the normal login —
     // any failure here is logged and swallowed so the alt still logs in.
+    let rememberError;
     if (remember === true && req.headers.authorization && tokenData.refresh_token) {
       try {
         await captureRememberedCharacter(req.headers.authorization, tokenData);
       } catch (e) {
+        rememberError = clientErrMsg(e);
         logger.warn('⚠ Remember-character capture failed (alt still logs in normally):', e.message);
       }
     }
 
     // Return ONLY the access token — never send refresh_token to the client
-    res.json({ access_token: tokenData.access_token });
+    res.json({ access_token: tokenData.access_token, rememberError });
 
   } catch (err) {
     logger.error("OAuth error:", err.message);
@@ -111,7 +113,7 @@ const REMEMBER_REQUIRED_SCOPES = new Set([
   'esi-universe.read_structures.v1',
 ]);
 
-const REMEMBER_MAX_ALTS        = 15;
+const REMEMBER_MAX_ALTS        = 30;
 
 const REMEMBER_RETENTION_DAYS  = 90;
 

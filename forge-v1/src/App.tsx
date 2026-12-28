@@ -881,7 +881,7 @@ const AppShell: FC = () => {
     if (everAuthed) {
       return (
         <div className="app" data-theme={theme} style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <LoginScreen onLogin={auth.login} error={auth.error} sessionExpired={sessionExpired} />
+          <LoginScreen onLogin={auth.login} error={auth.error ?? auth.rememberError} sessionExpired={sessionExpired} />
         </div>
       );
     }
@@ -974,6 +974,9 @@ const AppShell: FC = () => {
       />
 
       {/* Re-auth banner: shown if standings scope not yet granted */}
+      {auth.rememberError && (
+        <div className="reauth-banner" role="alert">{auth.rememberError}</div>
+      )}
       {!auth.hasStandingsScope && (
         <div className="reauth-banner" role="alert">
           FORGE needs one additional permission for accurate broker fees.
@@ -1063,6 +1066,7 @@ const AppShell: FC = () => {
             rememberEnabled={auth.rememberEnabled}
             rememberConfigured={auth.rememberConfigured}
             rememberedCharacters={auth.rememberedCharacters}
+            rememberUnknown={auth.rememberUnknown}
             onSetRemember={auth.setRemember}
             onForgetRemembered={auth.forgetRememberedCharacter}
             onRestoreRemembered={auth.restoreRememberedCharacters}

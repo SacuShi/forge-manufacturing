@@ -127,6 +127,14 @@ async function itemFacts(dbAll, input = {}, pilot) {
         out.reprocessing.all_products_x_smaller_than_compressed = round(cM3 / out.reprocessing.output_m3_per_batch);
       }
     }
+    const uses = await dbAll(
+      `SELECT ip.name AS product, b.product_quantity AS makes, bm.quantity AS needs
+         FROM blueprint_materials bm
+         JOIN blueprints b ON b.blueprint_id = bm.blueprint_id
+         JOIN items ip ON ip.type_id = b.product_id
+        WHERE bm.material_id = ?
+        ORDER BY ip.name`, [item.type_id]).catch(() => []);
+    if (uses.length) out.used_in = { total_blueprints: uses.length, shown: uses.slice(0, 40) };
     items.push(out);
   }
 
@@ -134,7 +142,8 @@ async function itemFacts(dbAll, input = {}, pilot) {
     items,
     note: 'm3_each is the volume of ONE unit as hauled (packaged). reprocessing lists EACH product with its own m3 and share of the volume (they are different goods with different uses and prices; all_products_x_smaller_* assumes you haul all of them). '
       + 'Outputs are the game\'s base outputs scaled by yield_pct. The yield comes from the pilot\'s SAVED refining location (Setup → Refining) and the refiner character\'s skills: yield_basis shows exactly what was used. '
-      + 'If yield_basis.needs is set, there is NO yield: say what yield_basis.message says, quote no refined quantities as theirs, and send them to Setup → Refining. Use location = a saved location\'s name to compare another one, or yield_pct only if the pilot tells you their own. A field that is null or missing is data FORGE does not have: say so, never fill it from memory.',
+      + 'If yield_basis.needs is set, there is NO yield: say what yield_basis.message says, quote no refined quantities as theirs, and send them to Setup → Refining. Use location = a saved location\'s name to compare another one, or yield_pct only if the pilot tells you their own. A field that is null or missing is data FORGE does not have: say so, never fill it from memory. '
+      + 'used_in lists what is built from this item (base quantities per run, first 40 by name; total_blueprints is the full count).',
   };
 }
 

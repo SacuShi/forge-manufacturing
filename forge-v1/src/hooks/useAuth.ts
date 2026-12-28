@@ -104,10 +104,8 @@ const REMEMBER_ADD_KEY     = 'forge_remember_this_add';
 // the same key instead of a duplicated string literal.
 export const REMEMBER_PROMPT_SHOWN_KEY = 'forge_remember_prompt_shown';
 
-const INACTIVITY_TIMEOUT_MS = 20 * 60 * 1000; // 20 min
-const ABSOLUTE_TIMEOUT_MS   = 60 * 60 * 1000; // 1 hour
+const ABSOLUTE_TIMEOUT_MS   = 20 * 60 * 1000; // 20 min: the lifetime of an EVE access token
 
-const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'] as const;
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -154,6 +152,10 @@ export interface AuthState {
   rememberConfigured:   boolean;
   /** Alts remembered under the current main, for the manage-characters list and the login-time restore prompt */
   rememberedCharacters: RememberedCharacter[];
+  /** Why the last alt (or the setting) was not saved */
+  rememberError:        string | null;
+  /** True when the server could not be asked whether remembering is on */
+  rememberUnknown:      boolean;
   makePrimary:      (characterId: number) => void;
 }
 
@@ -290,6 +292,8 @@ export function useAuth(): AuthState & {
   const [rememberEnabled,      setRememberEnabledState]  = useState(false);
   const [rememberConfigured,   setRememberConfigured]    = useState(true); // assume yes until told otherwise (avoids a flash of "unavailable")
   const [rememberedCharacters, setRememberedCharacters]  = useState<RememberedCharacter[]>([]);
+  const [rememberError,        setRememberError]         = useState<string | null>(null);
+  const [rememberUnknown,      setRememberUnknown]       = useState(false); // status could not be read: not the same as off
 
   /**
    * Tracks characterIds of in-flight alt loads to prevent duplicate concurrent
@@ -301,17 +305,9 @@ export function useAuth(): AuthState & {
    * removal doesn't write stale data back into state.
    */
   const altCancelledRef    = useRef<Set<number>>(new Set());
-  const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const absoluteTimerRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Session timeout ───────────────────────────────────────────────────────
-
-  const resetInactivityTimer = useCallback(() => {
-    if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
-    inactivityTimerRef.current = setTimeout(() => {
-      window.dispatchEvent(new Event('forge:session-expired'));
-    }, INACTIVITY_TIMEOUT_MS);
-  }, []);
 
   useEffect(() => {
     if (status !== 'authed') return;
@@ -331,15 +327,10 @@ export function useAuth(): AuthState & {
       window.dispatchEvent(new Event('forge:session-expired'));
     }, remaining);
 
-    resetInactivityTimer();
-    ACTIVITY_EVENTS.forEach(e => window.addEventListener(e, resetInactivityTimer, { passive: true }));
-
     return () => {
-      if (absoluteTimerRef.current)   clearTimeout(absoluteTimerRef.current);
-      if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
-      ACTIVITY_EVENTS.forEach(e => window.removeEventListener(e, resetInactivityTimer));
+      if (absoluteTimerRef.current) clearTimeout(absoluteTimerRef.current);
     };
-  }, [status, resetInactivityTimer]);
+  }, [status]);
 
   // ── loadCharacterData ──────────────────────────────────────────────────────
 
@@ -822,7 +813,7 @@ export function useAuth(): AuthState & {
         const primaryToken = sessionStorage.getItem(SESSION_TOKEN_KEY);
 
         // Alt login: exchange token and load as alt (non-blocking)
-        apiPost<{ access_token: string; error_description?: string }>(
+        apiPost<{ access_token: string; error_description?: string; rememberError?: string }>(
           '/api/eve-token',
           { code, redirect_uri: redirectUri, ...(wantsRemember ? { remember: true } : {}) },
           wantsRemember && primaryToken ? primaryToken : undefined
@@ -830,6 +821,11 @@ export function useAuth(): AuthState & {
           .then((data) => {
             if (!data.access_token) {
               throw new Error(data.error_description ?? 'No token returned');
+            }
+            if (data.rememberError) {
+              setRememberError(data.rememberError === 'Invalid or expired token'
+                ? 'That character was not saved: your main login is over 20 minutes old. Log out, log in again, then add it again.'
+                : `That character was not saved: ${data.rememberError}`);
             }
             return loadAltCharacterData(data.access_token);
           })
@@ -903,7 +899,8 @@ export function useAuth(): AuthState & {
 
     sessionStorage.setItem(SESSION_STATE_KEY, state);
     sessionStorage.setItem(ADDING_ALT_KEY, 'true');
-    if (rememberEnabled) sessionStorage.setItem(REMEMBER_ADD_KEY, 'true');
+    // When the setting could not be read, still ask: the server applies its own stored preference.
+    if (rememberEnabled || rememberUnknown) sessionStorage.setItem(REMEMBER_ADD_KEY, 'true');
     // Pre-emptively mark the restore popup as "shown" for this tab session —
     // this redirect is about to reload the whole page (see REMEMBER_PROMPT_SHOWN_KEY
     // comment above), and adding a character mid-session shouldn't surface a
@@ -919,7 +916,7 @@ export function useAuth(): AuthState & {
         scope:         SCOPES,
         state,
       })}`;
-  }, [rememberEnabled]);
+  }, [rememberEnabled, rememberUnknown]);
 
   // ── removeCharacter ───────────────────────────────────────────────────────
 
@@ -978,16 +975,23 @@ export function useAuth(): AuthState & {
       setRememberEnabledState(statusRes.enabled);
       setRememberConfigured(statusRes.configured);
       setRememberedCharacters(listRes.characters);
+      setRememberUnknown(false);
     } catch {
-      // Non-critical — the toggle/popup just won't show data this session.
+      setRememberUnknown(true);
     }
   }, []);
 
   const setRemember = useCallback(async (enabled: boolean) => {
     if (!token) return;
-    const res = await apiPost<{ enabled: boolean }>('/api/remember/status', { enabled }, token);
-    setRememberEnabledState(res.enabled);
-    if (!res.enabled) setRememberedCharacters([]); // server already forgot them all
+    try {
+      const res = await apiPost<{ enabled: boolean }>('/api/remember/status', { enabled }, token);
+      setRememberEnabledState(res.enabled);
+      setRememberUnknown(false);
+      setRememberError(null);
+      if (!res.enabled) setRememberedCharacters([]); // server already forgot them all
+    } catch {
+      setRememberError('The "remember my characters" setting was not saved. Try again.');
+    }
   }, [token]);
 
   const restoreRememberedCharacters = useCallback(async (characterIds: number[]) => {
@@ -1074,6 +1078,7 @@ export function useAuth(): AuthState & {
     // for). Just reset this tab's in-memory view; the next login re-fetches it.
     setRememberEnabledState(false);
     setRememberedCharacters([]);
+    setRememberUnknown(false); // rememberError is kept so the login screen can show it
     // Clear the one-shot "already offered to restore" marker too. Without
     // this, a session-timeout logout followed by logging back in (same tab —
     // sessionStorage survives that) would silently never restore your alts
@@ -1110,6 +1115,8 @@ export function useAuth(): AuthState & {
     rememberEnabled,
     rememberConfigured,
     rememberedCharacters,
+    rememberError,
+    rememberUnknown,
     login,
     logout,
     addCharacter,

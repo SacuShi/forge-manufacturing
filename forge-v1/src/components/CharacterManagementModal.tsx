@@ -17,6 +17,8 @@ interface CharacterManagementModalProps {
   rememberEnabled?:      boolean;
   rememberConfigured?:   boolean;
   rememberedCharacters?: RememberedCharacter[];
+  /** The setting could not be read from the server */
+  rememberUnknown?:      boolean;
   onSetRemember?:        (enabled: boolean) => void;
   onForgetRemembered?:   (characterId: number) => void;
   /** Instantly reload a remembered character without an SSO redirect */
@@ -172,6 +174,7 @@ const CharacterManagementModal: FC<CharacterManagementModalProps> = ({
   rememberEnabled,
   rememberConfigured = true,
   rememberedCharacters = [],
+  rememberUnknown,
   onSetRemember,
   onForgetRemembered,
   onRestoreRemembered,
@@ -221,13 +224,15 @@ const CharacterManagementModal: FC<CharacterManagementModalProps> = ({
                 : 'Click to have FORGE securely remember alts you add from now on, so you don’t have to re-add them next session'}
             >
               <span className="push-toggle-thumb" />
-              <span className="push-toggle-text">{rememberEnabled ? 'ON' : 'OFF'}</span>
+              <span className="push-toggle-text">{rememberUnknown ? '?' : rememberEnabled ? 'ON' : 'OFF'}</span>
             </button>
           </div>
         )}
         {rememberConfigured && (
           <div style={{ fontSize: 10, color: 'var(--color-text-secondary)', marginBottom: 16, lineHeight: 1.4 }}>
-            {rememberEnabled
+            {rememberUnknown
+              ? 'FORGE could not read this setting just now. Your saved characters have not been changed.'
+              : rememberEnabled
               ? 'FORGE will remember alts you add from here on and offer to reload them next time your main logs in. Turning this off immediately forgets all of them.'
               : 'When on, alts you add are remembered securely so you can reload them next session instead of re-adding each one via EVE SSO.'}
           </div>

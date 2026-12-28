@@ -5,12 +5,13 @@ const { buildTopProfitableQuery, orderFor } = require('./profit-query');
 const { buildPiSummary } = require('./pi-colony');
 const { getCached } = require('./cache');
 const { getCharacterSession, hubFeeRates, defaultHubTaxRate } = require('./character-session');
+const { HUB_CONFIG } = require('./hubs');
 const { queryInterHubArb } = require('./inter-hub');
 const IM = require('./industry-math');
 const MINE = require('./ai-my-blueprints');
 const { itemFacts } = require('./item-facts');
 
-function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, resolveViewerCorpAccess, security, yourFactors }) {
+function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, ensureHubPollerRunning, resolveViewerCorpAccess, security, yourFactors }) {
   // Tells the advisor how to read price_source on precomputed rows (a Jita price is not a hub price).
   const AI_PRICE_SOURCE_NOTE = "price_source 'jita_fallback' means nobody lists this item at the hub, so sell_price is Jita's current price  "
     + "the hub itself has no market for it. Say so when recommending it.";
@@ -41,6 +42,21 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
       out.push(r);
     }
     return out.sort((a, b) => (b[sortCol] ?? -Infinity) - (a[sortCol] ?? -Infinity));
+  }
+
+  const KS_REGION = HUB_CONFIG.keepstar.regionId;
+  const KS_DENIED = 'C-J6MT data is only available to pilots confirmed to have docking access.';
+  // Same rule as the app. true / false, or null when the check itself failed.
+  async function keepstarAccess(req) {
+    try {
+      const dock = await fetch(`http://localhost:${PORT}/api/can-dock-keepstar`, { headers: { Authorization: req.headers.authorization } });
+      return dock.ok ? (await dock.json()).canDock !== false : null;
+    } catch { return null; }
+  }
+  // Drops Keepstar rows unless access is confirmed; only checks when there are any.
+  async function visibleRows(rows, key, req) {
+    if (!rows.some((r) => Number(r[key]) === KS_REGION) || await keepstarAccess(req) === true) return rows;
+    return rows.filter((r) => Number(r[key]) !== KS_REGION);
   }
 
   async function executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets, buildIds = [] }) {
@@ -259,7 +275,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
 
               // Group into per-hub summaries
               const hubMap = {};
-              for (const row of allRows) {
+              for (const row of await visibleRows(allRows, 'region_id', req)) {
                 const rid = row.region_id;
                 if (!hubMap[rid]) hubMap[rid] = { hub: REGIONS[rid]?.hub || `Region ${rid}`, regionId: rid, top3: [] };
                 hubMap[rid].top3.push({
@@ -306,6 +322,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
             const pcRegionId     = VALID_REGIONS.includes(toolUse.input.regionId)
                                    ? toolUse.input.regionId
                                    : 10000002;
+            if (pcRegionId === KS_REGION && await keepstarAccess(req) !== true) { toolResult = { error: KS_DENIED, results: [] }; break; }
             const pcHubName      = REGIONS[pcRegionId]?.hub || 'Jita';
 
             const { sql: pcSql, params: pcParams } = buildTopProfitableQuery({
@@ -352,7 +369,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
             }
 
             // All strategy values are pre-computed — simple lookup, no JOIN or arithmetic.
-            const rows = await dbAll(`
+            const allStrategyRows = await dbAll(`
               SELECT
                 sell_region_id, product_id, product_name,
                 product_qty, sell_price, buy_price, build_time, avg_daily_volume,
@@ -362,6 +379,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
               WHERE product_name LIKE ?
               ORDER BY sell_region_id
             `, [`%${cmQuery}%`]);
+            const rows = await visibleRows(allStrategyRows, 'sell_region_id', req);
 
             if (!rows.length) {
               toolResult = { error: `No precomputed data found for "${cmQuery}". Try a shorter or different name.` };
@@ -562,7 +580,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
               break;
             }
 
-            const priceData = await getItemPricesAllRegions(item.type_id);
+            const priceData = await visibleRows(await getItemPricesAllRegions(item.type_id), 'region_id', req);
 
             if (priceData.length === 0) {
               toolResult = { error: `No live price data found for ${item.name} across any hub. It may not be actively traded.` };
@@ -622,6 +640,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
             const iaBuyHub  = resolveHub(toolUse.input.buy_hub)  || 10000002;
             const iaSellHub = resolveHub(toolUse.input.sell_hub) || 10000043;
             const iaMinMargin = parseFloat(toolUse.input.min_margin ?? 5);
+            if ([iaBuyHub, iaSellHub].includes(KS_REGION) && await keepstarAccess(req) !== true) { toolResult = { error: KS_DENIED }; break; }
             const iaSortBy  = toolUse.input.sort_by || 'est_daily_profit';
             const iaLimit   = Math.min(50, parseInt(toolUse.input.limit || 20, 10));
 
@@ -759,6 +778,61 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
         }
 
         case "get_pi_summary": {
+          const piRef = {};
+          // PI reference data: planet-type P0 resources + PI schematic recipes from the DB
+          try {
+            const prRows = await dbAll(
+              `SELECT pr.planet_type_name, i.name AS resource_name
+               FROM pi_planet_resources pr LEFT JOIN items i ON i.type_id = pr.resource_type_id
+               ORDER BY pr.planet_type_name, i.name`
+            );
+            if (prRows.length) {
+              const byPlanet = {};
+              for (const r of prRows) (byPlanet[r.planet_type_name] || (byPlanet[r.planet_type_name] = [])).push(r.resource_name || 'unknown');
+              piRef.planet_p0_resources = byPlanet;
+            }
+            const rcRows = await dbAll(
+              `SELECT s.product_type_id, ip.name AS product, ip.pi_tier AS pTier,
+                      sm.material_type_id, im.name AS material, sm.quantity
+               FROM pi_schematics s
+               JOIN pi_schematic_materials sm ON sm.schematic_id = s.schematic_id
+               LEFT JOIN items ip ON ip.type_id = s.product_type_id
+               LEFT JOIN items im ON im.type_id = sm.material_type_id
+               ORDER BY ip.pi_tier, ip.name`
+            );
+            if (rcRows.length) {
+              const recipes = {};
+              for (const r of rcRows) {
+                const k = r.product_type_id;
+                if (!recipes[k]) recipes[k] = { product: r.product || `Type ${k}`, tier: 'P' + (r.pTier || '?'), inputs: [] };
+                recipes[k].inputs.push({ material: r.material || `Type ${r.material_type_id}`, qty: r.quantity });
+              }
+              piRef.pi_recipes = Object.values(recipes);
+            }
+          } catch (_) { /* non-critical enrichment */ }
+
+          // Optional: system planet type lookup
+          const sysName = (toolUse.input.system_name || '').trim();
+          if (sysName) {
+            try {
+              const sysRow = await dbGet(
+                `SELECT system_id, name, security_status FROM sde_systems WHERE LOWER(name) = LOWER(?)`, [sysName]
+              );
+              if (sysRow) {
+                const planets = await dbAll(
+                  `SELECT planet_index, planet_type_name FROM sde_planets WHERE system_id = ? ORDER BY planet_index`, [sysRow.system_id]
+                );
+                piRef.system_planets = {
+                  system: sysRow.name,
+                  security: sysRow.security_status,
+                  planets: planets.map(p => ({ index: p.planet_index, type: p.planet_type_name }))
+                };
+              } else {
+                piRef.system_planets = { error: `System "${sysName}" not found in SDE data.` };
+              }
+            } catch (_) { /* non-critical */ }
+          }
+
           try {
             const eveToken = req.headers.authorization?.replace(/^Bearer\s+/i, '');
             const piRes = await fetch(`http://localhost:${PORT}/api/pi/colonies?characterId=${characterId}`, {
@@ -767,11 +841,11 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
             // Never JSON-parse an error page: a non-200 or non-JSON reply becomes a plain tool error.
             const piType = piRes.headers?.get?.('content-type') || '';
             if (!piRes.ok || !piType.includes('application/json')) {
-              toolResult = { error: `PI colony data unavailable (HTTP ${piRes.status})`, note: 'PI data may require a re-login if the planets ESI scope was recently granted. Tell the player you could not read their colonies; do not guess their setup.' };
+              toolResult = { error: `PI colony data unavailable (HTTP ${piRes.status})`, note: 'PI data may require a re-login if the planets ESI scope was recently granted. Tell the player you could not read their colonies; do not guess their setup.', ...piRef };
               break;
             }
             const piData = await piRes.json();
-            if (!(piData.colonies || []).length) { toolResult = { summary: 'No active PI colonies found.', planets: [] }; break; }
+            if (!(piData.colonies || []).length) { toolResult = { summary: 'No active PI colonies found.', planets: [], ...piRef }; break; }
 
             // Max colonies = 1 + Interplanetary Consolidation (skill 2495) level, when the session has skills.
             const sessSkills = getCached(`session:${characterId}`)?.skills;
@@ -780,7 +854,8 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
 
             toolResult = buildPiSummary(piData, { maxColonies });
             toolResult.note += ' If the player harvests a material themselves they avoid buying it at market price — factor this into manufacturing cost calculations.';
-          } catch (e) { toolResult = { error: e.message, note: 'PI data may require a re-login if ESI scope was recently granted.' }; }
+            Object.assign(toolResult, piRef);
+          } catch (e) { toolResult = { error: e.message, note: 'PI data may require a re-login if ESI scope was recently granted.', ...piRef }; }
           break;
         }
 
@@ -793,21 +868,35 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
             const stMinMargin  = parseFloat(toolUse.input.min_margin_pct ?? 5);
             const stMinVolume  = parseInt(toolUse.input.min_volume ?? 20, 10);
             const stLimit      = Math.min(40, parseInt(toolUse.input.limit ?? 15, 10));
-            const jitaBook     = hubBooks['jita'];
-            if (!jitaBook || !jitaBook.size) { toolResult = { error: 'Jita price book not ready yet — try again in a moment.' }; break; }
+            const asked = String(toolUse.input.hub || 'jita').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const stHub = asked === 'cj6mt' ? 'keepstar' : asked;
+            const stCfg = HUB_CONFIG[stHub];
+            if (!stCfg) { toolResult = { error: `Unknown hub "${toolUse.input.hub}". Use one of: ${Object.keys(HUB_CONFIG).join(', ')}.` }; break; }
+            if (stCfg.isStructure) {
+              // Same rule as the app: the Keepstar market is only shown to pilots who can dock there.
+              const access = await keepstarAccess(req);
+              if (access === null) { toolResult = { error: 'Could not check docking access — try again shortly.' }; break; }
+              if (!access) { toolResult = { error: 'This pilot has no docking access to that market.' }; break; }
+            }
+            ensureHubPollerRunning?.(stHub);
+            const stBook = hubBooks[stHub];
+            if (!stBook?.size) { toolResult = { error: `${stCfg.name} price book is still loading — try again in a minute.` }; break; }
 
+            // Volume must be the chosen hub's own: Jita's lives in item_history_prices, the others in hub_history_prices.
+            const isJita = stHub === 'jita';
             const stRows = await dbAll(`
-              SELECT i.type_id, i.name, ihp.avg_30d_volume
+              SELECT i.type_id, i.name, h.avg_30d_volume
                 FROM items i
-                JOIN item_history_prices ihp ON ihp.type_id = i.type_id
-               WHERE ihp.avg_30d_volume >= ?
-                 AND i.name IS NOT NULL
-            `, [stMinVolume]);
+                JOIN ${isJita ? 'item_history_prices' : 'hub_history_prices'} h ON h.type_id = i.type_id
+               WHERE h.avg_30d_volume >= ?
+                 AND i.name IS NOT NULL${isJita ? '' : ' AND h.region_id = ?'}
+            `, isJita ? [stMinVolume] : [stMinVolume, stCfg.regionId]);
 
             const stResults = [];
             for (const row of stRows) {
-              const entry = jitaBook.get(row.type_id);
+              const entry = stBook.get(row.type_id);
               if (!entry || !entry.sell || !entry.buy || entry.buy <= 0) continue;
+              if (entry.sell > entry.buy * 1000) continue; // 0.01 ISK placeholder buy order, not a real market
               const spread_pct = (entry.sell - entry.buy) / entry.buy * 100;
               if (spread_pct < stMinMargin) continue;
               const gross_per_unit = entry.sell - entry.buy;
@@ -827,15 +916,16 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
               // order, plus sales tax on the sale.
               ...(() => {
                 const { skillMap: stSkills, standings: stStand } = getCharacterSession(characterId);
-                const fr = hubFeeRates(stSkills, stStand, 10000002);
+                const fr = hubFeeRates(stSkills, stStand, stCfg.regionId);
                 const known = Object.keys(stSkills).length > 0;
                 return {
+                  hub: stCfg.name,
                   broker_fee_pct: parseFloat((fr.brokerFeeRate * 100).toFixed(2)),
                   sales_tax_pct:  parseFloat((fr.transactionTaxRate * 100).toFixed(3)),
                   fees_from: known ? 'this pilot’s skills and standings' : 'no skills loaded (worst case)',
                 };
               })(),
-              note: 'buy_wall/sell_wall = best live Jita orders. spread_pct = (sell−buy)/buy. Gross only — net per unit = sell × (1 − broker_fee − sales_tax) − buy × (1 + broker_fee). est_daily_isk assumes you capture 100% of volume (unrealistic; use as relative ranking).',
+              note: 'buy_wall/sell_wall = best live orders at this hub. volume_30d is this hub\'s own traded volume; items with none recorded there are left out, so an empty list means FORGE has no volume data for it yet. spread_pct = (sell−buy)/buy. Gross only — net per unit = sell × (1 − broker_fee − sales_tax) − buy × (1 + broker_fee). est_daily_isk assumes you capture 100% of volume (unrealistic; use as relative ranking).',
             };
           } catch (e) { toolResult = { error: e.message }; }
           break;
