@@ -89,6 +89,14 @@ describe('Components tab', () => {
     expect(screen.getByText('Hauling remainder from Jita')).toBeTruthy();
   });
 
+  it('opens the component the arrow asked for', async () => {
+    render(<ComponentsTabView blueprints={[]} chain={chain} token="t" onSelectItem={() => {}} focus={{ typeId: 2, n: 1 }} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByRole('button', { name: /Advanced \(T2\)/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTitle('Close the chain')).toBeTruthy();
+    expect(screen.queryByLabelText('Quantity of Capital Armor Plates')).toBeNull();
+  });
+
   it('never shows or copies the list for the old quantity', async () => {
     await show(); openCapital(); type('3'); await tick();
     type('30');

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FC } from 'react';
+import { useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { apiGet } from '../api/client';
 import { MARKETS } from '../data/markets';
 import { useBuildChoices } from '../hooks/useBuildChoices';
@@ -18,10 +18,12 @@ interface Props {
   /** The signed-in pilot, whose assets are the stock on the shopping list. */
   token:        string | null;
   onSelectItem: (typeId: number, name: string) => void;
+  /** A component an ↗ arrow asked for; `n` rises with each ask. */
+  focus?:       { typeId: number; n: number } | null;
 }
 
 /** Components: search them, open any chain, and type how many you want to build a shopping list. */
-const ComponentsTabView: FC<Props> = ({ blueprints, chain, token, onSelectItem }) => {
+const ComponentsTabView: FC<Props> = ({ blueprints, chain, token, onSelectItem, focus }) => {
   const [catalogue, setCatalogue] = useState<ComponentCatalogue | null>(null);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
@@ -41,13 +43,25 @@ const ComponentsTabView: FC<Props> = ({ blueprints, chain, token, onSelectItem }
   const matches = (items: ComponentItem[]) => items.filter((i) => i.name.toLowerCase().includes(query));
   const yours = matches(all.filter((i) => held.has(i.blueprintId)));
 
+  // Show the asked-for component once: clear the search and, unless it is listed under Yours, open its group.
+  const [seen, setSeen] = useState(0);
+  const target = focus ? all.find((i) => i.typeId === focus.typeId) : undefined;
+  if (focus && target && focus.n !== seen) {
+    setSeen(focus.n);
+    setSearch('');
+    const group = catalogue?.groups.find((g) => g.items.includes(target));
+    if (group && !held.has(target.blueprintId)) setOpenGroups((s) => new Set(s).add(group.label));
+  }
+  const focusOf = (item: ComponentItem) => (focus && focus.typeId === item.typeId ? focus.n : 0);
+
   const toggleGroup = (label: string) => setOpenGroups((s) => {
     const next = new Set(s);
     if (!next.delete(label)) next.add(label);
     return next;
   });
-  const rows = (items: ComponentItem[]) => items.map((item) => (
-    <ComponentRow key={item.typeId} item={item} owned={held.has(item.blueprintId)} units={list.qty[item.typeId]}
+  // `first`: where the asked-for component opens (Yours if you hold it, not its group as well).
+  const rows = (items: ComponentItem[], first: boolean) => items.map((item) => (
+    <ComponentRow key={item.typeId} focus={first || !held.has(item.blueprintId) ? focusOf(item) : 0} item={item} owned={held.has(item.blueprintId)} units={list.qty[item.typeId]}
       onUnits={(n) => list.setQty(item.typeId, n)} chain={own} onSelectItem={onSelectItem} />
   ));
 
@@ -62,7 +76,7 @@ const ComponentsTabView: FC<Props> = ({ blueprints, chain, token, onSelectItem }
           {yours.length > 0 && (
             <section aria-label="Yours">
               <h3 className="comp-group-title">Yours</h3>
-              {rows(yours)}
+              {rows(yours, true)}
             </section>
           )}
           {catalogue?.groups.map((g) => {
@@ -75,7 +89,7 @@ const ComponentsTabView: FC<Props> = ({ blueprints, chain, token, onSelectItem }
                   onClick={() => toggleGroup(g.label)}>
                   {open ? '▾' : '▸'} {g.label} ({items.length})
                 </button>
-                {open && rows(items)}
+                {open && rows(items, false)}
               </section>
             );
           })}
@@ -94,12 +108,18 @@ interface RowProps {
   onUnits:      (n: number) => void;
   chain:        ChainContext;
   onSelectItem: (typeId: number, name: string) => void;
+  /** Above 0 when an arrow asked for this row. */
+  focus:        number;
 }
 
-const ComponentRow: FC<RowProps> = ({ item, owned, units, onUnits, chain, onSelectItem }) => {
+const ComponentRow: FC<RowProps> = ({ item, owned, units, onUnits, chain, onSelectItem, focus }) => {
   const [open, setOpen] = useState(false);
+  const [asked, setAsked] = useState(0);
+  if (focus && focus !== asked) { setAsked(focus); setOpen(true); }
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus) row.current?.scrollIntoView?.({ block: 'start' }); }, [focus]);
   return (
-    <div className="comp-item">
+    <div className="comp-item" ref={row}>
       <div className="comp-row">
         <button type="button" className="btn-reset comp-arrow" aria-expanded={open}
           title={open ? 'Close the chain' : `Show the production chain of ${item.name}`} onClick={() => setOpen((o) => !o)}>

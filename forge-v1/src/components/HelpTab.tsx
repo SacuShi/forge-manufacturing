@@ -383,7 +383,7 @@ const HelpTab: FC = () => (
       <ul style={S.ul}>
         <li style={S.li}><strong>Shopping list</strong>: a quantity puts the component on it. <strong>Buy</strong> lists the part; <strong>Build</strong> (needs the blueprint) lists its ingredients instead.</li>
         <li style={S.li}><strong>Use my stock</strong> takes what you already own, wherever it sits, off ingredients and parts. It doesn't reduce the number you typed.</li>
-        <li style={S.li}>Hauling is one trip from your buying hub, using your haulage settings. If the hub can&apos;t supply everything, the remainder comes from Jita as a second trip, shown on its own line. Chain lines are before hauling.</li>
+        <li style={S.li}>Hauling is one trip from your buying hub, using your haulage settings. If the hub can&apos;t supply everything, the remainder comes from Jita as a second trip, shown on its own line. Chain lines are before hauling. The ↗ beside a component part in any chain opens it here.</li>
         <li style={S.li}>Chain figures use True Profit's calculation: your ME, structure, rigs and Buy | Build choices.</li>
       </ul>
     </Section>

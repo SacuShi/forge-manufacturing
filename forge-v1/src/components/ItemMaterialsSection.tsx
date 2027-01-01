@@ -8,6 +8,7 @@ import { itemIconUrl } from '../utils/icons';
 import { ChainTree, DecryptorSelect } from './ChainTree';
 import { useMaterialBreakdown, type ChainContext } from '../hooks/useMaterialBreakdown';
 import { BuildToggle } from './BuildToggle';
+import PlanButton from './PlanButton';
 import { INVENTION_DECRYPTORS, type ItemDetailApiResponse, type InterHubArbRow, type Market, type MaterialStockCheckResponse, type TrueCostResponse } from '../types';
 import { onActivateKey } from '../utils/a11y';
 
@@ -504,6 +505,7 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ chain, apiDetail,
                               className={`btn-reset btn-reset-inline mat-badge ${isOwned ? 'mat-badge-own' : 'mat-badge-chain'}`}>
                               {isExpanded ? '▾' : '▸'} ⛓ {isOwned ? 'owned' : 'chain'}
                             </button>
+                            <PlanButton typeId={mat.materialId} name={mat.name} />
                             <BuildToggle typeId={mat.materialId} name={mat.name} owned={isOwned}
                               buy={hintOf(mat.materialId)?.buy} build={hintOf(mat.materialId)?.build} qty={hintOf(mat.materialId)?.quantity} />
                           </span>

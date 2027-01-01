@@ -141,6 +141,8 @@ interface MainContentProps {
   onOpenSettings?: (section?: 'haulage') => void;
   /** Buy / sell hub strip for the active page (renders nothing on pages without one) */
   hubBar:          ReactNode;
+  /** The component an ↗ arrow asked the Components page to open. */
+  componentFocus:  { typeId: number; n: number } | null;
   /** The One-Time Setup page, shown on its tab */
   setupPage:       ReactNode;
   /** Haulage is on AND Leg 1 has a rate/method, i.e. Jita imports can be costed (not the same as the Haul column flag) */
@@ -226,6 +228,7 @@ const MainContent: FC<MainContentProps> = ({
   materialRegionId,
   onOpenSettings,
   hubBar,
+  componentFocus,
   setupPage,
   importHaulConfigured,
   haulConfigOpen       = false,
@@ -591,7 +594,7 @@ const MainContent: FC<MainContentProps> = ({
       <AssetsTabView activeTab={activeTab} assetExportSet={assetExportSet} assetSearch={assetSearch} assetSort={assetSort} assetSortDir={assetSortDir} bpcTypeIds={bpcTypeIds} bpoTypeIds={bpoTypeIds} expandedLocs={expandedLocs} hideAssetSafety={hideAssetSafety} lastExportIdx={lastExportIdx} locationGroups={locationGroups} locationLabelFor={locationLabelFor} onSelectItem={onSelectItem} rawAssets={rawAssets} safetyHoldings={safetyHoldings} safetyUnvaluedTypes={safetyUnvaluedTypes} safetyValuable={safetyValuable} safetyWrapCount={safetyWrapCount} sendToAppraise={sendToAppraise} setAssetExportSet={setAssetExportSet} setAssetSearch={setAssetSearch} setAssetSort={setAssetSort} setAssetSortDir={setAssetSortDir} setExpandedLocs={setExpandedLocs} setHideAssetSafety={setHideAssetSafety} setLastExportIdx={setLastExportIdx} visibleItemKeys={visibleItemKeys} />
 
       {activeTab === 'components' && (
-        <ComponentsTab blueprints={blueprints} chain={chain} token={token} onSelectItem={onSelectItem} />
+        <ComponentsTab blueprints={blueprints} chain={chain} token={token} onSelectItem={onSelectItem} focus={componentFocus} />
       )}
 
       {/* Item Appraisal */}

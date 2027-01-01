@@ -54,6 +54,7 @@ import type {
   InterHubHaulResult,
   SetupSection,
 } from './types';
+import { OPEN_COMPONENT } from './hooks/componentLink';
 import { useAuth, REMEMBER_PROMPT_SHOWN_KEY } from './hooks/useAuth';
 import { useItemDetail } from './hooks/useItemDetail';
 import { useBuildChoices } from './hooks/useBuildChoices';
@@ -107,6 +108,18 @@ const AppShell: FC = () => {
   const [chatOpen, setChatOpen] = useState(false);
   const [chatAutoOpened, setChatAutoOpened] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  // An ↗ arrow in a chain: show that component on the Components page.
+  const [componentFocus, setComponentFocus] = useState<{ typeId: number; n: number } | null>(null);
+  useEffect(() => {
+    let n = 0;
+    const open = (e: Event) => {
+      setComponentFocus({ typeId: (e as CustomEvent<number>).detail, n: ++n });
+      setActiveTab('components');
+      if (window.innerWidth < 1200) setDetailOpen(false);   // there the info panel covers the page
+    };
+    window.addEventListener(OPEN_COMPONENT, open);
+    return () => window.removeEventListener(OPEN_COMPONENT, open);
+  }, []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
   const [selectedName, setSelectedName] = useState('');
@@ -742,6 +755,7 @@ const AppShell: FC = () => {
           blueprints={allBlueprints}
           activeTab={activeTab}
           onTabChange={(tab) => {
+            setComponentFocus(null);
             setActiveTab(tab);
             setDrawerOpen(false);
           }}
@@ -805,7 +819,8 @@ const AppShell: FC = () => {
 
         <MainContent
           activeTab={activeTab}
-          onTabChange={(tab) => { setSettingsFocus(null); setActiveTab(tab); }}
+          onTabChange={(tab) => { setSettingsFocus(null); setComponentFocus(null); setActiveTab(tab); }}
+          componentFocus={componentFocus}
           hubBar={
             <HubBar
               activeTab={activeTab}

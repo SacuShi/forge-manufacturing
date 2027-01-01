@@ -6,6 +6,7 @@ import { formatISKDisplay as formatISK } from '../utils/format';
 import { itemIconUrl } from '../utils/icons';
 import { onActivateKey } from '../utils/a11y';
 import { BuildToggle } from './BuildToggle';
+import PlanButton from './PlanButton';
 
 interface ChainTreeProps {
   /** The product whose blueprint materials we expand (one level). */
@@ -113,6 +114,7 @@ const ChainRow: FC<ChainRowProps> = ({ mat, chain, depth, onSelectItem }) => {
           {mat.piTier && (
             <span style={{ marginLeft: 4, fontSize: 8, color: 'var(--color-reaction)' }}>PI·P{mat.piTier}</span>
           )}
+          <PlanButton typeId={mat.materialId} name={mat.name} />
         </span>
 
         <span className="chain-qty" style={{ fontSize: 9, color: 'var(--color-text-tertiary)', flexShrink: 0 }}>
