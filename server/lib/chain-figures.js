@@ -51,4 +51,7 @@ async function chainNode({ typeId, units, me, book, buildSet, pilot, price }) {
   };
 }
 
-module.exports = { chainNode };
+/** Imports are priced at Jita, so a hub elsewhere needs both loaded before any figure is whole. */
+const pricesReady = ({ matRegionId, matWarm, jitaLoaded }) => matWarm && (matRegionId === 10000002 || jitaLoaded);
+
+module.exports = { chainNode, pricesReady };

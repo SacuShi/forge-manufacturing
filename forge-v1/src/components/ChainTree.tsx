@@ -129,7 +129,7 @@ const ChainRow: FC<ChainRowProps> = ({ mat, chain, depth, onSelectItem }) => {
               {mat.priceScope === 'jita' || mat.priceScope === 'mixed' ? 'J' : mat.priceScope === 'history' ? '~' : '?'}
             </span>
           )}
-          {mat.build != null ? (
+          {mat.build != null || mat.canManufacture ? (
             <>
               <span style={{
                 color: mat.recommendation === 'buy' ? 'var(--color-success)' : 'var(--color-text-tertiary)',
@@ -142,7 +142,7 @@ const ChainRow: FC<ChainRowProps> = ({ mat, chain, depth, onSelectItem }) => {
                 color: mat.recommendation === 'build' ? 'var(--color-success)' : 'var(--color-text-tertiary)',
                 fontWeight: mat.recommendation === 'build' ? 700 : 400,
               }}>
-                {formatISK(mat.build)}
+                {mat.build != null ? formatISK(mat.build) : '—'}
               </span>
             </>
           ) : (

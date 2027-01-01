@@ -12,6 +12,8 @@ const PRODUCT = 900001;
 const BLUEPRINT = 900101;
 // A second product that needs a buildable component: 10 x COMPONENT + 100 Tritanium; the component is built from 50 Pyerite.
 const CRUISER = 900002, CRUISER_BP = 900102, COMPONENT = 900003, COMPONENT_BP = 900103;
+// A reaction that consumes the built component.
+const REACTED = 900004, REACTED_FORMULA = 900104;
 const COMPONENT_BUILD_SECONDS = 100, CRUISER_BUILD_SECONDS = 1000;
 
 const types = [
@@ -23,6 +25,7 @@ const types = [
   { id: CRUISER, name: 'Test Cruiser', group: 26 },
   { id: COMPONENT, name: 'Test Component', group: 334 },
   { id: COMPONENT_BP, name: 'Test Component Blueprint', group: 105 },
+  { id: REACTED, name: 'Test Reacted Material', group: 429 },
 ];
 
 // Base (ME 0, one run) material list and build time of the blueprint.
@@ -83,6 +86,8 @@ function seedRows() {
   rows.push(['INSERT INTO blueprint_materials VALUES (?,?,?)', [CRUISER_BP, TRIT, 100]]);
   rows.push(['INSERT INTO blueprints (blueprint_id, product_id, product_quantity, build_time, activity_id) VALUES (?,?,?,?,1)', [COMPONENT_BP, COMPONENT, 1, COMPONENT_BUILD_SECONDS]]);
   rows.push(['INSERT INTO blueprint_materials VALUES (?,?,?)', [COMPONENT_BP, PYER, 50]]);
+  rows.push(['INSERT INTO blueprints (blueprint_id, product_id, product_quantity, build_time, activity_id) VALUES (?,?,?,?,9)', [REACTED_FORMULA, REACTED, 1, 100]]);
+  rows.push(['INSERT INTO blueprint_materials VALUES (?,?,?)', [REACTED_FORMULA, COMPONENT, 10]]);
   rows.push(['INSERT INTO sde_systems VALUES (?,?,?,?,?)', [JITA_SYSTEM, 'Jita', JITA_REGION, 20000020, 0.9459]]);
   return rows;
 }
@@ -100,7 +105,7 @@ const expectedEiv = (runs) => materials.reduce((s, m) => s + m.qty * runs * adju
 
 module.exports = {
   JITA_REGION, JITA_SYSTEM, HUB_STATION, OTHER_STATION, TRIT, PYER, MEXA, PRODUCT, BLUEPRINT,
-  CRUISER, CRUISER_BP, COMPONENT, COMPONENT_BP, COMPONENT_BUILD_SECONDS, CRUISER_BUILD_SECONDS,
+  CRUISER, CRUISER_BP, COMPONENT, COMPONENT_BP, REACTED, REACTED_FORMULA, COMPONENT_BUILD_SECONDS, CRUISER_BUILD_SECONDS,
   types, materials, BUILD_TIME_SECONDS, INDUSTRY_SKILL, adjusted, hubSell, otherSell, COST_INDEX_MANUFACTURING,
   esiFixtures, SEED_SQL, seedRows, expectedMaterials, expectedEiv,
 };

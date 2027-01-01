@@ -69,3 +69,13 @@ describe('one chain level', () => {
     expect(await node(T)).toBeNull();
   });
 });
+
+describe('chain prices readiness', () => {
+  const { pricesReady } = require('../../lib/chain-figures');
+  it('waits for Jita too when the material hub is elsewhere', () => {
+    expect(pricesReady({ matRegionId: 10000043, matWarm: true, jitaLoaded: false })).toBe(false);
+    expect(pricesReady({ matRegionId: 10000043, matWarm: true, jitaLoaded: true })).toBe(true);
+    expect(pricesReady({ matRegionId: 10000002, matWarm: true, jitaLoaded: false })).toBe(true);
+    expect(pricesReady({ matRegionId: 10000002, matWarm: false, jitaLoaded: true })).toBe(false);
+  });
+});

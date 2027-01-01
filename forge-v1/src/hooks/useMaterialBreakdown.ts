@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { MaterialBreakdownResponse } from '../types';
-import { apiPost } from '../api/client';
+import { MAX_RETRIES, postShared, retryable } from './figureRequests';
 import { useBuildChoices } from './useBuildChoices';
 
 // ── Chain drill-down (inline reaction / manufacturing tree) ───────────────────
@@ -13,31 +13,43 @@ export interface ChainContext {
   token:            string | null;
   /** Bumped when Manufacturing Setup is saved. */
   settingsVersion:  number;
+  /** Bumped when your stock and blueprints reach the server. */
+  sessionVersion?:  number;
 }
+
+const TYPING_MS = 500;
 
 interface Settled { item: number; key: string; data: MaterialBreakdownResponse | null; failed: boolean }
 
 /** One level of the chain beneath a product, for `job.units` of it (default: one run); shared by the chain tree and the hints. */
 export function useMaterialBreakdown(typeId: number | null, ctx: ChainContext, job: { units?: number; me?: number } = {}) {
   const { ids, key: buildKey } = useBuildChoices();
-  const { regionId, materialRegionId, token, settingsVersion } = ctx;
-  const { units, me } = job;
+  const { regionId, materialRegionId, token, settingsVersion, sessionVersion } = ctx;
+  const { me } = job;
+  // A typed quantity is asked about once the typing stops; another item is asked about at once.
+  const [held, setHeld] = useState({ typeId, units: job.units });
+  if (held.typeId !== typeId) setHeld({ typeId, units: job.units });
+  const units = held.typeId === typeId ? held.units : job.units;
+  useEffect(() => {
+    const timer = setTimeout(() => setHeld({ typeId, units: job.units }), TYPING_MS);
+    return () => clearTimeout(timer);
+  }, [typeId, job.units]);
   const [settled, setSettled] = useState<Settled | null>(null);
-  const [retry, setRetry] = useState(0);   // bumps while the hub's prices are still loading
-  const requestKey = [typeId, regionId, materialRegionId, token, settingsVersion, units, me, buildKey].join('|');
+  const [retry, setRetry] = useState({ key: '', count: 0 });
+  const requestKey = [typeId, regionId, materialRegionId, token, settingsVersion, sessionVersion, units, me, buildKey].join('|');
 
   useEffect(() => {
     if (typeId === null || !token) return;
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    apiPost<MaterialBreakdownResponse>('/api/material-breakdown',
+    postShared<MaterialBreakdownResponse>('/api/material-breakdown',
       { typeId, units, me, regionId, materialRegionId, build_ids: [...ids] }, token)
       .then((data) => { if (!cancelled) setSettled({ item: typeId, key: requestKey, data, failed: false }); })
-      .catch(() => {
+      .catch((e: unknown) => {
         if (cancelled) return;
         setSettled({ item: typeId, key: requestKey, data: null, failed: true });
-        // most likely the hub's prices are still loading (HTTP 503): try again a few times
-        if (retry < 4) retryTimer = setTimeout(() => setRetry((n) => n + 1), 6000);
+        const count = retry.key === requestKey ? retry.count : 0;
+        if (retryable(e) && count < MAX_RETRIES) retryTimer = setTimeout(() => setRetry({ key: requestKey, count: count + 1 }), 6000);
       });
     return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); };
   }, [typeId, token, regionId, materialRegionId, units, me, ids, requestKey, retry]);

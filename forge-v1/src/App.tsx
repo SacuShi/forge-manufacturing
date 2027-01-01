@@ -140,6 +140,7 @@ const AppShell: FC = () => {
   // (computed under the OLD rig selection) until something unrelated happened
   // to trigger a refetch (switching items, changing runs, ...).
   const [settingsVersion,  setSettingsVersion]  = useState(0);
+  const [sessionVersion,   setSessionVersion]   = useState(0);   // your stock and blueprints reached the server
 
   // v1.5 — Multi-character: view isolation + fee character selection
   // viewCharacterId: null = combined view; a characterId = isolated single-char view
@@ -434,7 +435,7 @@ const AppShell: FC = () => {
         skills:    bestSkillsArray,          // best level of each skill across all loaded characters (build filters)
         own_skills: auth.skills,             // THIS character's own levels — fees and build time use these
         standings: auth.hasStandingsScope ? auth.primaryStandings : null,
-      }, auth.token ?? undefined).catch(() => { /* non-fatal */ });
+      }, auth.token ?? undefined).then(() => setSessionVersion((v) => v + 1)).catch(() => { /* non-fatal */ });
     }, 1500);
 
     return () => {
@@ -841,7 +842,7 @@ const AppShell: FC = () => {
           marketSearching={marketSearching}
           onMarketSearch={handleMarketSearch}
           blueprints={allBlueprints}
-          chain={{ regionId: selectedMarket.id, materialRegionId: selectedSourceMarket.id, token: feeToken, settingsVersion }}
+          chain={{ regionId: selectedMarket.id, materialRegionId: selectedSourceMarket.id, token: feeToken, settingsVersion, sessionVersion }}
           assets={combinedAssets}
           rawAssets={allRawAssets}
           safetyBlueprintCount={safetyBlueprintCount}
@@ -905,7 +906,7 @@ const AppShell: FC = () => {
         />
 
         <RightSidebar
-          chain={{ regionId: selectedMarket.id, materialRegionId: selectedSourceMarket.id, token: feeToken, settingsVersion }}
+          chain={{ regionId: selectedMarket.id, materialRegionId: selectedSourceMarket.id, token: feeToken, settingsVersion, sessionVersion }}
           refiningSlot={<RefiningPanel typeId={selectedTypeId} token={auth.token} onOpenSetup={() => openSetup('refining')} />}
           bpMetadata={bpMetadataApp}
           selectedTypeId={selectedTypeId}

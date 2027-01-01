@@ -295,6 +295,7 @@
      "900001": "string",
      "900002": "string",
      "900003": "string",
+     "900004": "string",
      "900101": "string",
      "900103": "string"
     }
@@ -311,6 +312,7 @@
      "900001": "string",
      "900002": "string",
      "900003": "string",
+     "900004": "string",
      "900101": "string",
      "900103": "string"
     }
@@ -347,6 +349,11 @@
       "array": [
        "string"
       ]
+     },
+     "429": {
+      "array": [
+       "string"
+      ]
      }
     },
     "items": {
@@ -356,6 +363,7 @@
      "900001": "number",
      "900002": "number",
      "900003": "number",
+     "900004": "number",
      "900101": "number",
      "900103": "number"
     }
@@ -390,6 +398,11 @@
       "array": [
        "string"
       ]
+     },
+     "429": {
+      "array": [
+       "string"
+      ]
      }
     },
     "items": {
@@ -399,6 +412,7 @@
      "900001": "number",
      "900002": "number",
      "900003": "number",
+     "900004": "number",
      "900101": "number",
      "900103": "number"
     }
@@ -531,6 +545,19 @@
        ]
       },
       "productId": "number"
+     },
+     "900104": {
+      "blueprintId": "number",
+      "buildTime": "number",
+      "materials": {
+       "array": [
+        {
+         "quantity": "number",
+         "typeId": "number"
+        }
+       ]
+      },
+      "productId": "number"
      }
     }
    }
@@ -567,6 +594,19 @@
       "productId": "number"
      },
      "900103": {
+      "blueprintId": "number",
+      "buildTime": "number",
+      "materials": {
+       "array": [
+        {
+         "quantity": "number",
+         "typeId": "number"
+        }
+       ]
+      },
+      "productId": "number"
+     },
+     "900104": {
       "blueprintId": "number",
       "buildTime": "number",
       "materials": {
@@ -4119,6 +4159,7 @@
     "goods": "number",
     "haulRouteKnown": "boolean",
     "hauling": "null",
+    "ignoredIds": "array(empty)",
     "lines": {
      "array": [
       {
@@ -4139,6 +4180,7 @@
     "goods": 10000000,
     "haulRouteKnown": true,
     "hauling": null,
+    "ignoredIds": [],
     "lines": [
      {
       "cost": 10000000,

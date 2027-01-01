@@ -47,6 +47,13 @@ describe('chain figures match True Profit', () => {
     expect(body.self.buy).toBe(U.hubSell[U.CRUISER]);
   });
 
+  it('builds a part with your manufacturing structure even under a reaction', async () => {
+    const PILOT = 2103;
+    await login(PILOT, { settings: { structure_type_id: 35825 } });   // Raitaru: 1% material bonus
+    const m = part(await chain(PILOT, U.REACTED));
+    expect(near(m.build, await cost(PILOT, U.COMPONENT, { runs: 10 }))).toBe(true);
+  });
+
   it('keeps hauling out of the chain lines', async () => {
     const before = await chain(NONE, U.CRUISER);
     await login(NONE, { settings: { haul_enabled: true, leg1_method: 'self_haul', leg1_self_fuel: 5000 } });
@@ -118,6 +125,13 @@ describe('shopping list', () => {
     expect(two.total).toBe(two.goods + 5000);
     const none = await list(WITH_STOCK, parts, { build_ids: [U.COMPONENT], use_stock: true });
     expect(none).toMatchObject({ hauling: null, total: 0 });
+  });
+
+  it('says which Build choices it could not use', async () => {
+    const NOBP = 2204;
+    await login(NOBP);
+    expect((await list(NOBP, parts, { build_ids: [U.COMPONENT] })).ignoredIds).toEqual([U.COMPONENT]);
+    expect((await list(PILOT, parts, { build_ids: [U.COMPONENT] })).ignoredIds).toEqual([]);
   });
 
   it('refuses an empty list or a silly quantity', async () => {

@@ -24,7 +24,7 @@ const { nonBuiltSource } = require('../lib/item-origin');
 const { loadReactionSetup } = require('../lib/reaction-setup');
 const { listChainContext, recipeBook, blueprintFacts, componentTimeFor, componentMatMultFor, chainFactors } = require('../lib/list-figures');
 const { expandBuilds, ownedBuildSet, parseBuildIds } = require('../lib/build-chain');
-const { chainNode } = require('../lib/chain-figures');
+const { chainNode, pricesReady } = require('../lib/chain-figures');
 const { bestByBlueprint } = require('../lib/ai-my-blueprints');
 const { getCached } = require('../lib/cache');
 
@@ -138,7 +138,17 @@ async function trueCost(characterId, input) {
     const mods       = isReaction
       ? IM.reactionModifiers(setup, productRow?.group_id, skillMap)
       : IM.modifiersForProduct(setup, productRow?.group_id);
-    const componentSetups = { mfg: isReaction ? IM.describeSetup({}) : setup, reaction: rxFull.setup };
+    // A reaction's manufactured inputs are still built in your manufacturing structure, with its rigs.
+    const mfgSysRow  = isReaction && settings?.system_id
+      ? await dbGet('SELECT security_status FROM sde_systems WHERE system_id = ?', [settings.system_id])
+      : null;
+    const componentSetups = {
+      mfg: isReaction ? IM.describeSetup({
+        structureTypeId: settings?.structure_type_id || null, rigIds,
+        systemSecurity:  mfgSysRow ? mfgSysRow.security_status : null,
+      }) : setup,
+      reaction: rxFull.setup,
+    };
     const bpMeMult   = IM.blueprintMeMult(baseME);
     const meFactor   = bpMeMult * mods.matMult;          // total material multiplier for this job
     const effectiveME = (1 - meFactor) * 100;            // combined % reduction (display)
@@ -442,7 +452,7 @@ async function trueCost(characterId, input) {
 
     const own = {
       // Only while the material hub's prices are live.
-      chainKit: matWarm ? async () => ({ book: await recipeBook(), pilot: await pilotFor(), priceLines, haulFor }) : null,
+      chainKit: pricesReady({ matRegionId, matWarm, jitaLoaded: !!rawJitaPrices }) ? async () => ({ book: await recipeBook(), pilot: await pilotFor(), priceLines, haulFor }) : null,
       matRegionId,
       materials,
       // For "your figures": your own run time, your skills/structure, and every blueprint you hold (components included).
@@ -847,8 +857,9 @@ router.post('/api/shopping-list', security.apiLimiter, security.verifyEveToken, 
     const stock = new Map();
     if (use_stock) for (const a of assets || []) stock.set(a.type_id, (stock.get(a.type_id) || 0) + a.quantity);
 
-    const built = expandBuilds(items.map(i => ({ material_id: i.typeId, qty: i.units })),
-      ownedBuildSet(parseBuildIds(req.body.build_ids), book, pilot.ownedByBp), book, pilot, stock);
+    const ticked = parseBuildIds(req.body.build_ids);
+    const buildSet = ownedBuildSet(ticked, book, pilot.ownedByBp);
+    const built = expandBuilds(items.map(i => ({ material_id: i.typeId, qty: i.units })), buildSet, book, pilot, stock);
     const bought = built.raw.filter(l => l.qty > 0);
     const priced = priceLines(bought);
     const sourceOf = new Map(priced.sourcing.map(s => [s.material_id, s]));
@@ -872,6 +883,8 @@ router.post('/api/shopping-list', security.apiLimiter, security.verifyEveToken, 
     res.json({
       lines, goods, hauling, total: goods === null ? null : goods + (hauling || 0),
       haulRouteKnown: routeKnown, stockKnown: !!assets,
+      // Ticked Build but listed here as a purchase: no blueprint for it is held.
+      ignoredIds: ticked.map(Number).filter(id => !buildSet.has(id) && ids.includes(id)),
     });
   } catch (err) {
     logger.error('Shopping list error:', err.message);

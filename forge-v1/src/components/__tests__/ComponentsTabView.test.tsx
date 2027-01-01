@@ -79,6 +79,37 @@ describe('Components tab', () => {
     expect(screen.getByText('Total to buy')).toBeTruthy();
   });
 
+  it('never shows or copies the list for the old quantity', async () => {
+    await show(); openCapital(); type('3'); await tick();
+    type('30');
+    expect(screen.queryByText(/Pyerite/)).toBeNull();
+    expect((screen.getByRole('button', { name: 'Copy for Multibuy' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('says when a Build choice was listed as Buy', async () => {
+    post.mockResolvedValue({ ...list, ignoredIds: [1] } as never);
+    await show(); openCapital(); type('3'); await tick();
+    expect(screen.getByText(/listed as Buy/).textContent).toContain('Capital Armor Plates');
+  });
+
+  it('asks for chains as the signed-in pilot, like the list beside them', async () => {
+    render(<ComponentsTabView blueprints={[]} chain={{ ...chain, token: 'alt' }} token="pilot" onSelectItem={() => {}} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    openCapital();
+    fireEvent.click(screen.getByTitle('Show the production chain of Capital Armor Plates'));
+    await tick();
+    expect(post).toHaveBeenCalledWith('/api/material-breakdown', expect.anything(), 'pilot');
+  });
+
+  it('shows a dash for a build cost it does not know', async () => {
+    post.mockResolvedValue({ typeId: 1, manufacturable: true, units: 1, self: { buy: 10, build: null }, materials: [
+      { materialId: 9, name: 'Sub Part', quantity: 2, buy: 500, build: null, priceScope: 'hub', canManufacture: true, activityId: 1, blueprintOwned: true, piTier: null, recommendation: 'buy' }] } as never);
+    await show(); openCapital();
+    fireEvent.click(screen.getByTitle('Show the production chain of Capital Armor Plates'));
+    await tick();
+    expect(screen.getByTitle('Open Sub Part in market view').textContent).toMatch(/\/ —$/);
+  });
+
   it('lists components you hold a blueprint for under Yours', async () => {
     await show([{ type_id: 102 } as EsiBlueprint]);
     const yours = screen.getByRole('region', { name: 'Yours' });

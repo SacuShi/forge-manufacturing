@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiPost } from '../api/client';
+import { MAX_RETRIES, postShared, retryable } from './figureRequests';
 import { useBuildChoices } from './useBuildChoices';
 import type { ChainContext } from './useMaterialBreakdown';
 import type { ShoppingListResponse } from '../types';
@@ -26,9 +26,9 @@ interface Settled { key: string; data: ShoppingListResponse | null; failed: bool
 export function useShoppingList(ctx: ChainContext) {
   const [saved, setSaved] = useState<Saved>(load);
   const [settled, setSettled] = useState<Settled | null>(null);
-  const [retry, setRetry] = useState(0);
+  const [retry, setRetry] = useState({ key: '', count: 0 });
   const { ids, key: buildKey } = useBuildChoices();
-  const { regionId, materialRegionId, token, settingsVersion } = ctx;
+  const { regionId, materialRegionId, token, settingsVersion, sessionVersion } = ctx;
 
   useEffect(() => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch { /* not saved, still applied this visit */ }
@@ -36,21 +36,22 @@ export function useShoppingList(ctx: ChainContext) {
 
   const items = Object.entries(saved.qty).slice(0, MAX_ITEMS).map(([typeId, units]) => ({ typeId: Number(typeId), units }));
   const itemsKey = JSON.stringify(items);
-  const requestKey = [itemsKey, saved.useStock, regionId, materialRegionId, token, settingsVersion, buildKey].join('|');
+  const requestKey = [itemsKey, saved.useStock, regionId, materialRegionId, token, settingsVersion, sessionVersion, buildKey].join('|');
 
   useEffect(() => {
     if (itemsKey === '[]' || !token) return;
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const timer = setTimeout(() => {
-      apiPost<ShoppingListResponse>('/api/shopping-list', {
+      postShared<ShoppingListResponse>('/api/shopping-list', {
         items: JSON.parse(itemsKey) as unknown, use_stock: saved.useStock, regionId, materialRegionId, build_ids: [...ids],
       }, token)
         .then((data) => { if (!cancelled) setSettled({ key: requestKey, data, failed: false }); })
-        .catch(() => {
+        .catch((e: unknown) => {
           if (cancelled) return;
           setSettled({ key: requestKey, data: null, failed: true });
-          if (retry < 4) retryTimer = setTimeout(() => setRetry((n) => n + 1), 6000);   // prices may still be loading
+          const count = retry.key === requestKey ? retry.count : 0;
+          if (retryable(e) && count < MAX_RETRIES) retryTimer = setTimeout(() => setRetry({ key: requestKey, count: count + 1 }), 6000);
         });
     }, DELAY_MS);
     return () => { cancelled = true; clearTimeout(timer); if (retryTimer) clearTimeout(retryTimer); };
@@ -70,7 +71,8 @@ export function useShoppingList(ctx: ChainContext) {
     clear: () => setSaved((s) => ({ ...s, qty: {} })),
     useStock: saved.useStock,
     setUseStock: (useStock: boolean) => setSaved((s) => ({ ...s, useStock })),
-    data: wanted ? settled?.data ?? null : null,
+    // Only the reply to what is asked now: an older list must never be read or copied as this one.
+    data: wanted && settled?.key === requestKey ? settled.data : null,
     loading: wanted && !!token && settled?.key !== requestKey,
     error: wanted && !token ? 'login' as const : wanted && settled?.key === requestKey && settled.failed ? 'unavailable' as const : null,
   };

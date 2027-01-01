@@ -60,6 +60,11 @@ const ShoppingListPanel: FC<Props> = ({ list, nameOf }) => {
           <div className="shop-row"><span>Goods</span><span>{isk(data.goods)}</span></div>
           {data.hauling !== null && <div className="shop-row"><span>Hauling (one trip)</span><span>{isk(data.hauling)}</span></div>}
           <div className="shop-row shop-total"><span>Total to buy</span><span>{isk(data.total)}</span></div>
+          {!!data.ignoredIds?.length && (
+            <p className="shop-note">
+              No blueprint held, so listed as Buy: {data.ignoredIds.map((id) => data.lines.find((l) => l.typeId === id)?.name ?? nameOf(id)).join(', ')}.
+            </p>
+          )}
           {!data.haulRouteKnown && <p className="shop-note">Hauling isn't included: the route couldn't be looked up.</p>}
           {list.useStock && !data.stockKnown && <p className="shop-note">Your assets aren't loaded, so no stock was taken off. Reload FORGE.</p>}
         </>

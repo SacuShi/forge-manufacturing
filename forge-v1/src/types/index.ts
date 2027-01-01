@@ -1349,4 +1349,6 @@ export interface ShoppingListResponse {
   total: number | null;
   haulRouteKnown: boolean;
   stockKnown: boolean;
+  /** Ticked Build but bought: no blueprint held. */
+  ignoredIds?: number[];
 }

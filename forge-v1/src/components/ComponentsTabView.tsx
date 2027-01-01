@@ -25,7 +25,9 @@ const ComponentsTabView: FC<Props> = ({ blueprints, chain, token, onSelectItem }
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
-  const list = useShoppingList({ ...chain, token });
+  // Chains and list both use the signed-in pilot, whose blueprints and stock the server holds.
+  const own: ChainContext = { ...chain, token };
+  const list = useShoppingList(own);
 
   useEffect(() => {
     apiGet<ComponentCatalogue>('/api/components').then(setCatalogue).catch(() => setFailed(true));
@@ -45,7 +47,7 @@ const ComponentsTabView: FC<Props> = ({ blueprints, chain, token, onSelectItem }
   });
   const rows = (items: ComponentItem[]) => items.map((item) => (
     <ComponentRow key={item.typeId} item={item} owned={held.has(item.blueprintId)} units={list.qty[item.typeId]}
-      onUnits={(n) => list.setQty(item.typeId, n)} chain={chain} onSelectItem={onSelectItem} />
+      onUnits={(n) => list.setQty(item.typeId, n)} chain={own} onSelectItem={onSelectItem} />
   ));
 
   return (
