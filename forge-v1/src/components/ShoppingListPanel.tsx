@@ -4,6 +4,7 @@ import { formatISKDisplay as formatISK } from '../utils/format';
 
 const HELP = 'Type a quantity and it is added here. Build lists the ingredients instead of the part. With Use my stock on, what you already own (wherever it sits) is taken off, so you only see what to buy.';
 
+const PAGE = 100;
 const isk = (n: number | null) => (n === null ? '—' : formatISK(n));
 
 interface Props {
@@ -14,9 +15,11 @@ interface Props {
 /** What to buy for the quantities typed, beside the chain. */
 const ShoppingListPanel: FC<Props> = ({ list, nameOf }) => {
   const [copied, setCopied] = useState(false);
+  const [shown, setShown] = useState(PAGE);   // only what is drawn: totals and Copy always cover everything
   const { data, qty } = list;
   const wanted = Object.entries(qty).map(([id, units]) => ({ typeId: Number(id), units }));
   const toBuy = data?.lines.filter((l) => l.toBuy > 0) ?? [];
+  const hidden = Math.max(0, wanted.length - shown, (data?.lines.length ?? 0) - shown);
 
   const copy = () => {
     navigator.clipboard.writeText(toBuy.map((l) => `${l.name} ${l.toBuy}`).join('\n'))
@@ -34,7 +37,7 @@ const ShoppingListPanel: FC<Props> = ({ list, nameOf }) => {
 
       {wanted.length === 0 && <p className="shop-note">Type a quantity beside a component.</p>}
 
-      {wanted.map((w) => (
+      {wanted.slice(0, shown).map((w) => (
         <div className="shop-row shop-wanted" key={w.typeId}>
           <span>{nameOf(w.typeId)} ×{w.units.toLocaleString()}</span>
           <button type="button" className="btn-reset shop-remove" aria-label={`Remove ${nameOf(w.typeId)}`}
@@ -49,7 +52,7 @@ const ShoppingListPanel: FC<Props> = ({ list, nameOf }) => {
       {data && (
         <>
           <div className="shop-sep" />
-          {data.lines.map((l) => (
+          {data.lines.slice(0, shown).map((l) => (
             <div className="shop-row" key={l.typeId}
               title={`Need ${l.need.toLocaleString()}${l.have > 0 ? `, ${l.have.toLocaleString()} from your stock` : ''}.`}>
               <span>{l.name} ×{l.toBuy.toLocaleString()}</span>
@@ -68,6 +71,12 @@ const ShoppingListPanel: FC<Props> = ({ list, nameOf }) => {
           {!data.haulRouteKnown && <p className="shop-note">Hauling isn't included: the route couldn't be looked up.</p>}
           {list.useStock && !data.stockKnown && <p className="shop-note">Your assets aren't loaded, so no stock was taken off. Reload FORGE.</p>}
         </>
+      )}
+
+      {hidden > 0 && (
+        <div className="shop-more">
+          <button type="button" className="btn" onClick={() => setShown((n) => n + PAGE)}>Load next {Math.min(PAGE, hidden)}  ↓</button>
+        </div>
       )}
 
       {wanted.length > 0 && (

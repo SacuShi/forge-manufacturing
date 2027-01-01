@@ -134,6 +134,12 @@ describe('shopping list', () => {
     expect((await list(PILOT, parts, { build_ids: [U.COMPONENT] })).ignoredIds).toEqual([]);
   });
 
+  it('takes more than 100 components at once, up to 500', async () => {
+    const many = (n) => Array.from({ length: n }, () => ({ typeId: U.COMPONENT, units: 1 }));
+    expect(lines(await list(PILOT, many(101)))).toEqual({ [U.COMPONENT]: 101 });
+    expect((await as(PILOT).post('/api/shopping-list', { items: many(501), ...region })).status).toBe(400);
+  });
+
   it('refuses an empty list or a silly quantity', async () => {
     for (const items of [[], [{ typeId: U.COMPONENT, units: 0 }], [{ typeId: U.COMPONENT, units: 2e7 }]]) {
       expect((await as(PILOT).post('/api/shopping-list', { items, ...region })).status).toBe(400);

@@ -830,7 +830,7 @@ router.post('/api/material-breakdown', security.apiLimiter, security.verifyEveTo
 // ── Shopping list for the Components page ─────────────────────────────────────
 // What to buy for the quantities asked for: parts you Build are swapped for their ingredients, stock you own comes off,
 // and what is left travels as one haulage trip.
-const LIST_LIMIT = 100, LIST_MAX_UNITS = 1_000_000;
+const LIST_LIMIT = 500, LIST_MAX_UNITS = 1_000_000;
 const whole = (n) => Number.isInteger(n) && n > 0;
 
 router.post('/api/shopping-list', security.apiLimiter, security.verifyEveToken, async (req, res) => {

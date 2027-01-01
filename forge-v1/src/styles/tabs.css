@@ -2390,3 +2390,4 @@
 .shop-sep { border-top: 0.5px solid var(--color-border-medium); margin: 6px 0; }
 .shop-note { font-size: 11px; color: var(--color-text-tertiary); margin: 4px 0; }
 .shop-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.shop-more { display: flex; justify-content: center; margin-top: 8px; }

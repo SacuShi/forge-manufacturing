@@ -110,6 +110,20 @@ describe('Components tab', () => {
     expect(screen.getByTitle('Open Sub Part in market view').textContent).toMatch(/\/ —$/);
   });
 
+  it('shows 100 at a time, with the totals and the request covering everything', async () => {
+    const qty = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [1000 + i, 1]));
+    localStorage.setItem('forge.componentQty.v1', JSON.stringify({ qty, useStock: true }));
+    post.mockResolvedValue({ ...list, lines: Array.from({ length: 130 }, (_, i) => ({ typeId: i, name: 'Line ' + i, need: 1, have: 0, toBuy: 1, cost: 1, priceScope: 'hub' })) } as never);
+    await show(); await tick();
+    expect((listCalls()[0]![1] as { items: unknown[] }).items).toHaveLength(150);
+    expect(screen.getAllByText(/^Line /)).toHaveLength(100);
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(100);
+    fireEvent.click(screen.getByRole('button', { name: /^Load next/ }));
+    expect(screen.getAllByText(/^Line /)).toHaveLength(130);
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(150);
+    expect(screen.queryByRole('button', { name: /^Load next/ })).toBeNull();
+  });
+
   it('lists components you hold a blueprint for under Yours', async () => {
     await show([{ type_id: 102 } as EsiBlueprint]);
     const yours = screen.getByRole('region', { name: 'Yours' });

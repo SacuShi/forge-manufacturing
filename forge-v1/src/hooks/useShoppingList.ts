@@ -9,7 +9,7 @@ import type { ShoppingListResponse } from '../types';
 const STORE_KEY = 'forge.componentQty.v1';
 const DELAY_MS = 600;
 const MAX_UNITS = 1_000_000;
-const MAX_ITEMS = 100;
+const MAX_ITEMS = 500;   // the server's limit
 
 interface Saved { qty: Record<number, number>; useStock: boolean }
 
