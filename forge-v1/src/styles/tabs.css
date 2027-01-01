@@ -480,6 +480,14 @@
 .pi-expiry-expired  { background: rgba(244, 67, 54, 0.2);   color: var(--color-danger); font-weight: 700; }
 .pi-expiry-idle     { background: rgba(255,255,255,0.05);   color: var(--color-text-tertiary); }
 
+.pi-headline {
+  margin: 0;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-warning);
+}
+
 .pi-no-extractor {
   font-size: 11px;
   color: var(--color-text-tertiary);

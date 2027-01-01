@@ -93,7 +93,7 @@ describe('PI colony summary for the AI advisor', () => {
     expect(c.extracting).toHaveLength(1);
     expect(c.extracting[0]).toMatchObject({
       product: 'Heavy Metals', tier: 'P0', extractors: 2, running: 1, expired: 1, no_program: 0,
-      program_ends_in_hours: 36, qty_per_cycle: 7000, sell: 3, buy: 1,
+      program_ends_in_hours: 36, sell: 3, buy: 1,
     });
   });
 
@@ -162,6 +162,19 @@ function ccpReference(totalCycles, cycleTime, qty) {
   }
   return out;
 }
+// The advisor gets the same per-cycle wording as the PI tab (utils/piMath.ts), not ESI's 15-minute base value.
+describe('extractor yield per cycle', () => {
+  it('gives each running extractor its average real cycle', () => {
+    const install = '2026-11-20T00:00:00.000Z';
+    const pin = { pin_id: 1, type_id: 2848, install_time: install,
+      expiry_time: new Date(Date.parse(install) + 171000e3).toISOString(),
+      extractor_details: { product_type_id: 2272, qty_per_cycle: 6965, cycle_time: 1800 } };
+    const c = summariseColony({ pins: [pin] }, { now: Date.parse(install) + 3600e3 });
+    expect(c.extracting[0].yield_per_cycle).toEqual(['~8,309 avg per 30m cycle']);
+    expect(c.extracting[0]).not.toHaveProperty('qty_per_cycle');
+  });
+});
+
 // CCP's documented example: 171000 s program (1d 23h 30m), 30-minute cycles, qty_per_cycle 6965.
 const CCP_INSTALL = '2026-11-20T00:00:00.000Z';
 const CCP_EXPIRY  = new Date(Date.parse(CCP_INSTALL) + 171000e3).toISOString();

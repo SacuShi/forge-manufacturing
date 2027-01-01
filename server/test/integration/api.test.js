@@ -242,7 +242,7 @@ describe('AI advisor', () => {
     expect([...tools].sort()).toEqual([
       'analyze_blueprints', 'compare_markets', 'diagnose_blueprints', 'get_active_jobs', 'get_blueprint', 'get_corp_blueprints',
       'get_inter_hub_arb', 'get_item_info', 'get_lp_balance', 'get_lp_store_best', 'get_my_orders', 'get_pi_summary', 'get_precomputed', 'get_price',
-      'get_price_comparison', 'get_station_trading_scan', 'get_t2_blueprints',
+      'get_price_comparison', 'get_station_trading_scan', 'get_t2_blueprints', 'lookup_my_data',
     ]);
   });
 });

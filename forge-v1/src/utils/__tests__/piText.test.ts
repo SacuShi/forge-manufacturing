@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { piLineTooltip } from '../piText';
+import { piLineTooltip, isPiQuestion } from '../piText';
 
 // Real cards from Nov 2026: the planet makes most of the input, its factories (full time) need more.
 describe('PI line hover text', () => {
@@ -19,5 +19,14 @@ describe('PI line hover text', () => {
   it('spare and all-used lines', () => {
     expect(piLineTooltip({ label: 'Aqueous Liquids', made: 362_500, used: 288_000, net: 74_500 }, [])).toContain('leaving 74.5K/day spare');
     expect(piLineTooltip({ label: 'Toxic Metals', made: 4320, used: 4320, net: 0 }, [])).toContain('use all of it');
+  });
+});
+
+describe('PI estimate notice', () => {
+  it('recognises PI questions and leaves others alone', () => {
+    for (const q of ['What PI should I run?', 'how much am I harvesting', 'best lava planet setup', 'when do my extractors expire']) {
+      expect(isPiQuestion(q)).toBe(true);
+    }
+    expect(isPiQuestion('What is the profit on a Rifter?')).toBe(false);
   });
 });

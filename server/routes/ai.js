@@ -128,7 +128,7 @@ router.post('/api/ai-chat',
       return res.status(500).json({ error: "ANTHROPIC_API_KEY not configured" });
     }
 
-    const builtContext = await buildPlayerContext({ blueprints, assets, wallet, jobs, skills, total_sp, planets, implants });
+    const builtContext = await buildPlayerContext({ blueprints, assets, wallet, jobs, skills, total_sp, planets, implants, viewedItem: req.body.viewedItem });
 
     const tools = AI_TOOLS;
 

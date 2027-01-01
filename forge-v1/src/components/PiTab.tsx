@@ -8,10 +8,10 @@ import { formatISK } from '../utils/format';
 import { itemIconUrl } from '../utils/icons';
 import type { PiCharacter } from '../types';
 import { usePocoTaxRate } from '../hooks/usePocoTaxRate';
-import { colonyDailyFlows, valueDailyFlows, extractorUnitsPerDay, type SchematicRecipe, type ValueLine } from '../utils/piMath';
+import { colonyDailyFlows, valueDailyFlows, extractorUnitsPerDay, perCycleLabel, type SchematicRecipe, type ValueLine } from '../utils/piMath';
 import ForgeWait       from './ForgeWait';
 import TickerPinButton from './TickerPinButton';
-import { fmtQty, piLineTooltip } from '../utils/piText';
+import { fmtQty, piLineTooltip, PI_ESTIMATE_NOTICE } from '../utils/piText';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -318,6 +318,8 @@ const PiTab: FC<PiTabProps> = ({ piCharacters, regionId, hubName }) => {
   return (
     <div className="pi-tab">
 
+      <h2 className="pi-headline">{PI_ESTIMATE_NOTICE}</h2>
+
       {/* ── Portfolio summary bar ── */}
       <div className="pi-summary-bar">
         <span className="pi-summary-label">Portfolio</span>
@@ -430,7 +432,7 @@ const PiTab: FC<PiTabProps> = ({ piCharacters, regionId, hubName }) => {
                         {tier != null && (
                           <span className="pi-tier-badge" style={{ color: PI_TIER_COLORS[tier] ?? 'inherit' }}>P{tier}</span>
                         )}
-                        {qty != null && <span className="pi-qty">{qty.toLocaleString()}/cycle</span>}
+                        {ud != null && ct && <span className="pi-qty">{perCycleLabel(ud, ct)}</span>}
                         {perDay != null && <span className="pi-per-day">~{fmtQty(perDay)}/day</span>}
                         <span className={`pi-expiry pi-expiry-${urgency}`}>
                           {urgency === 'expired' ? '⚠ ' : ''}{countdown}

@@ -69,7 +69,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
     CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, ensureHubPollerRunning, resolveViewerCorpAccess, security, yourFactors, AI_PRICE_SOURCE_NOTE, factorsFor, withMine, selfFetch, KS_REGION, KS_DENIED, keepstarAccess, visibleRows,
   };
   // own properties only: the tool name comes from the model
-  const handlers = Object.assign(Object.create(null), require('./ai-tools/pilot')(deps), require('./ai-tools/blueprint')(deps), require('./ai-tools/market')(deps));
+  const handlers = Object.assign(Object.create(null), require('./ai-tools/pilot')(deps), require('./ai-tools/blueprint')(deps), require('./ai-tools/market')(deps), require('./ai-tools/lookup')(deps));
 
   async function executeAiTool(toolUse, { characterId, req, jobs, blueprints, assets, buildIds = [] }) {
     let toolResult;

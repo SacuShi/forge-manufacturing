@@ -47,6 +47,14 @@ export function extractorUnitsPerDay(
   return (cycles.reduce((s, v) => s + v, 0) / cycles.length) * (86400 / cycleTimeSec);
 }
 
+/** What the PI tab shows beside an extractor: the average cycle's real yield, from the daily figure. */
+export function perCycleLabel(unitsPerDay: number, cycleTimeSec: number): string {
+  const units = Math.round(unitsPerDay * cycleTimeSec / 86400);
+  const mins  = Math.round(cycleTimeSec / 60);
+  const length = mins % 60 === 0 ? `${mins / 60}h` : `${mins}m`;
+  return `~${units.toLocaleString()} avg per ${length} cycle`;
+}
+
 // ── Colony daily balance ───────────────────────────────────────────────────────
 
 /** CCP's recipe for one schematic (from the server's SDE tables). */

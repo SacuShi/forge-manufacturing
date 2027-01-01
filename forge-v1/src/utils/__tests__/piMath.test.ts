@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractorCycleOutputs, extractorUnitsPerDay, colonyDailyFlows, valueDailyFlows, runFactoriesOnSupply, type SchematicRecipe } from '../piMath';
+import { extractorCycleOutputs, extractorUnitsPerDay, colonyDailyFlows, valueDailyFlows, runFactoriesOnSupply, perCycleLabel, type SchematicRecipe } from '../piMath';
 
 // PI maths audit (Nov 2026). The same numbers are checked on the server in server/test/unit/pi-colony.test.js.
 
@@ -38,6 +38,11 @@ describe('extractors follow CCP\'s published formula', () => {
 
   it('averages 398,837 units/day on CCP\'s example', () => {
     expect(extractorUnitsPerDay(6965, 1800, INSTALL, EXPIRY)).toBeCloseTo(398837.3504, 3);
+  });
+
+  it('labels the average real cycle, not the 15-minute base value', () => {
+    expect(perCycleLabel(398837.3504, 1800)).toBe('~8,309 avg per 30m cycle');
+    expect(perCycleLabel(240000, 7200)).toBe('~20,000 avg per 2h cycle');
   });
 
   it('gives no figure when the program window is unknown', () => {

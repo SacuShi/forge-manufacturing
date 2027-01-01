@@ -201,6 +201,7 @@ module.exports = (deps) => {
             }
             const rcRows = await dbAll(
               `SELECT s.product_type_id, ip.name AS product, ip.pi_tier AS pTier,
+                      s.product_quantity, s.cycle_time,
                       sm.material_type_id, im.name AS material, sm.quantity
                FROM pi_schematics s
                JOIN pi_schematic_materials sm ON sm.schematic_id = s.schematic_id
@@ -212,10 +213,12 @@ module.exports = (deps) => {
               const recipes = {};
               for (const r of rcRows) {
                 const k = r.product_type_id;
-                if (!recipes[k]) recipes[k] = { product: r.product || `Type ${k}`, tier: 'P' + (r.pTier || '?'), inputs: [] };
+                if (!recipes[k]) recipes[k] = { product: r.product || `Type ${k}`, tier: 'P' + (r.pTier || '?'), output_qty: r.product_quantity, cycle_minutes: r.cycle_time / 60, inputs: [] };
                 recipes[k].inputs.push({ material: r.material || `Type ${r.material_type_id}`, qty: r.quantity });
               }
-              piRef.pi_recipes = Object.values(recipes);
+              // "P2 Coolant: 5 per 60 min from 40 Water + 40 Electrolytes"
+              piRef.pi_recipes = Object.values(recipes).map((x) =>
+                `${x.tier} ${x.product}: ${x.output_qty} per ${x.cycle_minutes} min from ${x.inputs.map((i) => `${i.qty} ${i.material}`).join(' + ')}`);
             }
           } catch (_) { /* non-critical enrichment */ }
 

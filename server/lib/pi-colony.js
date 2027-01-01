@@ -93,6 +93,14 @@ function extractorUnitsPerDay(qtyPerCycle, cycleTimeSec, installIso, expiryIso) 
   return (cycles.reduce((s, v) => s + v, 0) / cycles.length) * (86400 / cycleTimeSec);
 }
 
+// The PI tab's per-extractor wording (perCycleLabel in utils/piMath.ts): the average cycle's real yield.
+function perCycleLabel(unitsPerDay, cycleTimeSec) {
+  const units = Math.round(unitsPerDay * cycleTimeSec / 86400);
+  const mins  = Math.round(cycleTimeSec / 60);
+  const length = mins % 60 === 0 ? `${mins / 60}h` : `${mins}m`;
+  return `~${units.toLocaleString('en-US')} avg per ${length} cycle`;
+}
+
 // What one colony makes and uses per day, by type: Map typeId → { made, used }.
 // Running extractors only; factories assumed to run full time (EVE doesn't report factory state).
 // schematicInfo: { [schematicId]: { outputTypeId, outputQty, cycleTime, inputs: [{ typeId, qty }] } } from CCP data.
@@ -214,15 +222,17 @@ function summariseColony(colony, lookups = {}) {
     if (!tid) continue;
     const e = extracting.get(tid) || {
       product: nameOf(tid), tier: tierOf(tid) || 'P0', extractors: 0, running: 0, expired: 0, no_program: 0,
-      program_ends_in_hours: null, qty_per_cycle: 0, ...priceOf(tid),
+      program_ends_in_hours: null, ...priceOf(tid),
     };
     e.extractors += 1;
-    e.qty_per_cycle += pin.extractor_details.qty_per_cycle || 0;
     const expiry = extractorExpiry(pin);
     if (expiry === null) e.no_program += 1;
     else if (expiry <= now) e.expired += 1;
     else {
       e.running += 1;
+      const ex = pin.extractor_details;
+      const perDay = extractorUnitsPerDay(ex.qty_per_cycle, ex.cycle_time, pin.install_time ?? ex.install_time, pin.expiry_time ?? ex.expiry_time);
+      if (perDay !== null) (e.yield_per_cycle ||= []).push(perCycleLabel(perDay, ex.cycle_time));
       const hours = Math.round((expiry - now) / 360_000) / 10; // one decimal
       if (e.program_ends_in_hours === null || hours < e.program_ends_in_hours) e.program_ends_in_hours = hours;
     }

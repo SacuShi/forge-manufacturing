@@ -1,8 +1,9 @@
 import { usePanelChoices, choiceFields } from './usePanelChoices';
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AiChatResponse, ChatMessage, EsiBlueprint } from '../types';
 import { apiGet, apiPost, readJsonReply } from '../api/client';
 import type { useAuth } from './useAuth';
+import { PI_ESTIMATE_NOTICE, isPiQuestion } from '../utils/piText';
 
 interface Props {
   auth:            ReturnType<typeof useAuth>;
@@ -21,6 +22,7 @@ export function useChatActions({ auth, chatMessages, setChatMessages, setChatOpe
   const panel = usePanelChoices();
   const [thinking, setThinking] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const piNoticeShown = useRef(false);   // once per page session
 
   useEffect(() => {
     if (auth.status !== 'authed' || !auth.token || !auth.character || historyLoaded) return;
@@ -120,9 +122,13 @@ export function useChatActions({ auth, chatMessages, setChatMessages, setChatOpe
         throw new Error(msg);
       }
 
-      const assistantText =
+      const reply =
         data.content?.find((b) => b.type === 'text')?.text ??
         'No response received.';
+      // The first PI answer of the session opens with the estimate notice.
+      const needsNotice = !piNoticeShown.current && isPiQuestion(text);
+      if (needsNotice) piNoticeShown.current = true;
+      const assistantText = needsNotice ? `${PI_ESTIMATE_NOTICE}\n\n${reply}` : reply;
 
       const assistantMsg: ChatMessage = {
         id:        `assist-${Date.now()}`,
@@ -165,6 +171,7 @@ export function useChatActions({ auth, chatMessages, setChatMessages, setChatOpe
       if (res.ok) {
         setChatMessages([]);
         setHistoryLoaded(false);
+        piNoticeShown.current = false;
       }
     } catch {
       // ignore

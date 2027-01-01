@@ -10,25 +10,22 @@ const { KEY_SKILL_IDS, SKILL_GROUPS } = require('./ai-prompt');
 // Builds the player context string passed as the second system block on every
 // Claude API call. Separated from the handler so the 115-line block has a name,
 // can be read and tested in isolation, and doesn't bury the agentic loop logic.
-async function buildPlayerContext({ blueprints, assets, wallet, jobs, skills, total_sp, planets, implants }) {
+async function buildPlayerContext({ blueprints, assets, wallet, jobs, skills, total_sp, planets, implants, viewedItem }) {
   const bpoCount = blueprints.filter(b => b.runs === -1).length;
   const bpcCount = blueprints.length - bpoCount;
 
-  // Resolve top asset names from DB (up to 30 most-held stacks)
-  const assetsByQty = [...assets].sort((a, b) => b.quantity - a.quantity).slice(0, 30);
-  const assetTypeIds = assetsByQty.map(a => a.type_id);
-  let assetNameMap = {};
-  if (assetTypeIds.length > 0) {
-    const placeholders = assetTypeIds.map(() => '?').join(',');
-    const nameRows = await dbAll(
-      `SELECT type_id, name FROM items WHERE type_id IN (${placeholders})`,
-      assetTypeIds
-    );
-    nameRows.forEach(r => { assetNameMap[r.type_id] = r.name; });
+  // The item open on screen. Only its id and numbers are taken from the browser; the name comes from the database.
+  let viewedLine = null;
+  const viewedId = Number(viewedItem?.typeId);
+  if (Number.isInteger(viewedId) && viewedId > 0) {
+    const [row] = await dbAll('SELECT name FROM items WHERE type_id = ?', [viewedId]);
+    if (row) {
+      const owned = viewedItem.bpOwned
+        ? `owns the ${viewedItem.bpType === 'BPC' ? 'BPC' : 'BPO'}, ME ${Number(viewedItem.bpME) || 0} TE ${Number(viewedItem.bpTE) || 0}`
+        : 'owns no blueprint for it';
+      viewedLine = `Item open on screen (what "this" means): ${row.name} — ${owned}`;
+    }
   }
-  const assetSummary = assetsByQty
-    .map(a => `${assetNameMap[a.type_id] || `#${a.type_id}`}: ${a.quantity.toLocaleString()}`)
-    .join(', ');
 
   // Session jobs arrive in the browser's ActiveJob shape (activityId, name, quantity, status); raw ESI jobs use
   // activity_id / product_name / runs. Read both (IM.jobActivityId), so the AI never sees "undefined ×undefined".
@@ -136,7 +133,8 @@ async function buildPlayerContext({ blueprints, assets, wallet, jobs, skills, to
   return [
     `Wallet: ${(wallet / 1e9).toFixed(2)}B ISK`,
     `Blueprints: ${blueprints.length} total (${bpoCount} BPOs, ${bpcCount} BPCs)`,
-    `Assets: ${assets.length} stacks — top holdings: ${assetSummary}`,
+    `Assets: ${assets.length} stacks (search them with lookup_my_data, section assets)`,
+    viewedLine,
     `Active jobs (${jobs.length}): ${jobSummary}`,
     `Skills trained: ${skillCount} distinct skills`,
     `Total skill points: ${playerSp > 0 ? playerSp.toLocaleString() + ` SP (${experienceTier})` : 'Unknown'}`,

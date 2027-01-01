@@ -37,3 +37,10 @@ export function piLineTooltip(line: PiLineForText, spareOn: string[]): string {
     : ` None of your other planets has spare ${line.label}.`;
   return `${line.label}: ${made}${gap}${where} The negative ISK is the Jita sell value of the missing amount.`;
 }
+
+/** EVE reports no actual harvest, so every PI quantity in FORGE is an estimate. Shown on the PI tab and by the advisor. */
+export const PI_ESTIMATE_NOTICE = 'PI harvest quantities are estimated averages. EVE does not provide the data needed to show the exact amounts being harvested.';
+
+/** Is this chat question about planetary industry? Used to show the notice before the first such answer. */
+export const isPiQuestion = (text: string): boolean =>
+  /\bPI\b|planetary|\bplanets?\b|\bcolon(y|ies)\b|\bextract|\becus?\b|harvest|\bpoco\b|\bP[0-4]\b/i.test(text);
