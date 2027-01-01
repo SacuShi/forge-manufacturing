@@ -487,19 +487,18 @@ export interface ContractPricing {
   rationale:   string;
 }
 
-/** One sub-material in a chain breakdown (POST /api/material-breakdown). */
+/** One sub-material in a chain breakdown (POST /api/material-breakdown). Totals are for `quantity`, before hauling. */
 export interface BreakdownMaterial {
   materialId: number;
   name: string;
-  /** Raw quantity per blueprint run (ME 0 — sub-levels are not ME-reduced in v1). */
+  /** Units needed, with the parent blueprint's ME, your structure and rigs. */
   quantity: number;
-  /** Buy-from-market unit price (sell-sourced, matching True Profit). */
-  unitCost: number;
-  buyPricePerUnit: number;
-  /** Where the buy price came from: the hub's own sell orders, Jita's (the hub lists none), a 30-day average, or nowhere. */
-  priceScope?: 'hub' | 'jita' | 'history' | 'none';
-  /** Cheapest per-unit build cost (recursive). Null when not producible. */
-  mfgCostPerUnit: number | null;
+  /** Buying them; null = no price. */
+  buy: number | null;
+  /** Building them, with your Buy | Build choices and job fees; null = not buildable or no price. */
+  build: number | null;
+  /** Where the buy price came from: the hub's sell orders, partly or wholly Jita's, a 30-day average, or nowhere. */
+  priceScope?: 'hub' | 'mixed' | 'jita' | 'history' | 'none';
   /** True if a blueprint/reaction produces this sub-material (further expandable). */
   canManufacture: boolean;
   /** Activity of the sub-material's own blueprint: 1=manufacturing, 9=reaction. Null if not producible. */
@@ -518,8 +517,12 @@ export interface MaterialBreakdownResponse {
   manufacturable: boolean;
   /** Activity of the blueprint producing this node: 1=manufacturing, 9=reaction. */
   activityId?: number;
+  runs?: number;
+  units?: number;
   productQuantity?: number;
-  buildTime?: number;
+  blueprintOwned?: boolean;
+  /** The item itself, for `units`. */
+  self?: { buy: number | null; build: number | null };
   materials: BreakdownMaterial[];
 }
 

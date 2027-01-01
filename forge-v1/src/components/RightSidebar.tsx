@@ -26,6 +26,7 @@ import { blueprintProducts, type BpMetadata } from '../utils/blueprintProduct';
 import type { ItemDetail, ItemDetailApiResponse, EsiBlueprint, Market, TrueCostResponse, AltCharacter, JumpClone, MaterialStockCheckResponse, InterHubArbRow, InterHubHaulResult } from '../types';
 import InterHubTradeView from './InterHubTradeView';
 import ItemMaterialsSection from './ItemMaterialsSection';
+import type { ChainContext } from '../hooks/useMaterialBreakdown';
 import TrueProfitPanel from './TrueProfitPanel';
 import { apiPost } from '../api/client';
 import { formatISKDisplay as formatISK, plainDescription } from '../utils/format';
@@ -45,6 +46,8 @@ interface RightSidebarProps {
   detailError:     string | null;
   detailOpen:      boolean;
   blueprints:      EsiBlueprint[];
+  /** Hubs and login the production-chain figures use. */
+  chain:           ChainContext;
   bpMetadata:      BpMetadata;
   /** Item name map (typeId → name) — used for product icon lookup + chain detection */
   itemNames:       Map<number, string>;
@@ -123,6 +126,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
   detailError,
   detailOpen,
   blueprints,
+  chain,
   bpMetadata,
   itemNames,
   selectedMarket,
@@ -567,7 +571,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
         )}
 
         {/* ── Live data from /api/item-details ── */}
-        <ItemMaterialsSection apiDetail={apiDetail} blueprints={blueprints} buyFor={buyFor} copiedShortfall={copiedShortfall} copyShortfall={copyShortfall} detailLoading={detailLoading} displayRuns={displayRuns} expandedChains={expandedChains} interHubContext={interHubContext} inventionDecryptorType={inventionDecryptorType} isJita={isJita} itemNames={itemNames} marketLabel={marketLabel} materialMarketName={materialMarketName} materialRegionId={materialRegionId} meFactor={meFactor} missing={missing} onInventionDecryptorChange={onInventionDecryptorChange} onSelectItem={onSelectItem} ownedProductTypeIds={ownedProductTypeIds} selectedMarket={selectedMarket} setStockCheckOpen={setStockCheckOpen} stockCheck={stockCheck} stockCheckOpen={stockCheckOpen} toggleChain={toggleChain} trueCostData={trueCostData} walletISK={walletISK} />
+        <ItemMaterialsSection chain={chain} apiDetail={apiDetail} buyFor={buyFor} copiedShortfall={copiedShortfall} copyShortfall={copyShortfall} detailLoading={detailLoading} displayRuns={displayRuns} expandedChains={expandedChains} interHubContext={interHubContext} inventionDecryptorType={inventionDecryptorType} isJita={isJita} itemNames={itemNames} marketLabel={marketLabel} materialMarketName={materialMarketName} materialRegionId={materialRegionId} meFactor={meFactor} missing={missing} onInventionDecryptorChange={onInventionDecryptorChange} onSelectItem={onSelectItem} ownedProductTypeIds={ownedProductTypeIds} selectedMarket={selectedMarket} setStockCheckOpen={setStockCheckOpen} stockCheck={stockCheck} stockCheckOpen={stockCheckOpen} toggleChain={toggleChain} trueCostData={trueCostData} walletISK={walletISK} />
 
         {/* ── Fallback: precomputed financials (shown while apiDetail loads) ── */}
         {!interHubContext && !apiDetail && !detailLoading && fallbackDetail && (

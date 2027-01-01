@@ -904,6 +904,7 @@ const AppShell: FC = () => {
         />
 
         <RightSidebar
+          chain={{ regionId: selectedMarket.id, materialRegionId: selectedSourceMarket.id, token: feeToken, settingsVersion }}
           refiningSlot={<RefiningPanel typeId={selectedTypeId} token={auth.token} onOpenSetup={() => openSetup('refining')} />}
           bpMetadata={bpMetadataApp}
           selectedTypeId={selectedTypeId}

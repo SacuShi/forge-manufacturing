@@ -1,7 +1,7 @@
 import { useState, type FC } from 'react';
-import type { BreakdownMaterial, EsiBlueprint } from '../types';
+import type { BreakdownMaterial } from '../types';
 import { INVENTION_DECRYPTORS } from '../types';
-import { useMaterialBreakdown } from '../hooks/useMaterialBreakdown';
+import { useMaterialBreakdown, type ChainContext } from '../hooks/useMaterialBreakdown';
 import { formatISKDisplay as formatISK } from '../utils/format';
 import { itemIconUrl } from '../utils/icons';
 import { onActivateKey } from '../utils/a11y';
@@ -10,23 +10,27 @@ import { BuildToggle } from './BuildToggle';
 interface ChainTreeProps {
   /** The product whose blueprint materials we expand (one level). */
   parentTypeId:    number;
-  regionId:        number;
-  ownedBlueprints: EsiBlueprint[];
+  /** How many of it are needed (default: one run). */
+  units?:          number | undefined;
+  chain:           ChainContext;
   /** Nesting depth — drives indentation (1 = first sub-level). */
   depth:           number;
   onSelectItem:    (typeId: number, name: string) => void;
 }
 
 /** Lazily fetches + renders one level of sub-materials beneath a chain node. */
-export const ChainTree: FC<ChainTreeProps> = ({ parentTypeId, regionId, ownedBlueprints, depth, onSelectItem }) => {
-  const { data, loading, error } = useMaterialBreakdown(parentTypeId, regionId, ownedBlueprints);
+export const ChainTree: FC<ChainTreeProps> = ({ parentTypeId, units, chain, depth, onSelectItem }) => {
+  const { data, loading, error } = useMaterialBreakdown(parentTypeId, chain, units ? { units } : {});
 
   const indent = 8 + depth * 12;
 
-  if (loading) {
+  if (error === 'login') {
+    return <div className="chain-sub-note" style={{ paddingLeft: indent }}>· log in to see the chain</div>;
+  }
+  if (loading && !data) {
     return <div className="chain-sub-note" style={{ paddingLeft: indent }}>· loading chain…</div>;
   }
-  if (error) {
+  if (error && !data) {
     return <div className="chain-sub-note" style={{ paddingLeft: indent, color: 'var(--color-danger)' }}>· chain unavailable</div>;
   }
   if (!data || !data.materials.length) {
@@ -39,8 +43,7 @@ export const ChainTree: FC<ChainTreeProps> = ({ parentTypeId, regionId, ownedBlu
         <ChainRow
           key={m.materialId}
           mat={m}
-          regionId={regionId}
-          ownedBlueprints={ownedBlueprints}
+          chain={chain}
           depth={depth}
           onSelectItem={onSelectItem}
         />
@@ -51,20 +54,16 @@ export const ChainTree: FC<ChainTreeProps> = ({ parentTypeId, regionId, ownedBlu
 
 interface ChainRowProps {
   mat:             BreakdownMaterial;
-  regionId:        number;
-  ownedBlueprints: EsiBlueprint[];
+  chain:           ChainContext;
   depth:           number;
   onSelectItem:    (typeId: number, name: string) => void;
 }
 
 /** One sub-material row inside the chain tree; expandable if it is itself producible. */
-const ChainRow: FC<ChainRowProps> = ({ mat, regionId, ownedBlueprints, depth, onSelectItem }) => {
+const ChainRow: FC<ChainRowProps> = ({ mat, chain, depth, onSelectItem }) => {
   const [open, setOpen] = useState(false);
   const isReaction = mat.activityId === 9;
   const indent     = 8 + depth * 12;
-
-  const buyTotal   = mat.buyPricePerUnit * mat.quantity;
-  const buildTotal = mat.mfgCostPerUnit != null ? mat.mfgCostPerUnit * mat.quantity : null;
 
   return (
     <>
@@ -122,31 +121,32 @@ const ChainRow: FC<ChainRowProps> = ({ mat, regionId, ownedBlueprints, depth, on
 
         {/* Build-vs-buy verdict — the core chain insight */}
         <span style={{ fontSize: 9, flexShrink: 0, marginLeft: 4, textAlign: 'right' }}>
-          {(mat.priceScope === 'jita' || mat.priceScope === 'history' || mat.priceScope === 'none') && (
-            <span className="price-source-hist" title={mat.priceScope === 'jita'
+          {(mat.priceScope === 'jita' || mat.priceScope === 'mixed' || mat.priceScope === 'history' || mat.priceScope === 'none') && (
+            <span className="price-source-hist" title={mat.priceScope === 'mixed' ? 'The hub lists only some — the rest is priced at Jita.'
+              : mat.priceScope === 'jita'
               ? 'None for sale at this hub — the buy price is Jita\'s current lowest sell (imported).'
               : mat.priceScope === 'history' ? 'No sell orders at this hub or Jita — the 30-day average.' : 'No price available.'}>
-              {mat.priceScope === 'jita' ? 'J' : mat.priceScope === 'history' ? '~' : '?'}
+              {mat.priceScope === 'jita' || mat.priceScope === 'mixed' ? 'J' : mat.priceScope === 'history' ? '~' : '?'}
             </span>
           )}
-          {buildTotal != null ? (
+          {mat.build != null ? (
             <>
               <span style={{
                 color: mat.recommendation === 'buy' ? 'var(--color-success)' : 'var(--color-text-tertiary)',
                 fontWeight: mat.recommendation === 'buy' ? 700 : 400,
               }}>
-                {formatISK(buyTotal)}
+                {mat.buy != null ? formatISK(mat.buy) : '—'}
               </span>
               <span style={{ color: 'var(--color-text-tertiary)', opacity: 0.5 }}> / </span>
               <span style={{
                 color: mat.recommendation === 'build' ? 'var(--color-success)' : 'var(--color-text-tertiary)',
                 fontWeight: mat.recommendation === 'build' ? 700 : 400,
               }}>
-                {formatISK(buildTotal)}
+                {formatISK(mat.build)}
               </span>
             </>
           ) : (
-            <span style={{ color: 'var(--color-text-tertiary)' }}>{formatISK(buyTotal)}</span>
+            <span style={{ color: 'var(--color-text-tertiary)' }}>{mat.buy != null ? formatISK(mat.buy) : '—'}</span>
           )}
         </span>
       </div>
@@ -154,15 +154,15 @@ const ChainRow: FC<ChainRowProps> = ({ mat, regionId, ownedBlueprints, depth, on
       {mat.canManufacture && (
         <div className="build-line chain-build-line" style={{ paddingLeft: indent + 31 }}>
           <BuildToggle typeId={mat.materialId} name={mat.name} owned={mat.blueprintOwned}
-            buy={mat.buyPricePerUnit} build={mat.mfgCostPerUnit} />
+            buy={mat.buy} build={mat.build} qty={mat.quantity} />
         </div>
       )}
 
       {open && mat.canManufacture && (
         <ChainTree
           parentTypeId={mat.materialId}
-          regionId={regionId}
-          ownedBlueprints={ownedBlueprints}
+          units={mat.quantity}
+          chain={chain}
           depth={depth + 1}
           onSelectItem={onSelectItem}
         />

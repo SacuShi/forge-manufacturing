@@ -6,14 +6,14 @@ import { jobQuantity } from '../utils/jobQuantity';
 import { Fragment } from 'react';
 import { itemIconUrl } from '../utils/icons';
 import { ChainTree, DecryptorSelect } from './ChainTree';
-import { useMaterialBreakdown } from '../hooks/useMaterialBreakdown';
+import { useMaterialBreakdown, type ChainContext } from '../hooks/useMaterialBreakdown';
 import { BuildToggle } from './BuildToggle';
-import { INVENTION_DECRYPTORS, type ItemDetailApiResponse, type EsiBlueprint, type InterHubArbRow, type Market, type MaterialStockCheckResponse, type TrueCostResponse } from '../types';
+import { INVENTION_DECRYPTORS, type ItemDetailApiResponse, type type InterHubArbRow, type Market, type MaterialStockCheckResponse, type TrueCostResponse } from '../types';
 import { onActivateKey } from '../utils/a11y';
 
 interface ItemMaterialsSectionProps {
+  chain: ChainContext;
   apiDetail: ItemDetailApiResponse | null;
-  blueprints: EsiBlueprint[];
   buyFor: (m: { supply?: MaterialSupply | null | undefined; unitCost?: number | undefined; }, qty: number) => Purchase | null;
   copiedShortfall: boolean;
   copyShortfall: () => void;
@@ -41,9 +41,11 @@ interface ItemMaterialsSectionProps {
   walletISK: number;
 }
 
-const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, blueprints, buyFor, copiedShortfall, copyShortfall, detailLoading, displayRuns, expandedChains, interHubContext, inventionDecryptorType, isJita, itemNames, marketLabel, materialMarketName, materialRegionId, meFactor, missing, onInventionDecryptorChange, onSelectItem, ownedProductTypeIds, selectedMarket, setStockCheckOpen, stockCheck, stockCheckOpen, toggleChain, trueCostData, walletISK }) => {
-  // Per-unit buy-vs-build hints for the Buy | Build switches (the same one-level breakdown the chain tree uses).
-  const hintFor = useMaterialBreakdown(trueCostData?.product_id ?? null, selectedMarket.id, blueprints).data;
+const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ chain, apiDetail, buyFor, copiedShortfall, copyShortfall, detailLoading, displayRuns, expandedChains, interHubContext, inventionDecryptorType, isJita, itemNames, marketLabel, materialMarketName, materialRegionId, meFactor, missing, onInventionDecryptorChange, onSelectItem, ownedProductTypeIds, selectedMarket, setStockCheckOpen, stockCheck, stockCheckOpen, toggleChain, trueCostData, walletISK }) => {
+  // Buy-vs-build hints for the Buy | Build switches (the same one-level breakdown the chain tree uses).
+  const hintFor = useMaterialBreakdown(trueCostData?.product_id ?? null, chain, trueCostData
+    ? { units: trueCostData.units, me: trueCostData.manufacturing_setup?.blueprint_me }
+    : {}).data;
   const hintOf = (id: number) => hintFor?.materials.find((m) => m.materialId === id);
   // Both boxes start closed for every item; what is opened applies to the item on screen only.
   const itemKey = apiDetail?.name ?? '';
@@ -503,7 +505,7 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                               {isExpanded ? '▾' : '▸'} ⛓ {isOwned ? 'owned' : 'chain'}
                             </button>
                             <BuildToggle typeId={mat.materialId} name={mat.name} owned={isOwned}
-                              buy={hintOf(mat.materialId)?.buyPricePerUnit} build={hintOf(mat.materialId)?.mfgCostPerUnit} />
+                              buy={hintOf(mat.materialId)?.buy} build={hintOf(mat.materialId)?.build} qty={hintOf(mat.materialId)?.quantity} />
                           </span>
                         )}
                       </div>
@@ -512,8 +514,8 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ apiDetail, bluepr
                       {isChain && isExpanded && (
                         <ChainTree
                           parentTypeId={mat.materialId}
-                          regionId={selectedMarket.id}
-                          ownedBlueprints={blueprints}
+                          units={needForRuns}
+                          chain={chain}
                           depth={1}
                           onSelectItem={onSelectItem}
                         />
