@@ -30,6 +30,12 @@ export const IconResearch: FC = () => <Ico>
   <ellipse cx="8" cy="8" rx="6.5" ry="2.5" transform="rotate(60 8 8)"/>
 </Ico>;
 
+export const IconComponents: FC = () => <Ico>
+  <rect x="2" y="2" width="5" height="5" rx="0.5"/>
+  <rect x="9" y="2" width="5" height="5" rx="0.5"/>
+  <rect x="5.5" y="9" width="5" height="5" rx="0.5"/>
+</Ico>;
+
 export const IconAssets: FC = () => <Ico>
   <path d="M8 2L14 5.5V12L8 15.5L2 12V5.5L8 2Z"/>
   <path d="M8 8.5V15.5M2 5.5L8 8.5L14 5.5"/>

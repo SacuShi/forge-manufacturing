@@ -1335,3 +1335,18 @@ export interface RefiningItemResponse {
   };
   advice?: string | null;
 }
+
+/** GET /api/components */
+export interface ComponentItem { typeId: number; name: string; blueprintId: number }
+export interface ComponentCatalogue { groups: { label: string; items: ComponentItem[] }[] }
+
+/** POST /api/shopping-list */
+export interface ShoppingListResponse {
+  lines: { typeId: number; name: string; need: number; have: number; toBuy: number; cost: number | null; priceScope: string | null }[];
+  goods: number | null;
+  /** One trip for everything bought; null = no haulage set up, nothing to buy, or the route is unknown. */
+  hauling: number | null;
+  total: number | null;
+  haulRouteKnown: boolean;
+  stockKnown: boolean;
+}

@@ -20,7 +20,7 @@ import { QUICK_PROMPTS } from '../data/mockData';
 import type { PushState } from '../hooks/usePushNotifications';
 import TickerPinButton from './TickerPinButton';
 import {
-  IconMarket, IconBlueprint, IconResearch, IconAssets, IconJobs,
+  IconMarket, IconBlueprint, IconResearch, IconAssets, IconJobs, IconComponents,
   IconQueue, IconPI, IconPIPlanner, IconCorp, IconTrading, IconInterhub, IconLPStore, IconHelp,
   IconAppraise, IconSetup,
 } from './NavIcons';
@@ -63,6 +63,7 @@ const NAV_ITEMS = [
   { key: 'setup',      Icon: IconSetup,     label: 'One-Time Setup' },
   { key: 'market',     Icon: IconMarket,    label: 'Market Opportunities' },
   { key: 'blueprints', Icon: IconBlueprint, label: 'My Blueprints' },
+  { key: 'components', Icon: IconComponents, label: 'Components' },
   { key: 'research',   Icon: IconResearch,  label: 'Research ROI' },
   { key: 'assets',     Icon: IconAssets,    label: 'My Assets' },
   { key: 'appraise',   Icon: IconAppraise,  label: 'Appraise' },

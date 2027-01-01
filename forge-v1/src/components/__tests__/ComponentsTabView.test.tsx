@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act, cleanup, within } from '@testing-library/react';
+import ComponentsTabView from '../ComponentsTabView';
+import { resetBuildChoicesForTest } from '../../hooks/useBuildChoices';
+import { apiGet, apiPost } from '../../api/client';
+import type { EsiBlueprint } from '../../types';
+
+vi.mock('../../api/client', () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
+const get = vi.mocked(apiGet);
+const post = vi.mocked(apiPost);
+
+const catalogue = { groups: [
+  { label: 'Capital', items: [{ typeId: 1, name: 'Capital Armor Plates', blueprintId: 101 }] },
+  { label: 'Advanced (T2)', items: [{ typeId: 2, name: 'Nanomechanical Microprocessor', blueprintId: 102 }] },
+] };
+const list = {
+  lines: [
+    { typeId: 34, name: 'Tritanium', need: 100, have: 100, toBuy: 0, cost: 0, priceScope: null },
+    { typeId: 35, name: 'Pyerite', need: 500, have: 100, toBuy: 400, cost: 6600, priceScope: 'hub' },
+  ],
+  goods: 6600, hauling: 500, total: 7100, haulRouteKnown: true, stockKnown: true,
+};
+const chain = { regionId: 10000002, materialRegionId: 10000002, token: 't', settingsVersion: 0 };
+const listCalls = () => post.mock.calls.filter((c) => c[0] === '/api/shopping-list');
+const show = async (blueprints: EsiBlueprint[] = []) => {
+  render(<ComponentsTabView blueprints={blueprints} chain={chain} token="t" onSelectItem={() => {}} />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+};
+const tick = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(700); }); };
+const type = (value: string) =>
+  fireEvent.change(screen.getByLabelText('Quantity of Capital Armor Plates'), { target: { value } });
+const openCapital = () => fireEvent.click(screen.getByRole('button', { name: /^▸ Capital/ }));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+  resetBuildChoicesForTest();
+  get.mockReset(); post.mockReset();
+  get.mockResolvedValue(catalogue);
+  post.mockImplementation(async (path: string) => (path === '/api/shopping-list' ? list
+    : { typeId: 1, manufacturable: true, units: 1, self: { buy: 10, build: 8 }, materials: [] }) as never);
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('Components tab', () => {
+  it('adds a component to the list as soon as a quantity is typed', async () => {
+    await show(); openCapital(); type('3'); await tick();
+    expect(listCalls()).toHaveLength(1);
+    expect(listCalls()[0]![1]).toMatchObject({ items: [{ typeId: 1, units: 3 }], use_stock: true });
+    expect(screen.getByText(/^Pyerite ×400$/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /add/i })).toBeNull();
+  });
+
+  it('takes it off at 0', async () => {
+    await show(); openCapital(); type('3'); await tick(); type('0'); await tick();
+    expect(listCalls()).toHaveLength(1);
+    expect(screen.queryByText(/Pyerite/)).toBeNull();
+  });
+
+  it('can leave your stock out of it', async () => {
+    await show(); openCapital(); type('3'); await tick();
+    fireEvent.click(screen.getByLabelText('Use my stock'));
+    await tick();
+    expect(listCalls()[1]![1]).toMatchObject({ use_stock: false });
+  });
+
+  it('explains itself on mouseover', async () => {
+    await show();
+    const text = 'Type a quantity and it is added here. Build lists the ingredients instead of the part. With Use my stock on, what you already own (wherever it sits) is taken off, so you only see what to buy.';
+    expect(screen.getByRole('heading', { name: 'Shopping list' }).title).toBe(text);
+    expect(screen.getByLabelText('Use my stock').closest('label')!.title).toBe(text);
+  });
+
+  it('shows covered lines and one haulage figure', async () => {
+    await show(); openCapital(); type('3'); await tick();
+    expect(screen.getByText('✓ in stock')).toBeTruthy();
+    expect(screen.getByText('Hauling (one trip)')).toBeTruthy();
+    expect(screen.getByText('Total to buy')).toBeTruthy();
+  });
+
+  it('lists components you hold a blueprint for under Yours', async () => {
+    await show([{ type_id: 102 } as EsiBlueprint]);
+    const yours = screen.getByRole('region', { name: 'Yours' });
+    expect(within(yours).getByText('Nanomechanical Microprocessor')).toBeTruthy();
+    expect(within(yours).queryByText('Capital Armor Plates')).toBeNull();
+  });
+
+  it('search narrows the list and opens the group with matches', async () => {
+    await show();
+    fireEvent.change(screen.getByPlaceholderText('Search components…'), { target: { value: 'armor' } });
+    expect(screen.getByText('Capital Armor Plates')).toBeTruthy();
+    expect(screen.queryByText('Nanomechanical Microprocessor')).toBeNull();
+  });
+
+  it('opens a component to its chain', async () => {
+    await show(); openCapital();
+    fireEvent.click(screen.getByTitle('Show the production chain of Capital Armor Plates'));
+    await tick();
+    expect(post).toHaveBeenCalledWith('/api/material-breakdown', expect.objectContaining({ typeId: 1 }), 't');
+  });
+});

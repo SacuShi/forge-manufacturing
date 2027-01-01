@@ -841,6 +841,7 @@ const AppShell: FC = () => {
           marketSearching={marketSearching}
           onMarketSearch={handleMarketSearch}
           blueprints={allBlueprints}
+          chain={{ regionId: selectedMarket.id, materialRegionId: selectedSourceMarket.id, token: feeToken, settingsVersion }}
           assets={combinedAssets}
           rawAssets={allRawAssets}
           safetyBlueprintCount={safetyBlueprintCount}

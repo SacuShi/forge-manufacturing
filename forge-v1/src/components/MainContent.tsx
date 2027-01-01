@@ -1,7 +1,7 @@
 /**
  * FORGE — MainContent
  *
- * The central pane of the app. Renders one of 13 tabs depending on which nav item
+ * The central pane of the app. Renders one of 16 tabs depending on which nav item
  * the user has selected in the LeftSidebar:
  *
  *   market      — Market Opportunities: ranked list of items to manufacture for profit
@@ -64,9 +64,10 @@ import type {
 import {
   IconMarket, IconBlueprint, IconResearch, IconAssets, IconJobs,
   IconQueue, IconPI, IconPIPlanner, IconCorp, IconTrading, IconInterhub, IconLPStore, IconHelp,
-  IconAppraise, IconSetup,
+  IconAppraise, IconSetup, IconComponents,
 } from './NavIcons';
-import { AppraisalTab, CorpTab, HelpTab, InterHubTab, LPStoreTab, PiPlannerTab, PiTab, QueuePlannerTab, ResearchTab, TradingTab } from './lazyTabs';
+import { AppraisalTab, ComponentsTab, CorpTab, HelpTab, InterHubTab, LPStoreTab, PiPlannerTab, PiTab, QueuePlannerTab, ResearchTab, TradingTab } from './lazyTabs';
+import type { ChainContext } from '../hooks/useMaterialBreakdown';
 import { useLocationNames } from '../hooks/useLocationNames';
 import JobsTabView from './JobsTabView';
 import AssetsTabView from './AssetsTabView';
@@ -100,6 +101,8 @@ interface MainContentProps {
 
   // Blueprints/Assets/Jobs tabs
   blueprints: EsiBlueprint[];
+  /** Hubs and login the production-chain figures use (the Components tab). */
+  chain: ChainContext;
   assets: EsiAsset[];
   /** Raw per-item assets (with real location_ids) — used by the Assets tab */
   rawAssets?: EsiAsset[];
@@ -176,6 +179,7 @@ const TABS = [
   { key: 'setup',      Icon: IconSetup,     label: 'One-Time Setup' },
   { key: 'market',     Icon: IconMarket,    label: 'Market Opportunities' },
   { key: 'blueprints', Icon: IconBlueprint, label: 'Your Blueprints' },
+  { key: 'components', Icon: IconComponents, label: 'Components' },
   { key: 'research',   Icon: IconResearch,  label: 'Research ROI' },
   { key: 'assets',     Icon: IconAssets,    label: 'Assets' },
   { key: 'appraise',   Icon: IconAppraise,  label: 'Appraise' },
@@ -207,6 +211,7 @@ const MainContent: FC<MainContentProps> = ({
   marketHasMore,
   haulConfigured = false,
   blueprints,
+  chain,
   assets,
   rawAssets = [],
   safetyBlueprintCount = 0,
@@ -584,6 +589,10 @@ const MainContent: FC<MainContentProps> = ({
       <BlueprintsTabView activeTab={activeTab} blueprintOwnerMap={blueprintOwnerMap} blueprints={blueprints} bpBuildableOnly={bpBuildableOnly} bpFilter={bpFilter} bpMetadata={bpMetadata} bpProfits={bpProfits} bpSearch={bpSearch} bpSort={bpSort} bpSortDir={bpSortDir} getBpName={getBpName} getProductTypeIdByName={getProductTypeIdByName} groupedBps={groupedBps} handleBpSort={handleBpSort} onSelectItem={onSelectItem} safetyBlueprintCount={safetyBlueprintCount} selectedTypeId={selectedTypeId} setBpBuildableOnly={setBpBuildableOnly} setBpFilter={setBpFilter} setBpSearch={setBpSearch} />
 
       <AssetsTabView activeTab={activeTab} assetExportSet={assetExportSet} assetSearch={assetSearch} assetSort={assetSort} assetSortDir={assetSortDir} bpcTypeIds={bpcTypeIds} bpoTypeIds={bpoTypeIds} expandedLocs={expandedLocs} hideAssetSafety={hideAssetSafety} lastExportIdx={lastExportIdx} locationGroups={locationGroups} locationLabelFor={locationLabelFor} onSelectItem={onSelectItem} rawAssets={rawAssets} safetyHoldings={safetyHoldings} safetyUnvaluedTypes={safetyUnvaluedTypes} safetyValuable={safetyValuable} safetyWrapCount={safetyWrapCount} sendToAppraise={sendToAppraise} setAssetExportSet={setAssetExportSet} setAssetSearch={setAssetSearch} setAssetSort={setAssetSort} setAssetSortDir={setAssetSortDir} setExpandedLocs={setExpandedLocs} setHideAssetSafety={setHideAssetSafety} setLastExportIdx={setLastExportIdx} visibleItemKeys={visibleItemKeys} />
+
+      {activeTab === 'components' && (
+        <ComponentsTab blueprints={blueprints} chain={chain} token={token} onSelectItem={onSelectItem} />
+      )}
 
       {/* Item Appraisal */}
       {activeTab === 'appraise' && (

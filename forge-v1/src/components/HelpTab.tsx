@@ -374,6 +374,20 @@ const HelpTab: FC = () => (
       </ul>
     </Section>
 
+    {/* ── Components ── */}
+    <Section title="Components">
+      <p style={S.p}>
+        Every component you can build, with the ones you hold a blueprint for under <strong>Yours</strong>. Search, open
+        one to see its production chain, and type how many you want.
+      </p>
+      <ul style={S.ul}>
+        <li style={S.li}><strong>Shopping list</strong>: a quantity puts the component on it. <strong>Buy</strong> lists the part; <strong>Build</strong> (needs the blueprint) lists its ingredients instead.</li>
+        <li style={S.li}><strong>Use my stock</strong> takes what you already own, wherever it sits, off ingredients and parts. It doesn't reduce the number you typed.</li>
+        <li style={S.li}>Hauling is one trip for the whole list, from your haulage settings. Chain lines are before hauling.</li>
+        <li style={S.li}>Chain figures use True Profit's calculation: your ME, structure, rigs and Buy | Build choices.</li>
+      </ul>
+    </Section>
+
     {/* ── Research ROI ── */}
     <Section title="Research ROI">
       <p style={S.p}>

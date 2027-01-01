@@ -2362,3 +2362,30 @@
 .asset-child::before { top: 0; bottom: 0; border-left: 1px solid var(--color-accent-primary); }
 .asset-child.last::before { bottom: 50%; }
 .asset-child::after { top: 50%; width: 14px; border-top: 1px solid var(--color-accent-primary); }
+
+/* ── Components tab ── */
+.comp-search { width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 7px 10px; font: inherit; font-size: 12px;
+  background: var(--color-bg-elevated); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.comp-layout { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.comp-list { flex: 2 1 340px; min-width: 0; }
+.comp-group-title { display: block; width: 100%; margin: 8px 0 2px; padding: 5px 4px; font-size: 12px; font-weight: 600; text-align: left; }
+.comp-group-toggle { cursor: pointer; }
+.comp-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; font-size: 12px; border-bottom: 0.5px solid var(--color-border-light); }
+.comp-group-toggle:hover, .comp-row:hover { background: var(--color-bg-hover); }
+.comp-arrow { width: 14px; cursor: pointer; color: var(--color-accent-primary); }
+.comp-name { flex: 1; min-width: 0; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comp-name:hover { color: var(--color-accent-primary); }
+.comp-qty { width: 76px; flex-shrink: 0; font: inherit; font-size: 12px; padding: 2px 6px; text-align: right;
+  background: var(--color-bg-elevated); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.comp-chain { padding: 0 4px 4px 14px; }
+.shop-list { flex: 1 1 230px; min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 12px; }
+.shop-title { margin: 0 0 4px; font-size: 13px; cursor: help; }
+.shop-stock { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; cursor: pointer; }
+.shop-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.shop-wanted { font-weight: 600; }
+.shop-remove { width: auto; flex-shrink: 0; cursor: pointer; padding: 0 4px; }
+.shop-remove:hover { color: var(--color-danger); }
+.shop-total { font-weight: 600; }
+.shop-sep { border-top: 0.5px solid var(--color-border-medium); margin: 6px 0; }
+.shop-note { font-size: 11px; color: var(--color-text-tertiary); margin: 4px 0; }
+.shop-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }

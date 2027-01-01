@@ -23,6 +23,7 @@ function lazyTab<P extends object>(load: () => Promise<{ default: ComponentType<
 }
 
 export const AppraisalTab    = lazyTab(() => import('./AppraisalTab'));
+export const ComponentsTab   = lazyTab(() => import('./ComponentsTabView'));
 export const CorpTab         = lazyTab(() => import('./CorpTab'));
 export const HelpTab         = lazyTab(() => import('./HelpTab'));
 export const IndustrySettings = lazyTab(() => import('./IndustrySettings'));

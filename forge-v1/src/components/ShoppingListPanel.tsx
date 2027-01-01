@@ -1,0 +1,80 @@
+import { useState, type FC } from 'react';
+import type { ShoppingList } from '../hooks/useShoppingList';
+import { formatISKDisplay as formatISK } from '../utils/format';
+
+const HELP = 'Type a quantity and it is added here. Build lists the ingredients instead of the part. With Use my stock on, what you already own (wherever it sits) is taken off, so you only see what to buy.';
+
+const isk = (n: number | null) => (n === null ? '—' : formatISK(n));
+
+interface Props {
+  list:   ShoppingList;
+  nameOf: (typeId: number) => string;
+}
+
+/** What to buy for the quantities typed, beside the chain. */
+const ShoppingListPanel: FC<Props> = ({ list, nameOf }) => {
+  const [copied, setCopied] = useState(false);
+  const { data, qty } = list;
+  const wanted = Object.entries(qty).map(([id, units]) => ({ typeId: Number(id), units }));
+  const toBuy = data?.lines.filter((l) => l.toBuy > 0) ?? [];
+
+  const copy = () => {
+    navigator.clipboard.writeText(toBuy.map((l) => `${l.name} ${l.toBuy}`).join('\n'))
+      .then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })
+      .catch(() => {});
+  };
+
+  return (
+    <aside className="shop-list">
+      <h3 className="shop-title" title={HELP}>Shopping list</h3>
+      <label className="shop-stock" title={HELP}>
+        <input type="checkbox" checked={list.useStock} onChange={(e) => list.setUseStock(e.target.checked)} />
+        Use my stock
+      </label>
+
+      {wanted.length === 0 && <p className="shop-note">Type a quantity beside a component.</p>}
+
+      {wanted.map((w) => (
+        <div className="shop-row shop-wanted" key={w.typeId}>
+          <span>{nameOf(w.typeId)} ×{w.units.toLocaleString()}</span>
+          <button type="button" className="btn-reset shop-remove" aria-label={`Remove ${nameOf(w.typeId)}`}
+            title="Take off the list" onClick={() => list.setQty(w.typeId, 0)}>×</button>
+        </div>
+      ))}
+
+      {list.error === 'login' && <p className="shop-note">Log in to see what to buy.</p>}
+      {list.error === 'unavailable' && <p className="shop-note">The list isn't available yet — prices may still be loading.</p>}
+      {list.loading && !data && <p className="shop-note">Working out the list…</p>}
+
+      {data && (
+        <>
+          <div className="shop-sep" />
+          {data.lines.map((l) => (
+            <div className="shop-row" key={l.typeId}
+              title={`Need ${l.need.toLocaleString()}${l.have > 0 ? `, ${l.have.toLocaleString()} from your stock` : ''}.`}>
+              <span>{l.name} ×{l.toBuy.toLocaleString()}</span>
+              <span>{l.toBuy === 0 ? '✓ in stock' : isk(l.cost)}</span>
+            </div>
+          ))}
+          <div className="shop-sep" />
+          <div className="shop-row"><span>Goods</span><span>{isk(data.goods)}</span></div>
+          {data.hauling !== null && <div className="shop-row"><span>Hauling (one trip)</span><span>{isk(data.hauling)}</span></div>}
+          <div className="shop-row shop-total"><span>Total to buy</span><span>{isk(data.total)}</span></div>
+          {!data.haulRouteKnown && <p className="shop-note">Hauling isn't included: the route couldn't be looked up.</p>}
+          {list.useStock && !data.stockKnown && <p className="shop-note">Your assets aren't loaded, so no stock was taken off. Reload FORGE.</p>}
+        </>
+      )}
+
+      {wanted.length > 0 && (
+        <div className="shop-actions">
+          <button type="button" className="btn" disabled={toBuy.length === 0} onClick={copy}>
+            {copied ? '✓ Copied' : 'Copy for Multibuy'}
+          </button>
+          <button type="button" className="btn" onClick={list.clear}>Clear all</button>
+        </div>
+      )}
+    </aside>
+  );
+};
+
+export default ShoppingListPanel;
