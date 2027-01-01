@@ -23,7 +23,7 @@ const RefreshButton: FC<{ onRefresh: () => Promise<boolean> }> = ({ onRefresh })
         <span className="mfg-location-value">{busy ? 'Refreshing…' : '⟳ Refresh my data'}</span>
         <span className="mfg-location-label">{at}</span>
       </button>
-      {failed && <span className="refresh-failed" role="alert">Couldn't refresh everything. Your EVE login may have expired: log out and in again.</span>}
+      {failed && <span className="refresh-failed" role="alert">Couldn't refresh everything, so the old figures are kept. Try again in a minute.</span>}
     </>
   );
 };

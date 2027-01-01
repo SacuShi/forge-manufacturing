@@ -1,4 +1,4 @@
-import { useState, type FC } from 'react';
+import { useRef, useState, type FC } from 'react';
 import type { ShoppingList } from '../hooks/useShoppingList';
 import { formatISKDisplay as formatISK } from '../utils/format';
 
@@ -29,8 +29,17 @@ const ShoppingListPanel: FC<Props> = ({ list, nameOf, hubName }) => {
       .catch(() => {});
   };
 
+  const panel = useRef<HTMLElement>(null);
+
   return (
-    <aside className="shop-list">
+    <>
+    {wanted.length > 0 && (
+      // Only shown where the list sits under the components: sticks to the bottom until you reach the list.
+      <button type="button" className="btn shop-bar" onClick={() => panel.current?.scrollIntoView({ behavior: 'smooth' })}>
+        <span>Shopping list · {isk(data?.total ?? null)}</span><span>view list ↓</span>
+      </button>
+    )}
+    <aside className="shop-list" ref={panel}>
       <h3 className="shop-title" title={HELP}>Shopping list</h3>
       <div className="shop-stock" role="group" aria-label="Your stock" title={HELP}>
         {[true, false].map((on) => (
@@ -80,10 +89,6 @@ const ShoppingListPanel: FC<Props> = ({ list, nameOf, hubName }) => {
             </button>
           )}
           <div className="shop-sep" />
-          <div className="shop-row"><span>Goods</span><span>{isk(data.goods)}</span></div>
-          {data.haulingHub !== null && <div className="shop-row"><span>Hauling from {hubName}</span><span>{isk(data.haulingHub)}</span></div>}
-          {data.haulingJita !== null && <div className="shop-row"><span>Hauling remainder from Jita</span><span>{isk(data.haulingJita)}</span></div>}
-          <div className="shop-row shop-total"><span>Total to buy</span><span>{isk(data.total)}</span></div>
           {!!data.ignoredIds?.length && (
             <p className="shop-note">
               No blueprint held, so listed as Buy: {data.ignoredIds.map((id) => data.lines.find((l) => l.typeId === id)?.name ?? nameOf(id)).join(', ')}.
@@ -101,14 +106,26 @@ const ShoppingListPanel: FC<Props> = ({ list, nameOf, hubName }) => {
       )}
 
       {wanted.length > 0 && (
-        <div className="shop-actions">
-          <button type="button" className="btn" disabled={toBuy.length === 0} onClick={copy}>
-            {copied ? '✓ Copied' : 'Copy for Multibuy'}
-          </button>
-          <button type="button" className="btn" onClick={list.clear}>Clear all</button>
+        <div className="shop-foot">
+          {data && (
+            <>
+              <div className="shop-sep" />
+              <div className="shop-row"><span>Goods</span><span>{isk(data.goods)}</span></div>
+              {data.haulingHub !== null && <div className="shop-row"><span>Hauling from {hubName}</span><span>{isk(data.haulingHub)}</span></div>}
+              {data.haulingJita !== null && <div className="shop-row"><span>Hauling remainder from Jita</span><span>{isk(data.haulingJita)}</span></div>}
+              <div className="shop-row shop-total"><span>Total to buy</span><span>{isk(data.total)}</span></div>
+            </>
+          )}
+          <div className="shop-actions">
+            <button type="button" className="btn" disabled={toBuy.length === 0} onClick={copy}>
+              {copied ? '✓ Copied' : 'Copy for Multibuy'}
+            </button>
+            <button type="button" className="btn" onClick={list.clear}>Clear all</button>
+          </div>
         </div>
       )}
     </aside>
+    </>
   );
 };
 

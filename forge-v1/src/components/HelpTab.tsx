@@ -383,9 +383,13 @@ const HelpTab: FC = () => (
       </p>
       <ul style={S.ul}>
         <li style={S.li}><strong>Shopping list</strong>: a quantity puts the component on it. <strong>Buy</strong> lists the part; <strong>Build</strong> (needs the blueprint) lists its ingredients instead.</li>
-        <li style={S.li}><strong>Use my stock</strong> takes what you already own, wherever it sits, off ingredients and parts. It doesn't reduce the number you typed.</li>
-        <li style={S.li}>Hauling is one trip from your buying hub, using your haulage settings. If the hub can&apos;t supply everything, the remainder comes from Jita as a second trip, shown on its own line. Chain lines are before hauling. <strong>Use my stock | Buy all</strong> decides whether what you own is taken off, and each material you own also has its own use/buy choice; the item panel and Queue Planner follow the same choices. The ↗ beside a component part in any chain opens it here.</li>
-        <li style={S.li}>Chain figures use True Profit's calculation: your ME, structure, rigs and Buy | Build choices.</li>
+        <li style={S.li}>The list stays on screen as you scroll. On a narrow window it sits under the components, and a bar at the bottom shows the total; click it to jump to the list.</li>
+        <li style={S.li}><strong>Use my stock | Buy all</strong>: take what you already own, wherever it sits, off what you buy, or ignore it. It never reduces the number you typed.</li>
+        <li style={S.li}>A material you own also has its own <strong>use mine | buy</strong> (<em>use mine | build all</em> for a part you're building), for stock you're saving for something else. The reset line at the foot of the list clears these.</li>
+        <li style={S.li}>The item panel and Queue Planner follow the same stock choices, and say when your stock is being ignored.</li>
+        <li style={S.li}><strong>Hauling</strong> is one trip from your buying hub, using your haulage settings. Anything the hub can&apos;t supply comes from Jita as a second trip, on its own line.</li>
+        <li style={S.li}>The purple <strong>↗</strong> beside a component part in any chain opens it here.</li>
+        <li style={S.li}>Chain figures use True Profit's calculation: your ME, structure, rigs and Buy | Build choices, before hauling.</li>
       </ul>
     </Section>
 
@@ -599,6 +603,8 @@ const HelpTab: FC = () => (
           for launching PI goods off the planet. This affects profitability calculations.</li>
         <li style={S.li}>Click any planet to see the list of blueprints (PI schematics) installed and their
           input/output materials.</li>
+        <li style={S.li}><strong>Harvest figures are estimates</strong>: the average yield per cycle over the extractor's programme, so
+          what you see in game on any one cycle will differ.</li>
         <li style={S.li}><strong>Est. daily value</strong> — each product is valued once, at your selling hub's sell price (Jita's if the hub has none), on what is left
           after the planet's own factories use it. As in game, factories fed by their own planet run only as fast as that planet supplies
           them (for example 2 Water factories can keep 3 Coolant factories busy two-thirds of the time). A <strong>negative
@@ -706,7 +712,9 @@ const HelpTab: FC = () => (
       <p style={S.p}>
         The <strong>Ask F.O.R.G.E. AI</strong> button opens the AI advisor. It has full access to your
         assets, blueprints, skills, wallet, active jobs, LP balances, and live market prices. It also looks up item sizes,
-        compression, refining yields, what an item is used in, PI recipes and planets, and station trading at any hub. It is
+        compression, refining yields, what an item is used in, PI recipes and planets, and station trading at any hub. It can also look up
+        where your assets are, corp assets and jobs, your queue plan, research, appraisals, your setup and your PI plans, and it knows
+        which item you have open. It is
         specifically tuned to answer EVE manufacturing and market questions — nothing else.
       </p>
       <p style={S.p}><strong>Example prompts that work well:</strong></p>

@@ -2394,3 +2394,16 @@
 
 .shop-choice { display: inline-flex; gap: 2px; margin-left: auto; margin-right: 6px; flex-shrink: 0; }
 .shop-choice .pill-filter { font-size: 9px; padding: 0 5px; }
+
+/* The shopping list stays on screen beside the components. Under them (narrow page: 340 + 230 + gap no longer fit),
+   a total bar sticks to the bottom instead. */
+.comp-panel { container: comp / size; }
+.shop-list { position: sticky; top: 0; max-height: 100cqh; overflow-y: auto; box-sizing: border-box; }
+.shop-foot { position: sticky; bottom: -10px; padding-bottom: 10px; margin: 0 -4px -10px; padding-inline: 4px; background: var(--color-bg-secondary); }
+.shop-bar { display: none; }
+@container comp (max-width: 581.98px) {
+  .shop-list { position: static; max-height: none; }
+  .shop-foot { position: static; margin: 0; padding: 0; }
+  .shop-bar { display: flex; justify-content: space-between; flex: 1 0 100%; position: sticky; bottom: -16px; z-index: 2;
+    background: var(--color-bg-secondary); }
+}

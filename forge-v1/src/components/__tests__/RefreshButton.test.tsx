@@ -18,6 +18,6 @@ describe('Refresh my data button', () => {
   it('says when it could not', async () => {
     render(<RefreshButton onRefresh={() => Promise.resolve(false)} />);
     await press();
-    expect(screen.getByRole('alert').textContent).toMatch(/log out and in/i);
+    expect(screen.getByRole('alert').textContent).toMatch(/try again/i);
   });
 });

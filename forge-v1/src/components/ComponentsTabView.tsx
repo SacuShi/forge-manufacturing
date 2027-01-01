@@ -66,7 +66,7 @@ const ComponentsTabView: FC<Props> = ({ blueprints, chain, token, onSelectItem, 
   ));
 
   return (
-    <div className="main-panel">
+    <div className="main-panel comp-panel">
       <input type="search" className="comp-search" placeholder="Search components…" aria-label="Search components"
         value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="comp-layout">

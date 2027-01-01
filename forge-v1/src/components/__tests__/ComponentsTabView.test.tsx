@@ -111,6 +111,18 @@ describe('Components tab', () => {
     expect(screen.queryByLabelText('Quantity of Capital Armor Plates')).toBeNull();
   });
 
+  it('has a total bar that jumps to the list', async () => {
+    const jump = vi.fn();
+    Element.prototype.scrollIntoView = jump;
+    await show(); openCapital();
+    expect(screen.queryByRole('button', { name: /view list/ })).toBeNull();
+    type('3'); await tick();
+    const bar = screen.getByRole('button', { name: /view list/ });
+    expect(bar.textContent).toMatch(/7K/);
+    fireEvent.click(bar);
+    expect(jump.mock.contexts[0]).toBe(screen.getByRole('complementary'));
+  });
+
   it('never shows or copies the list for the old quantity', async () => {
     await show(); openCapital(); type('3'); await tick();
     type('30');
