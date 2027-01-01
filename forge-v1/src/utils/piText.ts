@@ -39,7 +39,7 @@ export function piLineTooltip(line: PiLineForText, spareOn: string[]): string {
 }
 
 /** EVE reports no actual harvest, so every PI quantity in FORGE is an estimate. Shown on the PI tab and by the advisor. */
-export const PI_ESTIMATE_NOTICE = 'PI harvest quantities are estimated averages. EVE does not provide the data needed to show the exact amounts being harvested.';
+export const PI_ESTIMATE_NOTICE = "DISCLAIMER: F.O.R.G.E. shows averages across your extraction program, calculated from ESI data. The amount actually harvested isn't available, and single cycles will be higher or lower.";
 
 /** Is this chat question about planetary industry? Used to show the notice before the first such answer. */
 export const isPiQuestion = (text: string): boolean =>
