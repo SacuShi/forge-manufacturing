@@ -8,7 +8,7 @@ import { itemIconUrl } from '../utils/icons';
 import { ChainTree, DecryptorSelect } from './ChainTree';
 import { useMaterialBreakdown, type ChainContext } from '../hooks/useMaterialBreakdown';
 import { BuildToggle } from './BuildToggle';
-import { INVENTION_DECRYPTORS, type ItemDetailApiResponse, type type InterHubArbRow, type Market, type MaterialStockCheckResponse, type TrueCostResponse } from '../types';
+import { INVENTION_DECRYPTORS, type ItemDetailApiResponse, type InterHubArbRow, type Market, type MaterialStockCheckResponse, type TrueCostResponse } from '../types';
 import { onActivateKey } from '../utils/a11y';
 
 interface ItemMaterialsSectionProps {
