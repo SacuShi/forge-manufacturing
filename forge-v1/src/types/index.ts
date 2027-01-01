@@ -1344,8 +1344,10 @@ export interface ComponentCatalogue { groups: { label: string; items: ComponentI
 export interface ShoppingListResponse {
   lines: { typeId: number; name: string; need: number; have: number; toBuy: number; cost: number | null; priceScope: string | null }[];
   goods: number | null;
-  /** One trip for everything bought; null = no haulage set up, nothing to buy, or the route is unknown. */
-  hauling: number | null;
+  /** The trip from the buy hub; null = no haulage set up, nothing to carry, or the route is unknown. */
+  haulingHub: number | null;
+  /** The second trip, from Jita, for what the buy hub can't supply. */
+  haulingJita: number | null;
   total: number | null;
   haulRouteKnown: boolean;
   stockKnown: boolean;

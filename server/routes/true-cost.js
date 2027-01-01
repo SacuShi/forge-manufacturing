@@ -353,14 +353,15 @@ async function trueCost(characterId, input) {
 
     // One trip bringing everything on a shopping list to the build system; null when haulage isn't set up or nothing is bought.
     const haulFor = async (lines, sourcing) => {
-      if (!leg1Configured || lines.length === 0) return { hauling: null, routeKnown: true };
+      if (!leg1Configured || lines.length === 0) return { fromHub: null, fromJita: null, routeKnown: true };
       const h = await calcHaulLegs({
         haulEnabled, settings, matRegionId, sellRegionId: matRegionId, meFactor: 1, runs: 1, blueprint: { product_quantity: 1 },
         materials: lines.map(l => ({ material_id: l.material_id, quantity: l.qty })), product_id: lines[0].material_id,
         materialSourcing: sourcing,
       });
       const routeKnown = h.leg1RouteKnown && h.legJRouteKnown;
-      return { hauling: routeKnown ? h.leg1Cost + h.legJCost : null, routeKnown };
+      // The buy hub's trip, and the second one from Jita for what the hub can't supply.
+      return { fromHub: (routeKnown && h.leg1Cost) || null, fromJita: (routeKnown && h.legJCost) || null, routeKnown };
     };
 
     // ── Make it or buy it? ─────────────────────────────────────────────────
@@ -879,9 +880,10 @@ router.post('/api/shopping-list', security.apiLimiter, security.verifyEveToken, 
     }).sort((a, b) => a.name.localeCompare(b.name));
 
     const goods = lines.every(l => l.cost !== null) ? priced.total : null;
-    const { hauling, routeKnown } = await haulFor(bought, priced.sourcing);
+    const { fromHub, fromJita, routeKnown } = await haulFor(bought, priced.sourcing);
     res.json({
-      lines, goods, hauling, total: goods === null ? null : goods + (hauling || 0),
+      lines, goods, haulingHub: fromHub, haulingJita: fromJita,
+      total: goods === null ? null : goods + (fromHub || 0) + (fromJita || 0),
       haulRouteKnown: routeKnown, stockKnown: !!assets,
       // Ticked Build but listed here as a purchase: no blueprint for it is held.
       ignoredIds: ticked.map(Number).filter(id => !buildSet.has(id) && ids.includes(id)),

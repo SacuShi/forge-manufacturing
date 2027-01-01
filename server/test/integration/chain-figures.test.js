@@ -99,7 +99,7 @@ describe('shopping list', () => {
   it('lists what you buy', async () => {
     const b = await list(PILOT, parts);
     expect(b.lines).toEqual([{ typeId: U.COMPONENT, name: 'Test Component', need: 10, have: 0, toBuy: 10, cost: 10000, priceScope: 'hub' }]);
-    expect(b).toMatchObject({ goods: 10000, hauling: null, total: 10000 });
+    expect(b).toMatchObject({ goods: 10000, haulingHub: null, haulingJita: null, total: 10000 });
   });
 
   it('lists the ingredients of what you build, shared ones on one line', async () => {
@@ -111,7 +111,7 @@ describe('shopping list', () => {
   it('takes your stock off ingredients and parts, not off what you asked for', async () => {
     const built = await list(WITH_STOCK, parts, { build_ids: [U.COMPONENT], use_stock: true });
     expect(built.lines[0]).toMatchObject({ typeId: U.PYER, need: 500, have: 500, toBuy: 0, cost: 0 });
-    expect(built).toMatchObject({ goods: 0, hauling: null, total: 0 });
+    expect(built).toMatchObject({ goods: 0, haulingHub: null, haulingJita: null, total: 0 });
     expect(lines(await list(WITH_STOCK, parts, { use_stock: true }))).toEqual({ [U.COMPONENT]: 10 });
     const ship = await list(WITH_STOCK, [{ typeId: U.CRUISER, units: 1 }], { build_ids: [U.CRUISER], use_stock: true });
     expect(lines(ship)).toEqual({ [U.COMPONENT]: 6, [U.TRIT]: 100 });
@@ -121,10 +121,10 @@ describe('shopping list', () => {
     await login(WITH_STOCK, { settings: { system_id: 30000144, system_name: 'Perimeter', haul_enabled: true, leg1_method: 'self_haul', leg1_self_fuel: 5000 },
       session: { blueprints, assets: [stack(U.PYER, 500)] } });
     const two = await list(WITH_STOCK, [{ typeId: U.COMPONENT, units: 1 }, { typeId: U.CRUISER, units: 1 }], { use_stock: true });
-    expect(two.hauling).toBe(5000);
+    expect(two).toMatchObject({ haulingHub: 5000, haulingJita: null });
     expect(two.total).toBe(two.goods + 5000);
     const none = await list(WITH_STOCK, parts, { build_ids: [U.COMPONENT], use_stock: true });
-    expect(none).toMatchObject({ hauling: null, total: 0 });
+    expect(none).toMatchObject({ haulingHub: null, haulingJita: null, total: 0 });
   });
 
   it('says which Build choices it could not use', async () => {

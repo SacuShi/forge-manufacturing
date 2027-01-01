@@ -11,13 +11,14 @@ import { MarketSelector } from './MarketSelector';
  * What each page sells, whether its figures also include buying materials, and whether its rows can show
  * Make / Buy labels ("use in further manufacturing"). Pages not listed show no strip.
  */
-const PAGES: Record<string, { sells: string; buys: boolean; canUse?: boolean }> = {
+const PAGES: Record<string, { sells: string | null; buys: boolean; canUse?: boolean }> = {
   market:     { sells: 'finished items',   buys: true, canUse: true },
   blueprints: { sells: 'finished items',   buys: true, canUse: true },
   queue:      { sells: 'finished items',   buys: true  },
   research:   { sells: 'invented items',   buys: false },
   corp:       { sells: 'corp-built items', buys: false },
   lpstore:    { sells: 'LP store items',   buys: false },
+  components: { sells: null,               buys: true  },
 };
 
 interface HubBarProps {
@@ -64,27 +65,29 @@ const HubBar: FC<HubBarProps> = ({
               {mfgSystemName ?? 'Not set'} · change
             </button>
           </div>
-          <span className="hub-arrow" aria-hidden="true">→</span>
+          {page.sells && <span className="hub-arrow" aria-hidden="true">→</span>}
         </>
       )}
-      <div className="hub-step" title="Prices come from this hub's lowest sell orders">
-        {page.canUse && (
-          <div className="hub-switch" role="group" aria-label={`What you do with ${page.sells}`}>
-            <button type="button" className={`pill-filter${useMode ? '' : ' active'}`} aria-pressed={!useMode}
-              onClick={() => onUsingChange(false)}>Sell</button>
-            <button type="button" className={`pill-filter${useMode ? ' active' : ''}`} aria-pressed={useMode}
-              onClick={() => onUsingChange(true)}>Use in further manufacturing</button>
-          </div>
-        )}
-        <span className="hub-step-label">{sellLabel}</span>
-        <MarketSelector
-          ariaLabel={sellLabel}
-          selectedMarket={sellMarket}
-          onMarketChange={onSellChange}
-          loading={loading}
-          hideKeestar={!canDockKeestar}
-        />
-      </div>
+      {page.sells && (
+        <div className="hub-step" title="Prices come from this hub's lowest sell orders">
+          {page.canUse && (
+            <div className="hub-switch" role="group" aria-label={`What you do with ${page.sells}`}>
+              <button type="button" className={`pill-filter${useMode ? '' : ' active'}`} aria-pressed={!useMode}
+                onClick={() => onUsingChange(false)}>Sell</button>
+              <button type="button" className={`pill-filter${useMode ? ' active' : ''}`} aria-pressed={useMode}
+                onClick={() => onUsingChange(true)}>Use in further manufacturing</button>
+            </div>
+          )}
+          <span className="hub-step-label">{sellLabel}</span>
+          <MarketSelector
+            ariaLabel={sellLabel}
+            selectedMarket={sellMarket}
+            onMarketChange={onSellChange}
+            loading={loading}
+            hideKeestar={!canDockKeestar}
+          />
+        </div>
+      )}
     </div>
   );
 };

@@ -19,7 +19,7 @@ const list = {
     { typeId: 34, name: 'Tritanium', need: 100, have: 100, toBuy: 0, cost: 0, priceScope: null },
     { typeId: 35, name: 'Pyerite', need: 500, have: 100, toBuy: 400, cost: 6600, priceScope: 'hub' },
   ],
-  goods: 6600, hauling: 500, total: 7100, haulRouteKnown: true, stockKnown: true,
+  goods: 6600, haulingHub: 500, haulingJita: null, total: 7100, haulRouteKnown: true, stockKnown: true,
 };
 const chain = { regionId: 10000002, materialRegionId: 10000002, token: 't', settingsVersion: 0 };
 const listCalls = () => post.mock.calls.filter((c) => c[0] === '/api/shopping-list');
@@ -72,11 +72,21 @@ describe('Components tab', () => {
     expect(screen.getByLabelText('Use my stock').closest('label')!.title).toBe(text);
   });
 
-  it('shows covered lines and one haulage figure', async () => {
+  it('shows covered lines and the haulage figure', async () => {
     await show(); openCapital(); type('3'); await tick();
     expect(screen.getByText('✓ in stock')).toBeTruthy();
-    expect(screen.getByText('Hauling (one trip)')).toBeTruthy();
+    expect(screen.getByText('Hauling from Jita')).toBeTruthy();
+    expect(screen.queryByText(/remainder/)).toBeNull();
     expect(screen.getByText('Total to buy')).toBeTruthy();
+  });
+
+  it('shows the Jita remainder on its own line when another hub runs short', async () => {
+    post.mockResolvedValue({ ...list, haulingHub: 500, haulingJita: 300, total: 7400 } as never);
+    render(<ComponentsTabView blueprints={[]} chain={{ ...chain, materialRegionId: 10000043 }} token="t" onSelectItem={() => {}} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    openCapital(); type('3'); await tick();
+    expect(screen.getByText('Hauling from Amarr')).toBeTruthy();
+    expect(screen.getByText('Hauling remainder from Jita')).toBeTruthy();
   });
 
   it('never shows or copies the list for the old quantity', async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FC } from 'react';
 import { apiGet } from '../api/client';
+import { MARKETS } from '../data/markets';
 import { useBuildChoices } from '../hooks/useBuildChoices';
 import { useMaterialBreakdown, type ChainContext } from '../hooks/useMaterialBreakdown';
 import { useShoppingList } from '../hooks/useShoppingList';
@@ -79,7 +80,8 @@ const ComponentsTabView: FC<Props> = ({ blueprints, chain, token, onSelectItem }
             );
           })}
         </div>
-        <ShoppingListPanel list={list} nameOf={(id) => names.get(id) ?? `Item ${id}`} />
+        <ShoppingListPanel list={list} nameOf={(id) => names.get(id) ?? `Item ${id}`}
+          hubName={MARKETS.find((m) => m.id === chain.materialRegionId)?.name ?? 'the buy hub'} />
       </div>
     </div>
   );

@@ -10,10 +10,12 @@ const isk = (n: number | null) => (n === null ? '—' : formatISK(n));
 interface Props {
   list:   ShoppingList;
   nameOf: (typeId: number) => string;
+  /** The buying hub, where the first haul starts. */
+  hubName: string;
 }
 
 /** What to buy for the quantities typed, beside the chain. */
-const ShoppingListPanel: FC<Props> = ({ list, nameOf }) => {
+const ShoppingListPanel: FC<Props> = ({ list, nameOf, hubName }) => {
   const [copied, setCopied] = useState(false);
   const [shown, setShown] = useState(PAGE);   // only what is drawn: totals and Copy always cover everything
   const { data, qty } = list;
@@ -61,7 +63,8 @@ const ShoppingListPanel: FC<Props> = ({ list, nameOf }) => {
           ))}
           <div className="shop-sep" />
           <div className="shop-row"><span>Goods</span><span>{isk(data.goods)}</span></div>
-          {data.hauling !== null && <div className="shop-row"><span>Hauling (one trip)</span><span>{isk(data.hauling)}</span></div>}
+          {data.haulingHub !== null && <div className="shop-row"><span>Hauling from {hubName}</span><span>{isk(data.haulingHub)}</span></div>}
+          {data.haulingJita !== null && <div className="shop-row"><span>Hauling remainder from Jita</span><span>{isk(data.haulingJita)}</span></div>}
           <div className="shop-row shop-total"><span>Total to buy</span><span>{isk(data.total)}</span></div>
           {!!data.ignoredIds?.length && (
             <p className="shop-note">
