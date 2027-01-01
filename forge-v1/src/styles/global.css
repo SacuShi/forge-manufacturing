@@ -131,3 +131,6 @@ body {
   }
 
 }
+
+/* A gap between a typed quantity and its up/down arrows, on every number box. */
+input::-webkit-inner-spin-button { margin-left: 8px; }
