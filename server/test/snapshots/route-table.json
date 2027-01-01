@@ -83,7 +83,7 @@
     "POST /api/invalidate-session  [3 handlers]",
     "POST /api/item-details  [2 handlers]",
     "POST /api/make-or-buy  [3 handlers]",
-    "POST /api/material-breakdown  [2 handlers]",
+    "POST /api/material-breakdown  [3 handlers]",
     "POST /api/material-stock-check  [2 handlers]",
     "POST /api/me-research-roi  [2 handlers]",
     "POST /api/notify/discord  [3 handlers]",

@@ -83,7 +83,7 @@ export const CASES = [
   { route: 'POST /api/make-or-buy', url: '/api/make-or-buy', body: { items: [{ product_id: U.PRODUCT, me: 10, te: 20 }], regionId: REGION, materialRegionId: REGION }, exact: true },
   { route: 'POST /api/true-cost', url: '/api/true-cost', body: { product_id: U.PRODUCT, me: 10, te: 20, runs: 1, regionId: REGION, materialRegionId: REGION }, exact: true },
   { route: 'POST /api/true-cost', url: '/api/true-cost', body: {}, label: 'missing product' },
-  { route: 'POST /api/material-breakdown', url: '/api/material-breakdown', body: { typeId: U.PRODUCT, regionId: REGION, ownedBlueprints } },
+  { route: 'POST /api/material-breakdown', url: '/api/material-breakdown', body: { typeId: U.PRODUCT, regionId: REGION, materialRegionId: REGION }, exact: true },
   { route: 'POST /api/me-research-roi', url: '/api/me-research-roi', body: { blueprints: ownedBlueprints, regionId: REGION, targetME: 10 } },
   { route: 'POST /api/get-price', url: `/api/get-price?regionId=${REGION}`, body: { typeId: U.PRODUCT } },
   { route: 'POST /api/get-blueprint', url: '/api/get-blueprint', body: { productId: U.PRODUCT } },

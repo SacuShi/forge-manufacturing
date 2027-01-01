@@ -4063,57 +4063,94 @@
    "type": "application/json",
    "shape": {
     "activityId": "number",
-    "buildTime": "number",
+    "blueprintOwned": "boolean",
     "manufacturable": "boolean",
     "materials": {
      "array": [
       {
        "activityId": "null",
        "blueprintOwned": "boolean",
-       "buyPricePerUnit": "number",
+       "build": "null",
+       "buy": "number",
        "canManufacture": "boolean",
        "materialId": "number",
-       "mfgCostPerUnit": "null",
        "name": "string",
        "piTier": "null",
        "priceScope": "string",
        "quantity": "number",
-       "recommendation": "string",
-       "unitCost": "number"
+       "recommendation": "string"
       }
      ]
     },
     "productQuantity": "number",
-    "typeId": "number"
+    "runs": "number",
+    "self": {
+     "build": "number",
+     "buy": "number"
+    },
+    "typeId": "number",
+    "units": "number"
+   },
+   "values": {
+    "activityId": 1,
+    "blueprintOwned": true,
+    "manufacturable": true,
+    "materials": [
+     {
+      "activityId": null,
+      "blueprintOwned": false,
+      "build": null,
+      "buy": 3600,
+      "canManufacture": false,
+      "materialId": 34,
+      "name": "Tritanium",
+      "piTier": null,
+      "priceScope": "hub",
+      "quantity": 900,
+      "recommendation": "buy"
+     },
+     {
+      "activityId": null,
+      "blueprintOwned": false,
+      "build": null,
+      "buy": 7425,
+      "canManufacture": false,
+      "materialId": 35,
+      "name": "Pyerite",
+      "piTier": null,
+      "priceScope": "hub",
+      "quantity": 450,
+      "recommendation": "buy"
+     },
+     {
+      "activityId": null,
+      "blueprintOwned": false,
+      "build": null,
+      "buy": 4680,
+      "canManufacture": false,
+      "materialId": 36,
+      "name": "Mexallon",
+      "piTier": null,
+      "priceScope": "hub",
+      "quantity": 90,
+      "recommendation": "buy"
+     }
+    ],
+    "productQuantity": 1,
+    "runs": 1,
+    "self": {
+     "build": 17343.175,
+     "buy": 5000000
+    },
+    "typeId": 900001,
+    "units": 1
    }
   },
   "signedOut": {
-   "status": 200,
+   "status": 401,
    "type": "application/json",
    "shape": {
-    "activityId": "number",
-    "buildTime": "number",
-    "manufacturable": "boolean",
-    "materials": {
-     "array": [
-      {
-       "activityId": "null",
-       "blueprintOwned": "boolean",
-       "buyPricePerUnit": "number",
-       "canManufacture": "boolean",
-       "materialId": "number",
-       "mfgCostPerUnit": "null",
-       "name": "string",
-       "piTier": "null",
-       "priceScope": "string",
-       "quantity": "number",
-       "recommendation": "string",
-       "unitCost": "number"
-      }
-     ]
-    },
-    "productQuantity": "number",
-    "typeId": "number"
+    "error": "string"
    }
   }
  },

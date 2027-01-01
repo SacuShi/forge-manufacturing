@@ -24,6 +24,7 @@ const { nonBuiltSource } = require('../lib/item-origin');
 const { loadReactionSetup } = require('../lib/reaction-setup');
 const { listChainContext, recipeBook, blueprintFacts, componentTimeFor, componentMatMultFor, chainFactors } = require('../lib/list-figures');
 const { expandBuilds, ownedBuildSet, parseBuildIds } = require('../lib/build-chain');
+const { chainNode } = require('../lib/chain-figures');
 const { bestByBlueprint } = require('../lib/ai-my-blueprints');
 const { getCached } = require('../lib/cache');
 
@@ -187,7 +188,27 @@ async function trueCost(characterId, input) {
     // fees and build time are added. Everything else stays a purchase. Needs live prices, so not while the hub is cold.
     const jobMats = IM.jobMaterials(materials, runs, meFactor);
     const ownedByBp = bestByBlueprint(getCached(`session:${characterId}`)?.blueprints);
-    let chain = null;           // expandBuilds() result when at least one component is built
+    // Your multipliers and job fees for building components: used here and by the chain and shopping-list routes.
+    const pilotFor = async () => {
+      const rxLoaded   = rxFull;
+      const mfgSetup   = componentSetups.mfg;
+      const timeFor    = await componentTimeFor({ skillMap, setup: mfgSetup, reactionSetup: rxLoaded.setup });
+      const matMultFor = await componentMatMultFor({ skillMap, setup: mfgSetup, reactionSetup: rxLoaded.setup });
+      const facts      = await blueprintFacts();
+      const jobFee = (bpId, mats, jobRuns) => {
+        const f = facts.info.get(bpId);
+        const react = f?.activity_id === 9;
+        const cs = react ? rxLoaded : { setup: mfgSetup, systemId: targetSystemId, facilityTaxDecimal };
+        const m  = react ? IM.reactionModifiers(cs.setup, f?.group_id, skillMap) : IM.modifiersForProduct(cs.setup, f?.group_id);
+        return IM.jobCost({
+          eiv: IM.estimatedItemValue(mats, jobRuns, adjustedPrices),
+          sci: IM.costIndexFor(activityIndices, react ? 'reaction' : 'manufacturing', cs.systemId),
+          costMult: m.costMult, facilityTaxDecimal: cs.facilityTaxDecimal, activity: react ? 'reaction' : 'manufacturing',
+        }).total;
+      };
+      return { ownedByBp, timeFor, matMultFor, jobFee };
+    };
+    let chain = null;          // expandBuilds() result when at least one component is built
     let pricedMats = jobMats;   // what is bought at the hub: the product's materials, built components swapped for theirs
     let ignoredBuildIds = [];
     if (matWarm && Array.isArray(buildIds) && buildIds.length > 0) {
@@ -195,23 +216,7 @@ async function trueCost(characterId, input) {
       const buildSet = ownedBuildSet(buildIds, book, ownedByBp);
       ignoredBuildIds = buildIds.map(Number).filter(id => !buildSet.has(id));
       if (buildSet.size > 0) {
-        const rxLoaded   = rxFull;
-        const mfgSetup   = componentSetups.mfg;
-        const timeFor    = await componentTimeFor({ skillMap, setup: mfgSetup, reactionSetup: rxLoaded.setup });
-        const matMultFor = await componentMatMultFor({ skillMap, setup: mfgSetup, reactionSetup: rxLoaded.setup });
-        const facts      = await blueprintFacts();
-        const jobFee = (bpId, mats, jobRuns) => {
-          const f = facts.info.get(bpId);
-          const react = f?.activity_id === 9;
-          const cs = react ? rxLoaded : { setup: mfgSetup, systemId: targetSystemId, facilityTaxDecimal };
-          const m  = react ? IM.reactionModifiers(cs.setup, f?.group_id, skillMap) : IM.modifiersForProduct(cs.setup, f?.group_id);
-          return IM.jobCost({
-            eiv: IM.estimatedItemValue(mats, jobRuns, adjustedPrices),
-            sci: IM.costIndexFor(activityIndices, react ? 'reaction' : 'manufacturing', cs.systemId),
-            costMult: m.costMult, facilityTaxDecimal: cs.facilityTaxDecimal, activity: react ? 'reaction' : 'manufacturing',
-          }).total;
-        };
-        chain = expandBuilds(jobMats.map(m => ({ material_id: m.material_id, qty: m.qty })), buildSet, book, { ownedByBp, timeFor, matMultFor, jobFee });
+        chain = expandBuilds(jobMats.map(m => ({ material_id: m.material_id, qty: m.qty })), buildSet, book, await pilotFor());
         pricedMats = chain.raw;
         componentFees = chain.fees;
         totalJobCost += componentFees;
@@ -230,21 +235,29 @@ async function trueCost(characterId, input) {
     const rawHubPrices  = matWarm ? getRawHubPrices(matRegionId) : null;
     const rawJitaPrices = getRawJitaPrices();
     if (!rawJitaPrices && matRegionId !== 10000002) kickRegionWarm(10000002);   // imports can't be priced until Jita is loaded
-    if (matWarm) {
-      for (const m of pricedMats) {
+    const priceLines = (lines) => {
+      let total = 0;
+      const sourcing = [];
+      for (const m of lines) {
         const pb = HP.priceBuy({
           hubPrices: rawHubPrices, jitaPrices: rawJitaPrices,
           typeId: m.material_id, qty: m.qty, hubIsJita: matRegionId === 10000002,
           history: market.historyPriceMap.get(m.material_id) || 0,   // last resort only; tagged scope 'history'
         });
-        totalMaterialCost += pb.cost;
-        materialSourcing.push({
+        total += pb.cost;
+        sourcing.push({
           material_id: m.material_id, qty: m.qty, scope: pb.scope,
           hub_qty: pb.hubQty, jita_qty: pb.jitaQty, unfilled_qty: pb.unfilledQty,
           unit_cost: pb.unit, cost: pb.cost, hub_cost: pb.hubCost, import_cost: pb.jitaCost + pb.unfilledCost,
           approx: pb.approx, short_stock: pb.shortStock,
         });
       }
+      return { total, sourcing };
+    };
+    if (matWarm) {
+      const priced = priceLines(pricedMats);
+      totalMaterialCost = priced.total;
+      materialSourcing.push(...priced.sourcing);
     } else {
       // Cold — temporary precompute fallback (ME-scaled) + background warm.
       const precompMat = await dbGet(
@@ -414,6 +427,8 @@ async function trueCost(characterId, input) {
     const iskPerHour  = buildHours > 0 ? trueProfit / buildHours : 0;
 
     const own = {
+      // Only while the material hub's prices are live.
+      chainKit: matWarm ? async () => ({ book: await recipeBook(), pilot: await pilotFor(), priceLines }) : null,
       matRegionId,
       materials,
       // For "your figures": your own run time, your skills/structure, and every blueprint you hold (components included).
@@ -728,6 +743,67 @@ async function nameBuilt(results) {
     r.yours.built = [...merged].map(([typeId, units]) => ({ type_id: typeId, name: nameOf.get(typeId) || `Type ${typeId}`, units }));
   }
 }
+
+// ── Production chain, one level ───────────────────────────────────────────────
+// The same figures True Profit gives: lib/chain-figures.js with this pilot's multipliers and prices.
+const PRICES_LOADING = { error: 'Market prices are still loading — try again in a few seconds.', pricesWarm: false };
+
+router.post('/api/material-breakdown', security.apiLimiter, security.verifyEveToken, async (req, res) => {
+  try {
+    const typeId = Number(req.body.typeId);
+    if (!typeId) return res.status(400).json({ error: 'Missing typeId' });
+    const { units, me, regionId, materialRegionId } = req.body;
+    const { status, body, own } = await trueCost(req.characterId, { product_id: typeId, regionId, materialRegionId });
+    if (status === 404) return res.json({ typeId, manufacturable: false, materials: [] });
+    if (status !== 200) return res.status(status).json(body);
+    if (!own.chainKit) return res.status(503).json(PRICES_LOADING);
+    const { book, pilot, priceLines } = await own.chainKit();
+    const price = async (lines) => {
+      const p = priceLines(lines);
+      return p.sourcing.every((l) => l.cost > 0) ? p.total : null;
+    };
+    const node = await chainNode({
+      typeId, book, pilot, price,
+      units: Math.min(1_000_000_000, Math.floor(Number(units)) || 0),
+      me: Number.isFinite(me) ? Math.max(-100, Math.min(100, me)) : undefined,
+      buildSet: ownedBuildSet(parseBuildIds(req.body.build_ids), book, pilot.ownedByBp),
+    });
+    if (!node) return res.json({ typeId, manufacturable: false, materials: [] });
+
+    const ids = [typeId, ...node.materials.map((m) => m.materialId)];
+    const marks = ids.map(() => '?').join(',');
+    const items = new Map((await dbAll(`SELECT type_id, name, pi_tier FROM items WHERE type_id IN (${marks})`, ids)).map((r) => [r.type_id, r]));
+    const recipes = new Map((await dbAll(`SELECT product_id, activity_id FROM blueprints WHERE product_id IN (${marks})`, ids)).map((r) => [r.product_id, r]));
+    const holds = (id) => pilot.ownedByBp.has(book.bpByProduct[id]);
+
+    res.json({
+      typeId,
+      manufacturable:  true,
+      activityId:      recipes.get(typeId)?.activity_id ?? 1,
+      runs:            node.runs,
+      units:           node.units,
+      productQuantity: node.productQuantity,
+      blueprintOwned:  holds(typeId),
+      self:            node.self,
+      materials: node.materials.map((m) => {
+        const can = recipes.has(m.materialId);
+        return {
+          ...m,
+          name:           items.get(m.materialId)?.name || `Type ${m.materialId}`,
+          priceScope:     priceLines([{ material_id: m.materialId, qty: m.quantity }]).sourcing[0].scope,
+          canManufacture: can,
+          activityId:     can ? recipes.get(m.materialId).activity_id ?? 1 : null,
+          blueprintOwned: can && holds(m.materialId),
+          piTier:         items.get(m.materialId)?.pi_tier ?? null,
+          recommendation: m.build !== null && (m.buy === null || m.build < m.buy) ? 'build' : 'buy',
+        };
+      }),
+    });
+  } catch (err) {
+    logger.error('Material breakdown error:', err.message);
+    res.status(500).json({ error: clientErrMsg(err) });
+  }
+});
 
 module.exports = router;
 module.exports.yourFactors = yourFactors;
