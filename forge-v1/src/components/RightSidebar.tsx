@@ -110,6 +110,7 @@ interface RightSidebarProps {
 
 import { itemIconUrl } from '../utils/icons';
 import { jobQuantity } from '../utils/jobQuantity';
+import { applyStockChoices, useStockChoices } from '../hooks/useStockChoices';
 import { priceFromSupply } from '../utils/hubSupply';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -121,7 +122,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
   selectedTypeId,
   selectedName,
   fallbackDetail,
-  apiDetail,
+  apiDetail: rawDetail,
   detailLoading,
   detailError,
   detailOpen,
@@ -224,6 +225,10 @@ const RightSidebar: FC<RightSidebarProps> = ({
   // structure × the saved rigs that cover THIS item, each at its security-scaled value).
   const meFactor    = trueCostData?.manufacturing_setup?.material_multiplier
                       ?? Math.max(0, 1 - blueprintME / 100);
+
+  // Your stock counts only as far as the choice made on the Components page allows.
+  const { uses } = useStockChoices();
+  const apiDetail = useMemo(() => applyStockChoices(rawDetail, uses), [rawDetail, uses]);
 
   // ── Build runs free-input ────────────────────────────────────────────────
   // Local string state for immediate display feedback; parent (App.tsx) is

@@ -1342,7 +1342,11 @@ export interface ComponentCatalogue { groups: { label: string; items: ComponentI
 
 /** POST /api/shopping-list */
 export interface ShoppingListResponse {
-  lines: { typeId: number; name: string; need: number; have: number; toBuy: number; cost: number | null; priceScope: string | null }[];
+  lines: { typeId: number; name: string; need: number; have: number; toBuy: number; cost: number | null; priceScope: string | null;
+    /** What you hold, used or not. */
+    owned?: number;
+    /** A part being built, listed because you hold some: units still to build. */
+    building?: number }[];
   goods: number | null;
   /** The trip from the buy hub; null = no haulage set up, nothing to carry, or the route is unknown. */
   haulingHub: number | null;

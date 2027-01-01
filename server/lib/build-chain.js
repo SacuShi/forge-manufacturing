@@ -112,6 +112,13 @@ function parseBuildIds(raw) {
   return (Array.isArray(raw) ? raw : []).map(Number).filter(Number.isInteger).slice(0, 500);
 }
 
+/** The asset stacks that may be taken off what is needed: none when buying all, and never a material set to buy. */
+function spendableStock(assets, useStock = true, buyIds = []) {
+  if (useStock === false) return [];
+  const keep = new Set(parseBuildIds(buyIds));
+  return keep.size === 0 ? assets || [] : (assets || []).filter(a => !keep.has(a.type_id));
+}
+
 /** The ticked components the pilot can actually build: a recipe exists and they hold a blueprint for it. */
 function ownedBuildSet(ticked, { bpByProduct, materialsByBp }, ownedByBp) {
   const out = new Set();
@@ -192,4 +199,4 @@ function expandBuilds(top, buildSet, book, pilot, have = new Map()) {
 }
 
 
-module.exports = { chainCost, recipeChain, expandBuilds, ownedBuildSet, parseBuildIds };
+module.exports = { chainCost, recipeChain, expandBuilds, ownedBuildSet, parseBuildIds, spendableStock };

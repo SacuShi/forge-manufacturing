@@ -117,6 +117,21 @@ describe('shopping list', () => {
     expect(lines(ship)).toEqual({ [U.COMPONENT]: 6, [U.TRIT]: 100 });
   });
 
+  it('buys what you hold when you would rather not use it, and still says you hold it', async () => {
+    const b = await list(WITH_STOCK, parts, { build_ids: [U.COMPONENT], use_stock: true, buy_ids: [U.PYER] });
+    expect(b.lines.find((l) => l.typeId === U.PYER)).toMatchObject({ have: 0, toBuy: 500, owned: 500 });
+  });
+
+  it('shows a part you are building when some of it comes from stock, so you can choose', async () => {
+    const ship = [{ typeId: U.CRUISER, units: 1 }], both = [U.CRUISER, U.COMPONENT];   // the hull needs 10 components
+    const built = await list(WITH_STOCK, ship, { build_ids: both, use_stock: true });
+    expect(built.lines.find((l) => l.typeId === U.COMPONENT)).toMatchObject({ have: 4, building: 6, toBuy: 0, owned: 4, cost: 0 });
+    const kept = await list(WITH_STOCK, ship, { build_ids: both, use_stock: true, buy_ids: [U.COMPONENT] });
+    expect(kept.lines.find((l) => l.typeId === U.COMPONENT)).toMatchObject({ have: 0, building: 10, owned: 4 });
+    const own = await list(WITH_STOCK, parts, { use_stock: true });   // what you asked for is never taken off
+    expect(own.lines[0].owned).toBeUndefined();
+  });
+
   it('charges one flat haulage fee for the whole list, and none when there is nothing to buy', async () => {
     await login(WITH_STOCK, { settings: { system_id: 30000144, system_name: 'Perimeter', haul_enabled: true, leg1_method: 'self_haul', leg1_self_fuel: 5000 },
       session: { blueprints, assets: [stack(U.PYER, 500)] } });

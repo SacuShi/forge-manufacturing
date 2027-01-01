@@ -2,6 +2,7 @@
 // The Queue Planner: which blueprints to put in the character's free manufacturing slots, by profit per hour.
 
 const express = require('express');
+const { spendableStock } = require('../lib/build-chain');
 const logger = require('../lib/logger');
 const security = require('../forge-security');
 const HP = require('../lib/hub-price');
@@ -593,7 +594,7 @@ router.post('/api/queue-planner', security.apiLimiter, security.verifyEveToken, 
       adjustedPrices, sci, reactionSci, facilityTaxDecimal, reactionSetup,
       hubPrices: matHubPrices, jitaPrices: matJitaPrices, hubIsJita: safeMaterialRegionId === 10000002, coldMatCost,
     });
-    const { implants: pickedImplants, decryptor_type, build_ids } = req.body;
+    const { implants: pickedImplants, decryptor_type, build_ids, use_stock, buy_ids } = req.body;
     const recommendations = await withPanelFigures(allocation.recommendations, {
       characterId, bpByType, regionId: safeRegionId, materialRegionId: safeMaterialRegionId,
       choices: { implants: pickedImplants, decryptor_type, build_ids },
@@ -601,7 +602,7 @@ router.post('/api/queue-planner', security.apiLimiter, security.verifyEveToken, 
 
     // ── Aggregate material shortfall for one combined shopping trip ───────────
     const aggregateMaterials = await calcAggregateShortfall({
-      recommendations, assets,
+      recommendations, assets: spendableStock(assets, use_stock, buy_ids),
       hubPrices: matHubPrices, jitaPrices: matJitaPrices,
       hubIsJita: safeMaterialRegionId === 10000002,
     });

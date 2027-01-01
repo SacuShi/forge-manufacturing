@@ -9,6 +9,7 @@ import { ChainTree, DecryptorSelect } from './ChainTree';
 import { useMaterialBreakdown, type ChainContext } from '../hooks/useMaterialBreakdown';
 import { BuildToggle } from './BuildToggle';
 import PlanButton from './PlanButton';
+import StockNote from './StockNote';
 import { INVENTION_DECRYPTORS, type ItemDetailApiResponse, type InterHubArbRow, type Market, type MaterialStockCheckResponse, type TrueCostResponse } from '../types';
 import { onActivateKey } from '../utils/a11y';
 
@@ -379,6 +380,7 @@ const ItemMaterialsSection: FC<ItemMaterialsSectionProps> = ({ chain, apiDetail,
               <CollapseBox tone="materials" title="Materials" open={isOpen('materials')} onToggle={toggle('materials')}
                 summary={`${apiDetail.buildInfo.materials.length} item${apiDetail.buildInfo.materials.length === 1 ? '' : 's'}${missing.length > 0 ? ` · ${missing.length} short` : ''}`}>
                 <div className="collapse-note">have / needed</div>
+                <StockNote typeIds={apiDetail.buildInfo.materials.map((m) => m.materialId)} />
 
                 {/* Cost summary row */}
                 {apiDetail.pricesWarm === false && (

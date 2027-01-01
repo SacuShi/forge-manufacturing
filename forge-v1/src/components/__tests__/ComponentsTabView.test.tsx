@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup, within } from '@testing-library/react';
 import ComponentsTabView from '../ComponentsTabView';
 import { resetBuildChoicesForTest } from '../../hooks/useBuildChoices';
+import { resetStockChoicesForTest } from '../../hooks/useStockChoices';
 import { apiGet, apiPost } from '../../api/client';
 import type { EsiBlueprint } from '../../types';
 
@@ -36,6 +37,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   resetBuildChoicesForTest();
+  resetStockChoicesForTest();
   get.mockReset(); post.mockReset();
   get.mockResolvedValue(catalogue);
   post.mockImplementation(async (path: string) => (path === '/api/shopping-list' ? list
@@ -60,16 +62,28 @@ describe('Components tab', () => {
 
   it('can leave your stock out of it', async () => {
     await show(); openCapital(); type('3'); await tick();
-    fireEvent.click(screen.getByLabelText('Use my stock'));
+    fireEvent.click(screen.getByRole('button', { name: 'Buy all' }));
     await tick();
     expect(listCalls()[1]![1]).toMatchObject({ use_stock: false });
+  });
+
+  it('lets you keep one material for something else', async () => {
+    post.mockResolvedValue({ ...list, lines: [{ ...list.lines[1]!, owned: 100 }] } as never);
+    await show(); openCapital(); type('3'); await tick();
+    const line = screen.getByRole('group', { name: 'Your Pyerite' });
+    fireEvent.click(within(line).getByRole('button', { name: 'buy' }));
+    await tick();
+    expect(listCalls()[1]![1]).toMatchObject({ use_stock: true, buy_ids: [35] });
+    fireEvent.click(screen.getByRole('button', { name: /always bought — reset/ }));
+    await tick();
+    expect(listCalls()[2]![1]).toMatchObject({ buy_ids: [] });
   });
 
   it('explains itself on mouseover', async () => {
     await show();
     const text = 'Type a quantity and it is added here. Build lists the ingredients instead of the part. With Use my stock on, what you already own (wherever it sits) is taken off, so you only see what to buy.';
     expect(screen.getByRole('heading', { name: 'Shopping list' }).title).toBe(text);
-    expect(screen.getByLabelText('Use my stock').closest('label')!.title).toBe(text);
+    expect(screen.getByRole('group', { name: 'Your stock' }).title).toBe(text);
   });
 
   it('shows covered lines and the haulage figure', async () => {

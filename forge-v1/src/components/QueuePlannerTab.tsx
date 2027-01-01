@@ -10,6 +10,8 @@
 
 import { usePanelChoices, choiceFields } from '../hooks/usePanelChoices';
 import { useBuildChoices } from '../hooks/useBuildChoices';
+import { useStockChoices } from '../hooks/useStockChoices';
+import StockNote from './StockNote';
 import { useState, useEffect, useCallback, useMemo, useRef, type FC } from 'react';
 import { apiPost }       from '../api/client';
 import { formatISK, formatISKDisplay } from '../utils/format';
@@ -129,6 +131,7 @@ function initials(name: string): string {
 const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryToken, regionId, materialRegionId, onSelectItem, onOpenSettings, haulConfigured }) => {
   const panel = usePanelChoices();
   const build = useBuildChoices();
+  const stock = useStockChoices();
   const [result,        setResult]        = useState<QueuePlanResult | null>(null);
   const [loading,       setLoading]       = useState(false);
   const [error,         setError]         = useState<string | null>(null);
@@ -178,7 +181,7 @@ const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryTok
       includeCorpBps,
       activityFilter,
       characters,
-      build_ids: build.ids, ...choiceFields(panel),
+      build_ids: build.ids, use_stock: stock.useStock, buy_ids: stock.buyIds, ...choiceFields(panel),
     }, primaryToken)
       .then(d => {
         if (!latest.isCurrent(requestId)) return;   // a newer plan request superseded this one
@@ -209,14 +212,14 @@ const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryTok
           setLoading(false);
         }
       });
-  }, [primaryToken, queueCharacters, regionId, materialRegionId, horizonHours, budgetCapInput, includeCorpBps, activityFilter, latest, build.ids, panel]);
+  }, [primaryToken, queueCharacters, regionId, materialRegionId, horizonHours, budgetCapInput, includeCorpBps, activityFilter, latest, build.ids, panel, stock.useStock, stock.buyIds]);
 
   // Keep runPlanRef pointing at the latest closure so the retry setTimeout never calls a stale version
   useEffect(() => { runPlanRef.current = runPlan; }, [runPlan]);
 
   // Re-plan when the token or hubs change (other inputs re-plan only on the button). Guarded request loader.
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
-  useEffect(() => { if (primaryToken) runPlan(); }, [primaryToken, regionId, materialRegionId, panel.implants, panel.decryptor, build.key]);
+  useEffect(() => { if (primaryToken) runPlan(); }, [primaryToken, regionId, materialRegionId, panel.implants, panel.decryptor, build.key, stock.key]);
 
   // Clean up any pending retry on unmount
   useEffect(() => () => { if (sessionRetryRef.current) clearTimeout(sessionRetryRef.current); }, []);
@@ -513,6 +516,7 @@ const QueuePlannerTab: FC<QueuePlannerTabProps> = ({ queueCharacters, primaryTok
                         </button>.</>}
                 </div>
               )}
+              <StockNote typeIds={result.aggregateMaterials.map(m => m.typeId)} />
               <div className="qp-mat-grid">
                 {result.aggregateMaterials.map(m => (
                   <div key={m.typeId} className="qp-mat-row">

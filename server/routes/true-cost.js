@@ -23,7 +23,7 @@ const {
 const { nonBuiltSource } = require('../lib/item-origin');
 const { loadReactionSetup } = require('../lib/reaction-setup');
 const { listChainContext, recipeBook, blueprintFacts, componentTimeFor, componentMatMultFor, chainFactors } = require('../lib/list-figures');
-const { expandBuilds, ownedBuildSet, parseBuildIds } = require('../lib/build-chain');
+const { expandBuilds, ownedBuildSet, parseBuildIds, spendableStock } = require('../lib/build-chain');
 const { chainNode, pricesReady } = require('../lib/chain-figures');
 const { bestByBlueprint } = require('../lib/ai-my-blueprints');
 const { getCached } = require('../lib/cache');
@@ -855,8 +855,9 @@ router.post('/api/shopping-list', security.apiLimiter, security.verifyEveToken, 
     const { book, pilot, priceLines, haulFor } = await own.chainKit();
 
     const assets = getCached(`session:${req.characterId}`)?.assets;
-    const stock = new Map();
-    if (use_stock) for (const a of assets || []) stock.set(a.type_id, (stock.get(a.type_id) || 0) + a.quantity);
+    const totals = (stacks) => stacks.reduce((m, a) => m.set(a.type_id, (m.get(a.type_id) || 0) + a.quantity), new Map());
+    const owned = totals(assets || []);   // what you hold, whether or not you want it used
+    const stock = totals(spendableStock(assets, !!use_stock, req.body.buy_ids));
 
     const ticked = parseBuildIds(req.body.build_ids);
     const buildSet = ownedBuildSet(ticked, book, pilot.ownedByBp);
@@ -865,7 +866,12 @@ router.post('/api/shopping-list', security.apiLimiter, security.verifyEveToken, 
     const priced = priceLines(bought);
     const sourceOf = new Map(priced.sourcing.map(s => [s.material_id, s]));
 
-    const ids = built.raw.map(l => l.material_id);
+    // A part being built shows too when you hold some, so you can choose whether to spend it.
+    // Stock only ever comes off what jobs consume, never off what you asked for: no choice to offer on that.
+    const asked = new Map(items.map(i => [i.typeId, i.units]));
+    const spendable = (id) => owned.get(id) > 0 && built.need.get(id) > (asked.get(id) || 0);
+    const parts = built.built.filter(j => spendable(j.type_id));
+    const ids = [...built.raw.map(l => l.material_id), ...parts.map(j => j.type_id)];
     const names = new Map((await dbAll(`SELECT type_id, name FROM items WHERE type_id IN (${ids.map(() => '?').join(',')})`, ids))
       .map(r => [r.type_id, r.name]));
     const lines = built.raw.map((l) => {
@@ -873,11 +879,17 @@ router.post('/api/shopping-list', security.apiLimiter, security.verifyEveToken, 
       const source = sourceOf.get(l.material_id);
       return {
         typeId: l.material_id, name: names.get(l.material_id) || `Type ${l.material_id}`,
-        need, have: need - l.qty, toBuy: l.qty,
+        need, have: need - l.qty, toBuy: l.qty, ...(spendable(l.material_id) && { owned: owned.get(l.material_id) }),
         cost: l.qty === 0 ? 0 : source.cost > 0 ? source.cost : null,
         priceScope: source?.scope ?? null,
       };
-    }).sort((a, b) => a.name.localeCompare(b.name));
+    }).concat(parts.map((j) => {
+      const need = built.need.get(j.type_id);
+      return {
+        typeId: j.type_id, name: names.get(j.type_id) || `Type ${j.type_id}`,
+        need, have: need - j.units, toBuy: 0, owned: owned.get(j.type_id), building: j.units, cost: 0, priceScope: null,
+      };
+    })).sort((a, b) => a.name.localeCompare(b.name));
 
     const goods = lines.every(l => l.cost !== null) ? priced.total : null;
     const { fromHub, fromJita, routeKnown } = await haulFor(bought, priced.sourcing);
