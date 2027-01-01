@@ -161,6 +161,10 @@ export interface AuthState {
   /** True when the server could not be asked whether remembering is on */
   rememberUnknown:      boolean;
   makePrimary:      (characterId: number) => void;
+  /** Rises each time "Refresh my data" reads something new. */
+  dataVersion:      number;
+  /** Reads assets, blueprints, jobs and wallet again for every loaded character; false if any failed. */
+  refreshData:      () => Promise<boolean>;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -644,6 +648,44 @@ export function useAuth(): AuthState & {
     }
   }, []);
 
+  // ── refreshData ──────────────────────────────────────────────────────────
+  // A quiet re-read. Per character it is all or nothing: a failed request must never blank what is held.
+  const [dataVersion, setDataVersion] = useState(0);
+  const refreshData = useCallback(async () => {
+    if (!token) return false;
+    const read = async (acc: string) => {
+      const cid = characterIdFromJwt(acc);
+      const [aData, bData, walletISK, activeJobs] = await Promise.all([
+        esiFetchAll<EsiAsset>(`/characters/${cid}/assets/`, acc),
+        esiFetchAll<EsiBlueprint>(`/characters/${cid}/blueprints/`, acc),
+        esiGet<number>(`/characters/${cid}/wallet/`, acc),
+        esiGet<EsiJob[]>(`/characters/${cid}/industry/jobs/?include_completed=true`, acc).then(toActiveJobs),
+      ]);
+      const safe = splitAssetSafety(aData);
+      const usable = safe.safetyIds.size === 0 ? bData : bData.filter((b) => !isInAssetSafety(b, safe.safetyIds));
+      return {
+        cid, aData, bData,
+        counts: { walletISK, activeJobs, activeJobCount: activeJobs.length, blueprintCount: usable.length,
+          bpoCount: usable.filter((b) => b.runs === -1).length },
+      };
+    };
+    const results = await Promise.allSettled(
+      [token, ...altCharacters.filter((a) => !a.loading && !a.error).map((a) => a.token)].map(read));
+    results.forEach((r, i) => {
+      if (r.status !== 'fulfilled') return;
+      const { cid, aData, bData, counts } = r.value;
+      if (i === 0) {
+        setAssets(aData);
+        setBlueprints(bData);
+        setCharacter((c) => (c ? { ...c, ...counts } : c));
+      } else {
+        setAltCharacters((prev) => prev.map((a) => (a.characterId === cid ? { ...a, ...counts, assets: aData, blueprints: bData } : a)));
+      }
+    });
+    if (results.some((r) => r.status === 'fulfilled')) setDataVersion((v) => v + 1);
+    return results.every((r) => r.status === 'fulfilled');
+  }, [token, altCharacters]);
+
   // ── loadAltCharacterData ─────────────────────────────────────────────────
   //
   // v1.5 — Loads an additional character and merges it into altCharacters[].
@@ -1104,6 +1146,8 @@ export function useAuth(): AuthState & {
   }, [logout]);
 
   return {
+    dataVersion,
+    refreshData,
     status,
     token,
     character,

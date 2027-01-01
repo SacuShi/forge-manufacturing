@@ -1165,3 +1165,5 @@ td .num { white-space: nowrap; } /* keeps "284.9M/hr" on one line beside the Tru
   .resize-handle { display: none; }
 }
 
+
+.refresh-failed { font-size: 10px; color: var(--color-danger); max-width: 200px; }

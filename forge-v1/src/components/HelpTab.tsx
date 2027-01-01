@@ -161,6 +161,7 @@ const HelpTab: FC = () => (
     {/* ── Start here ── */}
     <Section title="Start Here">
       <ol style={S.ul}>
+        <li style={S.li}><strong>⟳ Refresh my data</strong> (top right) re-reads your assets, blueprints, jobs and wallet without logging in again.</li>
         <li style={S.li}><strong>Fill in ⚙ One-Time Setup</strong> (second in the menu): where you build, your rigs, tax and haulage.
           You only do this again if something changes.</li>
         <li style={S.li}><strong>Pick your hubs</strong> in the strip at the top of a page: where you buy materials and where you sell.</li>

@@ -455,7 +455,7 @@ const AppShell: FC = () => {
       if (sessionRePostTimerRef.current) clearTimeout(sessionRePostTimerRef.current);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth.status, auth.token, combinedDataVersion]);
+  }, [auth.status, auth.token, combinedDataVersion, auth.dataVersion]);   // a refresh can change amounts, not counts
 
   // Relay token to localStorage so the standalone trading window can read it.
   useEffect(() => {
@@ -704,6 +704,7 @@ const AppShell: FC = () => {
         onFontSizeChange={setFontSize}
         onLogout={auth.logout}
         onOpenSettings={() => openSetup()}
+        onRefresh={auth.refreshData}
       />
 
       {/* Re-auth banner: shown if standings scope not yet granted */}

@@ -19,6 +19,7 @@
 import type { FC } from 'react';
 import type { CharacterInfo } from '../types';
 import forgeLogo from '../assets/forge-logo.png';
+import RefreshButton from './RefreshButton';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -41,6 +42,7 @@ interface HeaderProps {
   onFontSizeChange:      (size: string) => void;
   onLogout:              () => void;
   onOpenSettings:        () => void;
+  onRefresh:             () => Promise<boolean>;
 }
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -63,6 +65,7 @@ const Header: FC<HeaderProps> = ({
   onFontSizeChange,
   onLogout,
   onOpenSettings,
+  onRefresh,
 }) => {
   const portraitUrl = `${PORTRAIT_BASE}/${character.characterId}/portrait?size=32`;
 
@@ -112,6 +115,8 @@ const Header: FC<HeaderProps> = ({
 
       {/* ── Right group ─────────────────────────────────────────────────────── */}
       <div className="header-right">
+
+        <RefreshButton onRefresh={onRefresh} />
 
         {/* Manufacturing location: always visible, and the way into One-Time Setup */}
         <button

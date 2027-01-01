@@ -4158,7 +4158,8 @@
    "shape": {
     "goods": "number",
     "haulRouteKnown": "boolean",
-    "hauling": "null",
+    "haulingHub": "null",
+    "haulingJita": "null",
     "ignoredIds": "array(empty)",
     "lines": {
      "array": [
@@ -4179,7 +4180,8 @@
    "values": {
     "goods": 10000000,
     "haulRouteKnown": true,
-    "hauling": null,
+    "haulingHub": null,
+    "haulingJita": null,
     "ignoredIds": [],
     "lines": [
      {
