@@ -124,3 +124,36 @@ describe('True Profit: whole component jobs', () => {
     expect(r.raw).toEqual(jobTop);
   });
 });
+
+describe('stock you already own', () => {
+  // P = 10 × C + 100 × T; C is built from 50 × Y.
+  const book = {
+    bpByProduct: { 2: 200 },
+    materialsByBp: { 200: [{ material_id: 35, quantity: 50 }] },
+    qtyByBp: { 200: 1 },
+  };
+  const top = [{ material_id: 1, qty: 1 }];
+  const withProduct = {
+    ...book, bpByProduct: { 1: 100, 2: 200 }, qtyByBp: { 100: 1, 200: 1 },
+    materialsByBp: { ...book.materialsByBp, 100: [{ material_id: 2, quantity: 10 }, { material_id: 34, quantity: 100 }] },
+  };
+  const run = (have) => expandBuilds(top, new Set([1, 2]), withProduct, { ownedByBp: new Map() }, have);
+  const raw = (r) => Object.fromEntries(r.raw.map((l) => [l.material_id, l.qty]));
+
+  it('comes off an ingredient only', () => {
+    const r = run(new Map([[34, 40]]));
+    expect(raw(r)).toEqual({ 34: 60, 35: 500 });
+    expect(r.need.get(34)).toBe(100);
+  });
+  it('means fewer of a sub-part are built', () => {
+    expect(raw(run(new Map([[2, 4]])))).toEqual({ 34: 100, 35: 300 });
+  });
+  it('covering a sub-part leaves it on the list with nothing to buy', () => {
+    const r = run(new Map([[2, 10]]));
+    expect(raw(r)).toEqual({ 2: 0, 34: 100 });
+    expect(r.need.get(2)).toBe(10);
+  });
+  it('never reduces what you asked for', () => {
+    expect(run(new Map([[1, 5]])).built.find((b) => b.type_id === 1).units).toBe(1);
+  });
+});

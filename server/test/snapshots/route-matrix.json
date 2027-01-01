@@ -405,6 +405,60 @@
    }
   }
  },
+ "GET /api/components": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "groups": {
+     "array": [
+      {
+       "items": "array(empty)",
+       "label": "string"
+      },
+      {
+       "items": {
+        "array": [
+         {
+          "blueprintId": "number",
+          "name": "string",
+          "typeId": "number"
+         }
+        ]
+       },
+       "label": "string"
+      }
+     ]
+    }
+   }
+  },
+  "signedOut": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "groups": {
+     "array": [
+      {
+       "items": "array(empty)",
+       "label": "string"
+      },
+      {
+       "items": {
+        "array": [
+         {
+          "blueprintId": "number",
+          "name": "string",
+          "typeId": "number"
+         }
+        ]
+       },
+       "label": "string"
+      }
+     ]
+    }
+   }
+  }
+ },
  "POST /api/resolve-type-names": {
   "signedIn": {
    "status": 200,
@@ -4047,6 +4101,57 @@
    "type": "application/json",
    "shape": {
     "error": "string"
+   }
+  },
+  "signedOut": {
+   "status": 401,
+   "type": "application/json",
+   "shape": {
+    "error": "string"
+   }
+  }
+ },
+ "POST /api/shopping-list": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "goods": "number",
+    "haulRouteKnown": "boolean",
+    "hauling": "null",
+    "lines": {
+     "array": [
+      {
+       "cost": "number",
+       "have": "number",
+       "name": "string",
+       "need": "number",
+       "priceScope": "string",
+       "toBuy": "number",
+       "typeId": "number"
+      }
+     ]
+    },
+    "stockKnown": "boolean",
+    "total": "number"
+   },
+   "values": {
+    "goods": 10000000,
+    "haulRouteKnown": true,
+    "hauling": null,
+    "lines": [
+     {
+      "cost": 10000000,
+      "have": 0,
+      "name": "Test Frigate",
+      "need": 2,
+      "priceScope": "hub",
+      "toBuy": 2,
+      "typeId": 900001
+     }
+    ],
+    "stockKnown": true,
+    "total": 10000000
    }
   },
   "signedOut": {

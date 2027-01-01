@@ -129,14 +129,16 @@ function ownedBuildSet(ticked, { bpByProduct, materialsByBp }, ownedByBp) {
  * buildSet Set of type ids to build
  * book     { bpByProduct, materialsByBp, qtyByBp, secondsByBp }
  * pilot    { ownedByBp, timeFor(bpId, te), matMultFor(bpId), jobFee(bpId, baseMaterials, runs) → ISK }
- * Returns { raw: [{ material_id, qty }], built: [{ type_id, blueprint_id, units, runs, me, te, seconds, fee }],
+ * have     Map type id → units already owned (optional): taken off what the jobs need, never off `top`
+ * Returns { raw: [{ material_id, qty }] (still to buy; 0 = covered by stock), need: Map (required before stock), built: [{ type_id, blueprint_id, units, runs, me, te, seconds, fee }],
  *           seconds, fees }
  */
-function expandBuilds(top, buildSet, book, pilot) {
+function expandBuilds(top, buildSet, book, pilot, have = new Map()) {
   const sizeOfPass = (units) => {
-    const need = new Map();
-    const add = (id, q) => need.set(id, (need.get(id) || 0) + q);
-    for (const m of top) add(m.material_id, m.qty);
+    const wanted = new Map();
+    const used = new Map();   // what the jobs consume
+    for (const m of top) wanted.set(m.material_id, (wanted.get(m.material_id) || 0) + m.qty);
+    const add = (id, q) => used.set(id, (used.get(id) || 0) + q);
     const jobs = new Map();
     for (const [typeId, u] of units) {
       const recipe = recipeFor(book, typeId);
@@ -147,7 +149,13 @@ function expandBuilds(top, buildSet, book, pilot) {
       for (const m of IM.jobMaterials(recipe.mats, runs, mult)) add(m.material_id, m.qty);
       jobs.set(typeId, { recipe, runs, owned });
     }
-    return { need, jobs };
+    const need = new Map(wanted);     // still to get, after stock
+    const total = new Map(wanted);    // required before stock
+    for (const [id, q] of used) {
+      need.set(id, (need.get(id) || 0) + Math.max(0, q - (have.get(id) || 0)));
+      total.set(id, (total.get(id) || 0) + q);
+    }
+    return { need, total, jobs };
   };
 
   let units = new Map();
@@ -155,7 +163,7 @@ function expandBuilds(top, buildSet, book, pilot) {
   for (let i = 0; i < MAX_PASSES; i++) {
     const next = new Map();
     for (const [id, q] of state.need) {
-      if (buildSet.has(id) && recipeFor(book, id)) next.set(id, q);
+      if (q > 0 && buildSet.has(id) && recipeFor(book, id)) next.set(id, q);
     }
     const same = next.size === units.size && [...next].every(([id, q]) => units.get(id) === q);
     units = next;
@@ -180,7 +188,7 @@ function expandBuilds(top, buildSet, book, pilot) {
   }
   const raw = [];
   for (const [id, qty] of state.need) if (!units.has(id)) raw.push({ material_id: id, qty });
-  return { raw, built, seconds, fees };
+  return { raw, need: state.total, built, seconds, fees };
 }
 
 

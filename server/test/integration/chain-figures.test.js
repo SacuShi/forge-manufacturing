@@ -62,3 +62,67 @@ describe('chain figures match True Profit', () => {
     expect((await anonymous().post('/api/material-breakdown').send({ typeId: U.CRUISER })).status).toBe(401);
   });
 });
+
+describe('component list', () => {
+  beforeAll(() => login(2201));
+
+  it('lists components under their group, and nothing that is not one', async () => {
+    const res = await as(2201).get('/api/components');
+    expect(res.status).toBe(200);
+    const t2 = res.body.groups.find((g) => g.label === 'Advanced (T2)');
+    expect(t2.items).toContainEqual({ typeId: U.COMPONENT, name: 'Test Component', blueprintId: U.COMPONENT_BP });
+    expect(JSON.stringify(res.body)).not.toContain('Tritanium');
+  });
+});
+
+describe('shopping list', () => {
+  const PILOT = 2202, WITH_STOCK = 2203;
+  const stack = (type_id, quantity) => ({ item_id: type_id + quantity, type_id, quantity, location_id: U.HUB_STATION, location_flag: 'Hangar', is_singleton: false });
+  const list = async (pilot, items, extra = {}) =>
+    (await untilWarm(() => as(pilot).post('/api/shopping-list', { items, ...region, ...extra }))).body;
+  const lines = (b) => Object.fromEntries(b.lines.map((l) => [l.typeId, l.toBuy]));
+  const parts = [{ typeId: U.COMPONENT, units: 10 }];
+  const blueprints = [blueprint(U.COMPONENT_BP, 0), blueprint(U.CRUISER_BP, 0)];
+
+  beforeAll(async () => {
+    await login(PILOT, { session: { blueprints } });
+    await login(WITH_STOCK, { session: { blueprints, assets: [stack(U.PYER, 200), stack(U.PYER, 300), stack(U.COMPONENT, 4)] } });
+  });
+
+  it('lists what you buy', async () => {
+    const b = await list(PILOT, parts);
+    expect(b.lines).toEqual([{ typeId: U.COMPONENT, name: 'Test Component', need: 10, have: 0, toBuy: 10, cost: 10000, priceScope: 'hub' }]);
+    expect(b).toMatchObject({ goods: 10000, hauling: null, total: 10000 });
+  });
+
+  it('lists the ingredients of what you build, shared ones on one line', async () => {
+    expect(lines(await list(PILOT, parts, { build_ids: [U.COMPONENT] }))).toEqual({ [U.PYER]: 500 });
+    const both = await list(PILOT, [{ typeId: U.CRUISER, units: 1 }, { typeId: U.COMPONENT, units: 10 }], { build_ids: [U.CRUISER, U.COMPONENT] });
+    expect(lines(both)).toEqual({ [U.TRIT]: 100, [U.PYER]: 1000 });
+  });
+
+  it('takes your stock off ingredients and parts, not off what you asked for', async () => {
+    const built = await list(WITH_STOCK, parts, { build_ids: [U.COMPONENT], use_stock: true });
+    expect(built.lines[0]).toMatchObject({ typeId: U.PYER, need: 500, have: 500, toBuy: 0, cost: 0 });
+    expect(built).toMatchObject({ goods: 0, hauling: null, total: 0 });
+    expect(lines(await list(WITH_STOCK, parts, { use_stock: true }))).toEqual({ [U.COMPONENT]: 10 });
+    const ship = await list(WITH_STOCK, [{ typeId: U.CRUISER, units: 1 }], { build_ids: [U.CRUISER], use_stock: true });
+    expect(lines(ship)).toEqual({ [U.COMPONENT]: 6, [U.TRIT]: 100 });
+  });
+
+  it('charges one flat haulage fee for the whole list, and none when there is nothing to buy', async () => {
+    await login(WITH_STOCK, { settings: { system_id: 30000144, system_name: 'Perimeter', haul_enabled: true, leg1_method: 'self_haul', leg1_self_fuel: 5000 },
+      session: { blueprints, assets: [stack(U.PYER, 500)] } });
+    const two = await list(WITH_STOCK, [{ typeId: U.COMPONENT, units: 1 }, { typeId: U.CRUISER, units: 1 }], { use_stock: true });
+    expect(two.hauling).toBe(5000);
+    expect(two.total).toBe(two.goods + 5000);
+    const none = await list(WITH_STOCK, parts, { build_ids: [U.COMPONENT], use_stock: true });
+    expect(none).toMatchObject({ hauling: null, total: 0 });
+  });
+
+  it('refuses an empty list or a silly quantity', async () => {
+    for (const items of [[], [{ typeId: U.COMPONENT, units: 0 }], [{ typeId: U.COMPONENT, units: 2e7 }]]) {
+      expect((await as(PILOT).post('/api/shopping-list', { items, ...region })).status).toBe(400);
+    }
+  });
+});

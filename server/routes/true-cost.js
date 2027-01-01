@@ -338,6 +338,20 @@ async function trueCost(characterId, input) {
     const totalHaulCost = leg1Cost + leg2Cost + legJCost;
     const leg1Method = settings?.leg1_method || 'user_defined';
     const leg2Method = settings?.leg2_method || 'user_defined';
+    const leg1Configured = haulEnabled && (leg1Method !== 'user_defined'
+      || (settings?.leg1_haul_rate || 0) > 0 || (settings?.leg1_isk_per_jump || 0) > 0 || (settings?.leg1_flat_total || 0) > 0);
+
+    // One trip bringing everything on a shopping list to the build system; null when haulage isn't set up or nothing is bought.
+    const haulFor = async (lines, sourcing) => {
+      if (!leg1Configured || lines.length === 0) return { hauling: null, routeKnown: true };
+      const h = await calcHaulLegs({
+        haulEnabled, settings, matRegionId, sellRegionId: matRegionId, meFactor: 1, runs: 1, blueprint: { product_quantity: 1 },
+        materials: lines.map(l => ({ material_id: l.material_id, quantity: l.qty })), product_id: lines[0].material_id,
+        materialSourcing: sourcing,
+      });
+      const routeKnown = h.leg1RouteKnown && h.legJRouteKnown;
+      return { hauling: routeKnown ? h.leg1Cost + h.legJCost : null, routeKnown };
+    };
 
     // ── Make it or buy it? ─────────────────────────────────────────────────
     // The same units bought at the sell hub and hauled to the build system with the materials-in settings.
@@ -428,7 +442,7 @@ async function trueCost(characterId, input) {
 
     const own = {
       // Only while the material hub's prices are live.
-      chainKit: matWarm ? async () => ({ book: await recipeBook(), pilot: await pilotFor(), priceLines }) : null,
+      chainKit: matWarm ? async () => ({ book: await recipeBook(), pilot: await pilotFor(), priceLines, haulFor }) : null,
       matRegionId,
       materials,
       // For "your figures": your own run time, your skills/structure, and every blueprint you hold (components included).
@@ -508,9 +522,7 @@ async function trueCost(characterId, input) {
                                      || (settings?.leg2_haul_rate || 0) > 0 || (settings?.leg2_isk_per_jump || 0) > 0
                                      || (settings?.leg2_flat_total || 0) > 0),
         haul_enabled:              haulEnabled,
-        leg1_configured:           haulEnabled && (leg1Method !== 'user_defined'
-                                     || (settings?.leg1_haul_rate || 0) > 0 || (settings?.leg1_isk_per_jump || 0) > 0
-                                     || (settings?.leg1_flat_total || 0) > 0),
+        leg1_configured:           leg1Configured,
         leg1_volume_m3:            leg1VolM3,
         leg2_volume_m3:            leg2VolM3,
         // Phase 1 compat: leg1_rate / leg2_rate = raw ISK/m³ from user_defined
@@ -801,6 +813,68 @@ router.post('/api/material-breakdown', security.apiLimiter, security.verifyEveTo
     });
   } catch (err) {
     logger.error('Material breakdown error:', err.message);
+    res.status(500).json({ error: clientErrMsg(err) });
+  }
+});
+
+// ── Shopping list for the Components page ─────────────────────────────────────
+// What to buy for the quantities asked for: parts you Build are swapped for their ingredients, stock you own comes off,
+// and what is left travels as one haulage trip.
+const LIST_LIMIT = 100, LIST_MAX_UNITS = 1_000_000;
+const whole = (n) => Number.isInteger(n) && n > 0;
+
+router.post('/api/shopping-list', security.apiLimiter, security.verifyEveToken, async (req, res) => {
+  try {
+    const { items, regionId, materialRegionId, use_stock } = req.body;
+    if (!Array.isArray(items) || items.length === 0 || items.length > LIST_LIMIT
+        || !items.every(i => whole(i?.typeId) && whole(i?.units) && i.units <= LIST_MAX_UNITS)) {
+      return res.status(400).json({ error: `items must be 1 to ${LIST_LIMIT} parts, each with a quantity of 1 to ${LIST_MAX_UNITS}` });
+    }
+
+    let own = null;
+    for (const item of items) {
+      const answer = await trueCost(req.characterId, { product_id: item.typeId, regionId, materialRegionId });
+      if (answer.status === 404) continue;
+      if (answer.status !== 200) return res.status(answer.status).json(answer.body);
+      own = answer.own;
+      break;
+    }
+    if (!own) return res.status(400).json({ error: 'None of these can be built.' });
+    if (!own.chainKit) return res.status(503).json(PRICES_LOADING);
+    const { book, pilot, priceLines, haulFor } = await own.chainKit();
+
+    const assets = getCached(`session:${req.characterId}`)?.assets;
+    const stock = new Map();
+    if (use_stock) for (const a of assets || []) stock.set(a.type_id, (stock.get(a.type_id) || 0) + a.quantity);
+
+    const built = expandBuilds(items.map(i => ({ material_id: i.typeId, qty: i.units })),
+      ownedBuildSet(parseBuildIds(req.body.build_ids), book, pilot.ownedByBp), book, pilot, stock);
+    const bought = built.raw.filter(l => l.qty > 0);
+    const priced = priceLines(bought);
+    const sourceOf = new Map(priced.sourcing.map(s => [s.material_id, s]));
+
+    const ids = built.raw.map(l => l.material_id);
+    const names = new Map((await dbAll(`SELECT type_id, name FROM items WHERE type_id IN (${ids.map(() => '?').join(',')})`, ids))
+      .map(r => [r.type_id, r.name]));
+    const lines = built.raw.map((l) => {
+      const need = built.need.get(l.material_id);
+      const source = sourceOf.get(l.material_id);
+      return {
+        typeId: l.material_id, name: names.get(l.material_id) || `Type ${l.material_id}`,
+        need, have: need - l.qty, toBuy: l.qty,
+        cost: l.qty === 0 ? 0 : source.cost > 0 ? source.cost : null,
+        priceScope: source?.scope ?? null,
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+
+    const goods = lines.every(l => l.cost !== null) ? priced.total : null;
+    const { hauling, routeKnown } = await haulFor(bought, priced.sourcing);
+    res.json({
+      lines, goods, hauling, total: goods === null ? null : goods + (hauling || 0),
+      haulRouteKnown: routeKnown, stockKnown: !!assets,
+    });
+  } catch (err) {
+    logger.error('Shopping list error:', err.message);
     res.status(500).json({ error: clientErrMsg(err) });
   }
 });

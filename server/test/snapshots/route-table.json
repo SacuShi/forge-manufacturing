@@ -12,6 +12,7 @@
     "GET /api/can-dock-keepstar  [3 handlers]",
     "GET /api/character-fee-rates  [3 handlers]",
     "GET /api/chat-history/:characterId  [4 handlers]",
+    "GET /api/components  [2 handlers]",
     "GET /api/corp/access-debug  [3 handlers]",
     "GET /api/corp/access-status  [3 handlers]",
     "GET /api/corp/admin/whitelist  [2 handlers]",
@@ -103,6 +104,7 @@
     "POST /api/resolve-type-names  [2 handlers]",
     "POST /api/save-message  [4 handlers]",
     "POST /api/session-data  [3 handlers]",
+    "POST /api/shopping-list  [3 handlers]",
     "POST /api/skill-snapshot  [3 handlers]",
     "POST /api/ticker-config  [3 handlers]",
     "POST /api/ticker-prices  [3 handlers]",
@@ -145,11 +147,11 @@
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 109
+      "routesBefore": 111
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 109
+      "routesBefore": 111
     }
   ],
   "orderMatters": []

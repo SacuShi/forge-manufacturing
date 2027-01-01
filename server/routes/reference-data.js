@@ -40,6 +40,43 @@ router.get('/api/item-names', security.apiLimiter, async (req, res) => {
   }
 });
 
+// The components the Components page lists, by family.
+const COMPONENT_GROUPS = [
+  ['Capital', ['Capital Construction Components']],
+  ['Advanced capital', ['Advanced Capital Construction Components']],
+  ['Advanced (T2)', ['Construction Components', 'Tool', 'Data Interfaces', 'Hybrid Tech Components']],
+  ['Structure and fuel', ['Structure Components', 'Fuel Block']],
+];
+
+router.get('/api/components', security.apiLimiter, async (req, res) => {
+  try {
+    let components = getCached('components');
+    if (!components) {
+      const labelOf = new Map();
+      for (const [id, [name]] of Object.entries(itemGroups)) {
+        const group = COMPONENT_GROUPS.find(([, names]) => names.includes(name));
+        if (group) labelOf.set(Number(id), group[0]);
+      }
+      const rows = await dbAll(
+        `SELECT i.type_id, i.name, i.group_id, b.blueprint_id FROM items i JOIN blueprints b ON b.product_id = i.type_id
+          WHERE i.group_id IN (${[...labelOf.keys()].join(',')}) ORDER BY i.name`);
+      const byType = new Map(rows.map((r) => [r.type_id, r]));
+      components = {
+        groups: COMPONENT_GROUPS.map(([label]) => ({
+          label,
+          items: [...byType.values()].filter((r) => labelOf.get(r.group_id) === label)
+            .map((r) => ({ typeId: r.type_id, name: r.name, blueprintId: r.blueprint_id })),
+        })),
+      };
+      setCached('components', components, 86400000); // 24h
+    }
+    res.json(components);
+  } catch (err) {
+    logger.error('Components error:', err.message);
+    res.status(500).json({ error: clientErrMsg(err) });
+  }
+});
+
 // Which group each item belongs to, and what the groups are called (the Assets search by type).
 router.get('/api/item-types', security.apiLimiter, async (req, res) => {
   try {
