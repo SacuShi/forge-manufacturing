@@ -7,7 +7,7 @@
 const logger = require('./logger');
 const HP = require('./hub-price');
 const { dbAll } = require('./db');
-const { esiFetch } = require('./esi');
+const { esiFetch, fetchStructureOrders } = require('./esi');
 const { CACHE_TTL_MS } = require('./cache');
 const { VALID_REGIONS, REGIONS, REGION_TO_HUB, HUB_CONFIG, KEEPSTAR_STRUCTURE_ID, KEEPSTAR_REGION_ID } = require('./hubs');
 const { getOrRefreshStructureToken } = require('./keepstar-token');
@@ -193,25 +193,7 @@ async function fetchStructureMarketPrices() {
   logger.info(`⟳ Fetching Keepstar structure market (${KEEPSTAR_STRUCTURE_ID})...`);
   const startTime = Date.now();
 
-  let page = 1, allOrders = [];
-  while (true) {
-    const r = await esiFetch(
-      `https://esi.evetech.net/latest/markets/structures/${KEEPSTAR_STRUCTURE_ID}/` +
-      `?datasource=tranquility&page=${page}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    if (r.status === 401 || r.status === 403) {
-      throw new Error(`ESI structure market auth error (${r.status}) — token may have expired`);
-    }
-    if (!r.ok) throw new Error(`ESI structure market ${r.status}`);
-    const data = await r.json();
-    if (!data || data.length === 0) break;
-    allOrders = allOrders.concat(data);
-    const totalPages = parseInt(r.headers.get('x-pages') || '1', 10);
-    if (page >= totalPages) break;
-    page++;
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
+  const allOrders = await fetchStructureOrders(KEEPSTAR_STRUCTURE_ID, token);
 
   // Aggregate to same {sell, buy, median} format as fetchRegionPrices
   const prices = {};

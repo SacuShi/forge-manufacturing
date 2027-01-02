@@ -4,6 +4,7 @@
 import { useState, type FC } from 'react';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import type { CharacterInfo, AltCharacter, RememberedCharacter } from '../types';
+import { portraitUrl } from '../utils/icons';
 
 interface CharacterManagementModalProps {
   character:         CharacterInfo;
@@ -245,7 +246,7 @@ const CharacterManagementModal: FC<CharacterManagementModalProps> = ({
             {notYetLoaded.map((rc) => (
               <div key={rc.characterId} style={S.card}>
                 <img
-                  src={`https://images.evetech.net/characters/${rc.characterId}/portrait?size=64`}
+                  src={portraitUrl(rc.characterId, 64)}
                   alt={rc.name}
                   style={{ ...S.portrait, opacity: 0.6 }}
                 />
@@ -281,7 +282,7 @@ const CharacterManagementModal: FC<CharacterManagementModalProps> = ({
         <div style={{ ...S.sectionLabel }}>Primary</div>
         <div style={S.card}>
           <img
-            src={`https://images.evetech.net/characters/${character.characterId}/portrait?size=64`}
+            src={portraitUrl(character.characterId, 64)}
             alt={character.name}
             style={S.portrait}
           />
@@ -296,7 +297,7 @@ const CharacterManagementModal: FC<CharacterManagementModalProps> = ({
             {altCharacters.map((alt) => (
               <div key={alt.characterId} style={S.card}>
                 <img
-                  src={`https://images.evetech.net/characters/${alt.characterId}/portrait?size=64`}
+                  src={portraitUrl(alt.characterId, 64)}
                   alt={alt.name}
                   style={S.portrait}
                 />

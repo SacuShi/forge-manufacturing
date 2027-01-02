@@ -20,6 +20,7 @@ import type { FC } from 'react';
 import type { CharacterInfo } from '../types';
 import forgeLogo from '../assets/forge-logo.png';
 import RefreshButton from './RefreshButton';
+import { portraitUrl } from '../utils/icons';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -47,8 +48,6 @@ interface HeaderProps {
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-const PORTRAIT_BASE = 'https://images.evetech.net/characters';
-
 // ── Component ────────────────────────────────────────────────────────────────
 
 const Header: FC<HeaderProps> = ({
@@ -67,7 +66,7 @@ const Header: FC<HeaderProps> = ({
   onOpenSettings,
   onRefresh,
 }) => {
-  const portraitUrl = `${PORTRAIT_BASE}/${character.characterId}/portrait?size=32`;
+  const portrait = portraitUrl(character.characterId, 32);
 
   return (
     <header className="header" role="banner">
@@ -181,7 +180,7 @@ const Header: FC<HeaderProps> = ({
         <div className="char-pill" role="status" aria-label={`Logged in as ${character.name}`}>
           <div className="char-pill-avatar">
             <img
-              src={portraitUrl}
+              src={portrait}
               alt=""
               width={22}
               height={22}

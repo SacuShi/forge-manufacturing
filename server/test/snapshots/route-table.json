@@ -5,8 +5,8 @@
     "DELETE /api/corp/admin/whitelist/:characterId  [2 handlers]",
     "DELETE /api/notify/discord  [3 handlers]",
     "DELETE /api/push/unsubscribe  [3 handlers]",
-    "GET /api/admin/ai-costs  [2 handlers]",
-    "GET /api/admin/precompute-status  [2 handlers]",
+    "GET /api/admin/ai-costs  [3 handlers]",
+    "GET /api/admin/precompute-status  [3 handlers]",
     "GET /api/asset-location  [3 handlers]",
     "GET /api/blueprint-database  [2 handlers]",
     "GET /api/can-dock-keepstar  [3 handlers]",
@@ -63,10 +63,11 @@
     "GET /api/trading/jita  [1 handlers]",
     "GET /api/trading/jita/:typeId  [1 handlers]",
     "GET /api/trading/meta  [1 handlers]",
+    "GET /api/usage-stats  [2 handlers]",
     "GET /health  [1 handlers]",
-    "POST /api/admin/contract-ingest  [2 handlers]",
-    "POST /api/admin/precompute  [2 handlers]",
-    "POST /api/admin/volume-enrichment  [2 handlers]",
+    "POST /api/admin/contract-ingest  [3 handlers]",
+    "POST /api/admin/precompute  [3 handlers]",
+    "POST /api/admin/volume-enrichment  [3 handlers]",
     "POST /api/ai-chat  [4 handlers]",
     "POST /api/analyze-blueprints  [2 handlers]",
     "POST /api/appraise  [2 handlers]",
@@ -134,6 +135,14 @@
       "routesBefore": 0
     },
     {
+      "use": "/ keepstarGate",
+      "routesBefore": 0
+    },
+    {
+      "use": "/ recordActivity",
+      "routesBefore": 0
+    },
+    {
       "use": "/assets serveStatic",
       "routesBefore": 0
     },
@@ -147,11 +156,11 @@
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 111
+      "routesBefore": 112
     },
     {
       "use": "/ errorHandler",
-      "routesBefore": 111
+      "routesBefore": 112
     }
   ],
   "orderMatters": []

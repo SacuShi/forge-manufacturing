@@ -31,4 +31,23 @@ async function esiFetch(url, opts = {}) {
   return res;
 }
 
-module.exports = { esiFetch, ESI_USER_AGENT };
+/**
+ * Every open order in a player structure's market. Throws on any failed page, so callers never act on half a book.
+ */
+async function fetchStructureOrders(structureId, token) {
+  const orders = [];
+  for (let page = 1; ; page++) {
+    const r = await esiFetch(`https://esi.evetech.net/latest/markets/structures/${structureId}/?datasource=tranquility&page=${page}`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (r.status === 401 || r.status === 403) throw new Error(`ESI structure market auth error (${r.status}) — token may have expired`);
+    if (!r.ok) throw new Error(`ESI structure market ${r.status} on page ${page}`);
+    const data = await r.json();
+    if (!Array.isArray(data) || data.length === 0) break;
+    orders.push(...data);
+    if (page >= parseInt(r.headers.get('x-pages') || '1', 10)) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return orders;
+}
+
+module.exports = { esiFetch, ESI_USER_AGENT, fetchStructureOrders };

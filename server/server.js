@@ -8,6 +8,8 @@ const cors = require('cors');
 const path = require('path');
 const helmet = require('helmet');
 const security = require('./forge-security');
+const { keepstarGate } = require('./lib/keepstar-access');
+const { recordActivity } = require('./lib/activity');
 
 // ── PATH-SENSITIVE LINES — DO NOT CHANGE TO RELATIVE PATHS ──────────────────
 // PM2's cwd is unreliable. These three lines MUST use __dirname.
@@ -97,6 +99,8 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: '5mb' })); // Allows session data upload (assets/blueprints)
+app.use(keepstarGate); // C-J6MT data only for those with access to that market
+app.use(recordActivity); // daily usage count for /stats/
 // Built files carry a hash in their name, so browsers may keep them for good. A missing one (asked for during a deploy)
 // must never be cached, or Cloudflare keeps serving that 404 for hours.
 const ASSETS_DIR = path.join(__dirname, 'public', 'assets');

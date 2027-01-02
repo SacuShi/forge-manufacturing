@@ -205,22 +205,8 @@ async function calcHaulLegs({ haulEnabled, settings, matRegionId, sellRegionId, 
   const leg1RouteKnown = leg1JumpsRaw !== null, leg2RouteKnown = leg2JumpsRaw !== null;
   const leg1Jumps = leg1JumpsRaw ?? 0, leg2Jumps = leg2JumpsRaw ?? 0;
 
-  const leg1Cfg = {
-    method:       settings?.leg1_method       || 'user_defined',
-    rate:         settings?.leg1_haul_rate     || 0,
-    isk_per_jump: settings?.leg1_isk_per_jump  || 0,
-    flat_total:   settings?.leg1_flat_total    || 0,
-    self_fuel:    settings?.leg1_self_fuel     || 0,
-    self_ship:    settings?.leg1_self_ship     || null,
-  };
-  const leg2Cfg = {
-    method:       settings?.leg2_method       || 'user_defined',
-    rate:         settings?.leg2_haul_rate     || 0,
-    isk_per_jump: settings?.leg2_isk_per_jump  || 0,
-    flat_total:   settings?.leg2_flat_total    || 0,
-    self_fuel:    settings?.leg2_self_fuel     || 0,
-    self_ship:    settings?.leg2_self_ship     || null,
-  };
+  const leg1Cfg = legConfig(settings, 'leg1');
+  const leg2Cfg = legConfig(settings, 'leg2');
   const leg1Col = settings?.leg1_collateral || 0;
   const leg2Col = settings?.leg2_collateral || 0;
 
@@ -229,8 +215,7 @@ async function calcHaulLegs({ haulEnabled, settings, matRegionId, sellRegionId, 
   let leg1EffM3 = 0, leg2EffM3 = 0;
   let leg1Contracts = 1, leg2Contracts = 1;
 
-  const isLeg1Active = leg1Cfg.method !== 'user_defined'
-    || leg1Cfg.rate > 0 || leg1Cfg.isk_per_jump > 0 || leg1Cfg.flat_total > 0;
+  const isLeg1Active = legConfigured(leg1Cfg);
 
   // Import leg (Jita → build system): units the buy hub can't supply, costed with the Leg 1 settings.
   let legJCost = 0, legJVolM3 = 0, legJJumps = 0, legJRouteKnown = true;
@@ -282,8 +267,7 @@ async function calcHaulLegs({ haulEnabled, settings, matRegionId, sellRegionId, 
     leg1Cost = calcLegHaulCost(leg1Cfg, 1, 0, leg1Col).cost;
   }
 
-  const isLeg2Active = leg2Cfg.method !== 'user_defined'
-    || leg2Cfg.rate > 0 || leg2Cfg.isk_per_jump > 0 || leg2Cfg.flat_total > 0;
+  const isLeg2Active = legConfigured(leg2Cfg);
 
   if (isLeg2Active && leg2Jumps > 0) {
     const productVolRow = await dbGet(
@@ -301,4 +285,19 @@ async function calcHaulLegs({ haulEnabled, settings, matRegionId, sellRegionId, 
            legJCost, legJVolM3, legJJumps, legJRouteKnown, leg1RouteKnown, leg2RouteKnown };
 }
 
-module.exports = { HAUL_PROVIDERS, calcProviderFee, calcLegHaulCost, perUnitHaulCost, getJumpCount, calcHaulLegs };
+/** One haulage leg's settings ('leg1' materials in, 'leg2' product out, 'interhub') as the cost functions take them. */
+function legConfig(settings, leg) {
+  return {
+    method:       settings?.[`${leg}_method`]       || 'user_defined',
+    rate:         settings?.[`${leg}_haul_rate`]    || 0,
+    isk_per_jump: settings?.[`${leg}_isk_per_jump`] || 0,
+    flat_total:   settings?.[`${leg}_flat_total`]   || 0,
+    self_fuel:    settings?.[`${leg}_self_fuel`]    || 0,
+    self_ship:    settings?.[`${leg}_self_ship`]    || null,
+  };
+}
+
+/** False when the leg is left on "user defined" with no rate, per-jump or flat figure: it costs nothing. */
+const legConfigured = (cfg) => cfg.method !== 'user_defined' || cfg.rate > 0 || cfg.isk_per_jump > 0 || cfg.flat_total > 0;
+
+module.exports = { HAUL_PROVIDERS, calcProviderFee, calcLegHaulCost, perUnitHaulCost, getJumpCount, calcHaulLegs, legConfig, legConfigured };

@@ -79,3 +79,6 @@ FORGE_MEMORY*.md
 
 # Throw-away server copies made by the integration tests
 server/.tmp-test/
+
+# Traffic screenshots for the /stats/ page (uploaded to the server, not published in the repo)
+forge-v1/public/stats/*.png

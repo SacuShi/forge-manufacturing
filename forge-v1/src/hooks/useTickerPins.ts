@@ -112,7 +112,7 @@ interface PriceResult {
   pinId: string;
   sell?: number | null;
   buy?: number | null;
-  spreadPct?: number | null;
+  netMarginPct?: number | null;
   profit?: number | null;
   margin?: number | null;
   iskPerHour?: number | null;
@@ -181,9 +181,6 @@ export interface UseTickerPinsOutput {
   removePin:       (id: string) => void;
   reorderPins:     (ordered: TickerPin[]) => void;
   isPinned:        (type: TickerPinType, typeId?: number, regionId?: number) => boolean;
-  setupOpen:       boolean;
-  openSetup:       () => void;
-  closeSetup:      () => void;
 }
 
 // ── main hook ─────────────────────────────────────────────────────────────────
@@ -197,7 +194,6 @@ export function useTickerPins(input: UseTickerPinsInput): UseTickerPinsOutput {
   const [dualRow,       setDualRow]      = useState(false);
   const [slots,         setSlots]        = useState<Record<string, TickerSlotData>>({});
   const [now,           setNow]          = useState(Date.now);
-  const [setupOpen,     setSetupOpen]    = useState(false);
 
   const flashKeysRef     = useRef<Record<string, number>>({});
   const prevValuesRef    = useRef<Record<string, number | null>>({});
@@ -297,7 +293,7 @@ export function useTickerPins(input: UseTickerPinsInput): UseTickerPinsOutput {
           for (const pin of hubPins) {
             const r = byId.get(pin.id);
             if (!r || r.error) { next[pin.id] = { ...buildLoadingSlot(pin), loading: false, primaryText: '—' }; continue; }
-            next[pin.id] = buildHubSlot(pin, r, now, flashKeysRef.current, prevValuesRef.current, itemNames);
+            next[pin.id] = buildHubSlot(pin, r, Date.now(), flashKeysRef.current, prevValuesRef.current, itemNames);
           }
           return next;
         });
@@ -307,8 +303,7 @@ export function useTickerPins(input: UseTickerPinsInput): UseTickerPinsOutput {
     void poll(); // handles its own errors
     const id = setInterval(poll, 30_000);
     return () => clearInterval(id);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pinsToSlot, token, now]);
+  }, [pinsToSlot, token, itemNames]);
 
   // ── Derive character-state slots (active group + second group in dual-row mode)
   useEffect(() => {
@@ -427,7 +422,6 @@ export function useTickerPins(input: UseTickerPinsInput): UseTickerPinsOutput {
     pins, displayPins, slots, broadcastPayload, groupOps,
     dualRow, toggleDualRow,
     addPin, removePin, reorderPins, isPinned,
-    setupOpen, openSetup: () => setSetupOpen(true), closeSetup: () => setSetupOpen(false),
   };
 }
 
@@ -583,7 +577,7 @@ function buildHubSlot(
     }
 
     case 'trade_spread': {
-      const v = r.spreadPct ?? null;
+      const v = r.netMarginPct ?? null;
       const cc = v !== null ? (v >= 20 ? 'green' : v >= 8 ? 'amber' : 'neutral') : 'neutral';
       const cp = changePct(v, pin.baseline);
       return {
@@ -600,7 +594,7 @@ function buildHubSlot(
     }
 
     case 'trade_top_hub': {
-      const v = r.spreadPct ?? null;
+      const v = r.netMarginPct ?? null;
       const name = r.topTypeId ? itemNames.get(r.topTypeId) ?? `#${r.topTypeId}` : '—';
       const cc = v !== null ? (v >= 20 ? 'green' : v >= 8 ? 'amber' : 'neutral') : 'neutral';
       return {

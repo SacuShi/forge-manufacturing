@@ -319,6 +319,46 @@
    }
   }
  },
+ "GET /api/usage-stats": {
+  "signedIn": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "active1": "number",
+    "active30": "number",
+    "active7": "number",
+    "days": {
+     "array": [
+      {
+       "active": "number",
+       "day": "string"
+      }
+     ]
+    },
+    "new30": "number",
+    "total": "number"
+   }
+  },
+  "signedOut": {
+   "status": 200,
+   "type": "application/json",
+   "shape": {
+    "active1": "number",
+    "active30": "number",
+    "active7": "number",
+    "days": {
+     "array": [
+      {
+       "active": "number",
+       "day": "string"
+      }
+     ]
+    },
+    "new30": "number",
+    "total": "number"
+   }
+  }
+ },
  "GET /api/item-types": {
   "signedIn": {
    "status": 200,
@@ -4776,17 +4816,49 @@
  },
  "POST /api/appraise": {
   "signedIn": {
-   "status": 503,
+   "status": 200,
    "type": "application/json",
    "shape": {
-    "error": "string"
+    "hubId": "string",
+    "hubName": "string",
+    "items": {
+     "array": [
+      {
+       "buy": "number",
+       "buyTotal": "number",
+       "name": "string",
+       "qty": "number",
+       "sell": "number",
+       "sellTotal": "number",
+       "typeId": "number"
+      }
+     ]
+    },
+    "totalBuy": "number",
+    "totalSell": "number"
    }
   },
   "signedOut": {
-   "status": 503,
+   "status": 200,
    "type": "application/json",
    "shape": {
-    "error": "string"
+    "hubId": "string",
+    "hubName": "string",
+    "items": {
+     "array": [
+      {
+       "buy": "number",
+       "buyTotal": "number",
+       "name": "string",
+       "qty": "number",
+       "sell": "number",
+       "sellTotal": "number",
+       "typeId": "number"
+      }
+     ]
+    },
+    "totalBuy": "number",
+    "totalSell": "number"
    }
   }
  },
@@ -5158,16 +5230,16 @@
    "status": 200,
    "type": "application/json",
    "shape": {
-    "ageSec": "null",
-    "expiresInSec": "null",
+    "ageSec": "number",
+    "expiresInSec": "number",
     "hub": "string",
-    "lastError": "string",
+    "lastError": "null",
     "regionId": "number",
     "station": "string",
     "stationId": "number",
     "stationLabel": "string",
     "types": "number",
-    "updatedAt": "null",
+    "updatedAt": "number",
     "warming": "boolean"
    }
   },
@@ -5175,16 +5247,16 @@
    "status": 200,
    "type": "application/json",
    "shape": {
-    "ageSec": "null",
-    "expiresInSec": "null",
+    "ageSec": "number",
+    "expiresInSec": "number",
     "hub": "string",
-    "lastError": "string",
+    "lastError": "null",
     "regionId": "number",
     "station": "string",
     "stationId": "number",
     "stationLabel": "string",
     "types": "number",
-    "updatedAt": "null",
+    "updatedAt": "number",
     "warming": "boolean"
    }
   }
@@ -5196,16 +5268,16 @@
    "shape": {
     "count": "number",
     "meta": {
-     "ageSec": "null",
-     "expiresInSec": "null",
+     "ageSec": "number",
+     "expiresInSec": "number",
      "hub": "string",
-     "lastError": "string",
+     "lastError": "null",
      "regionId": "number",
      "station": "string",
      "stationId": "number",
      "stationLabel": "string",
      "types": "number",
-     "updatedAt": "null",
+     "updatedAt": "number",
      "warming": "boolean"
     }
    }
@@ -5216,16 +5288,16 @@
    "shape": {
     "count": "number",
     "meta": {
-     "ageSec": "null",
-     "expiresInSec": "null",
+     "ageSec": "number",
+     "expiresInSec": "number",
      "hub": "string",
-     "lastError": "string",
+     "lastError": "null",
      "regionId": "number",
      "station": "string",
      "stationId": "number",
      "stationLabel": "string",
      "types": "number",
-     "updatedAt": "null",
+     "updatedAt": "number",
      "warming": "boolean"
     }
    }
@@ -5241,16 +5313,16 @@
     "buyQtyTop": "number",
     "found": "boolean",
     "meta": {
-     "ageSec": "null",
-     "expiresInSec": "null",
+     "ageSec": "number",
+     "expiresInSec": "number",
      "hub": "string",
-     "lastError": "string",
+     "lastError": "null",
      "regionId": "number",
      "station": "string",
      "stationId": "number",
      "stationLabel": "string",
      "types": "number",
-     "updatedAt": "null",
+     "updatedAt": "number",
      "warming": "boolean"
     },
     "sell": "number",
@@ -5270,16 +5342,16 @@
     "buyQtyTop": "number",
     "found": "boolean",
     "meta": {
-     "ageSec": "null",
-     "expiresInSec": "null",
+     "ageSec": "number",
+     "expiresInSec": "number",
      "hub": "string",
-     "lastError": "string",
+     "lastError": "null",
      "regionId": "number",
      "station": "string",
      "stationId": "number",
      "stationLabel": "string",
      "types": "number",
-     "updatedAt": "null",
+     "updatedAt": "number",
      "warming": "boolean"
     },
     "sell": "number",
@@ -5301,19 +5373,56 @@
     "hubVolumeEnriched": "boolean",
     "jitaBookSize": "number",
     "meta": {
-     "ageSec": "null",
-     "expiresInSec": "null",
+     "ageSec": "number",
+     "expiresInSec": "number",
      "hub": "string",
-     "lastError": "string",
+     "lastError": "null",
      "regionId": "number",
      "station": "string",
      "stationId": "number",
      "stationLabel": "string",
      "types": "number",
-     "updatedAt": "null",
+     "updatedAt": "number",
      "warming": "boolean"
     },
-    "results": "array(empty)",
+    "results": {
+     "array": [
+      {
+       "avgDailyVol": "number",
+       "brokerFeeBuy": "number",
+       "brokerFeeSell": "number",
+       "buy": "number",
+       "buyDepth": {
+        "array": [
+         {
+          "price": "number",
+          "qty": "number"
+         }
+        ]
+       },
+       "buyOrders": "number",
+       "buyQtyTop": "number",
+       "iskPerDay": "number",
+       "name": "string",
+       "netMarginPct": "number",
+       "netProfit": "number",
+       "sampleDays": "number",
+       "sell": "number",
+       "sellDepth": {
+        "array": [
+         {
+          "price": "number",
+          "qty": "number"
+         }
+        ]
+       },
+       "sellOrders": "number",
+       "sellQtyTop": "number",
+       "transTax": "number",
+       "typeId": "number"
+      }
+     ]
+    },
     "sessionCached": "boolean",
     "total": "number",
     "totalMatched": "number",

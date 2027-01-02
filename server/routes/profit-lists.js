@@ -13,7 +13,7 @@ const { getCached } = require('../lib/cache');
 const { HUB_CONFIG, HUB_SYSTEM_IDS, REGIONS, REGION_TO_HUB, VALID_REGIONS } = require('../lib/hubs');
 const { getCharacterSession, hubFeeRates, defaultHubTaxRate } = require('../lib/character-session');
 const { queryInterHubArb } = require('../lib/inter-hub');
-const { perUnitHaulCost, getJumpCount } = require('../lib/haul');
+const { perUnitHaulCost, getJumpCount, legConfig } = require('../lib/haul');
 const { hubBooks } = require('../lib/hub-pollers');
 
 const router = express.Router();
@@ -99,9 +99,9 @@ router.get('/api/top-profitable', security.apiLimiter, async (req, res) => {
 
 // TOP PROFITABLE by Skills — filters top 50 by user's trained skills
 // For Market Opportunities tab — shows only blueprints user can build
-async function fetchUnfilteredTopProfitable({ isCrossHub, regionId, sourceRegionId, minProfit, limit, sort }) {
+async function fetchUnfilteredTopProfitable({ isCrossHub, regionId, sourceRegionId, minProfit, minVolume, includeRisky, orderClause, limit, sort }) {
   // Same cross-hub-aware query as the skill-filtered list, without the skill filter.
-  const { sql, params } = buildTopProfitableQuery({ isCrossHub, regionId, sourceRegionId, minProfit, limit });
+  const { sql, params } = buildTopProfitableQuery({ isCrossHub, regionId, sourceRegionId, minProfit, minVolume, includeRisky, orderClause, limit });
   const fbResults = await dbAll(sql, params);
 
   const fbLastRun = await dbGet(`SELECT completed_at FROM precompute_runs ORDER BY id DESC LIMIT 1`);
@@ -187,13 +187,7 @@ async function applyHaulCostPerUnit({ results, characterId, regionId }) {
   const sellHubSysId = HUB_SYSTEM_IDS[regionId] || HUB_SYSTEM_IDS[10000002];
   const leg2Jumps    = await getJumpCount(mfgSysId, sellHubSysId);
 
-  const leg2Cfg = {
-    method:       haulSettings?.leg2_method       || 'user_defined',
-    rate:         haulSettings?.leg2_haul_rate     || 0,
-    isk_per_jump: haulSettings?.leg2_isk_per_jump  || 0,
-    flat_total:   haulSettings?.leg2_flat_total    || 0,
-    self_fuel:    haulSettings?.leg2_self_fuel     || 0,
-  };
+  const leg2Cfg = legConfig(haulSettings, 'leg2');
   const leg2Col = haulSettings?.leg2_collateral || 0;
 
   // A row priced at Jita (its hub lists none) is sold at Jita, so its outbound freight runs there.
@@ -203,7 +197,8 @@ async function applyHaulCostPerUnit({ results, characterId, regionId }) {
   for (const item of results) {
     const unitVol = volMap.get(item.product_id) || 0;
     const rowJumps = item.price_source === 'jita_fallback' && regionId !== 10000002 ? leg2JumpsJita : leg2Jumps;
-    if (unitVol > 0 && rowJumps > 0) {
+    // Self-haul burns fuel even within one system, as the item panel charges it.
+    if (unitVol > 0 && (rowJumps > 0 || leg2Cfg.method === 'self_haul')) {
       // One trip's cost shared by the units on it (courier limits, one day's market volume)
       const r = perUnitHaulCost(leg2Cfg, {
         unitVolM3: unitVol, unitValue: item.sell_price || 0, jumps: rowJumps,
@@ -249,7 +244,7 @@ router.get('/api/top-profitable-by-skills', security.apiLimiter, security.verify
 
     if (!sessionData || !sessionData.skills || sessionData.skills.length === 0) {
       logger.warn(`⚠ Skills not in session for character ${characterId} — returning unfiltered top-profitable`);
-      const payload = await fetchUnfilteredTopProfitable({ isCrossHub, regionId, sourceRegionId, minProfit, limit, sort });
+      const payload = await fetchUnfilteredTopProfitable({ isCrossHub, regionId, sourceRegionId, minProfit, minVolume, includeRisky, orderClause: orderFor(sort), limit, sort });
       return res.json(payload);
     }
 
@@ -548,13 +543,7 @@ router.get('/api/inter-hub-haul', security.apiLimiter, security.verifyEveToken, 
     const sellSysId = HUB_SYSTEM_IDS[sellHub] || HUB_SYSTEM_IDS[10000043];
     const jumps = await getJumpCount(buySysId, sellSysId);
 
-    const legCfg = {
-      method:       settings.interhub_method       || 'user_defined',
-      rate:         settings.interhub_haul_rate     || 0,
-      isk_per_jump: settings.interhub_isk_per_jump  || 0,
-      flat_total:   settings.interhub_flat_total    || 0,
-      self_fuel:    settings.interhub_self_fuel     || 0,
-    };
+    const legCfg = legConfig(settings, 'interhub');
     // A trip's cost is shared by every unit on it: up to the courier's volume/collateral limits and one
     // day's traded volume for this pair (what you would realistically move per trip).
     const volRow = await dbGet(

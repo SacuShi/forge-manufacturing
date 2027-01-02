@@ -9,7 +9,7 @@ const logger = require('./logger');
 const jobState = require('./job-state');
 const market = require('./market-cache');
 const { dbAll, dbGet, dbRun } = require('./db');
-const { esiFetch, ESI_USER_AGENT } = require('./esi');
+const { esiFetch, ESI_USER_AGENT, fetchStructureOrders } = require('./esi');
 const { HUB_CONFIG, HUB_IDS } = require('./hubs');
 const { getOrRefreshStructureToken } = require('./keepstar-token');
 const { summariseHistory } = require('./market-history');
@@ -424,23 +424,7 @@ async function pollStructureHub(hubId) {
   const started = Date.now();
 
   try {
-    let page = 1, allOrders = [];
-    while (true) {
-      const r = await esiFetch(
-        `https://esi.evetech.net/latest/markets/structures/${cfg.stationId}/` +
-        `?datasource=tranquility&page=${page}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (r.status === 401 || r.status === 403) throw new Error(`Auth error ${r.status} — token may have expired`);
-      if (!r.ok) throw new Error(`ESI structure market ${r.status}`);
-      const data = await r.json();
-      if (!data || data.length === 0) break;
-      allOrders = allOrders.concat(data);
-      const totalPages = parseInt(r.headers.get('x-pages') || '1', 10);
-      if (page >= totalPages) break;
-      page++;
-      await new Promise(res => setTimeout(res, 100));
-    }
+    const allOrders = await fetchStructureOrders(cfg.stationId, token);
 
     // Build book — same format as pollHubESI
     const agg = new Map();

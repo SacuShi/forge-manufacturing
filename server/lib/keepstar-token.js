@@ -5,6 +5,7 @@
 const fetch = require('node-fetch');
 const logger = require('./logger');
 const { requestSsoToken } = require('./eve-sso');
+const { fetchStructureOrders } = require('./esi');
 const { dbAll, dbGet, dbRun } = require('./db');
 const { encryptToken, decryptToken } = require('./token-crypto');
 const { KEEPSTAR_STRUCTURE_ID, KEEPSTAR_REGION_ID } = require('./hubs');
@@ -102,21 +103,8 @@ async function pollKeepstarHistory() {
       return;
     }
 
-    // Fetch all order pages
-    let page = 1, sellOrders = [];
-    while (true) {
-      const res = await fetch(
-        `https://esi.evetech.net/latest/markets/structures/${KEEPSTAR_STRUCTURE_ID}/?page=${page}&datasource=tranquility`,
-        { headers: { 'Authorization': `Bearer ${accessToken}` } }
-      );
-      if (!res.ok) { logger.error(`[KS poll] ESI ${res.status} on page ${page}`); break; }
-      const orders = await res.json();
-      if (!Array.isArray(orders) || orders.length === 0) break;
-      sellOrders.push(...orders.filter(o => !o.is_buy_order));
-      const totalPages = parseInt(res.headers.get('x-pages') || '1');
-      if (page >= totalPages) break;
-      page++;
-    }
+    // A failed page throws (caught below): a half-read book would look like sales in the history.
+    const sellOrders = (await fetchStructureOrders(KEEPSTAR_STRUCTURE_ID, accessToken)).filter(o => !o.is_buy_order);
 
     if (sellOrders.length === 0) { logger.warn('[KS poll] No sell orders returned'); return; }
 

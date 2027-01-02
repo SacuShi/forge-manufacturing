@@ -8,10 +8,9 @@ import { useState, type FC } from 'react';
 import type { IndustryRigsResponse, SystemSearchResult } from '../types';
 import SystemSearchBox from './SystemSearchBox';
 import type { ReactionSetupState } from '../utils/reactionSetup';
+import { fmtNum } from '../utils/format';
 
 const MAX_RIGS = 3;
-const fmtNum = (n: number) => String(Math.round(n * 100) / 100);
-
 interface Props {
   token:    string | null;
   value:    ReactionSetupState;

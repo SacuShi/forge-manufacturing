@@ -73,7 +73,6 @@
 .header-left  { display: flex; align-items: center; gap: 8px; }
 .header-right { display: flex; align-items: center; gap: 8px; }
 
-
 /* FORGE logo with pale blue hexagon and backronym */
 .forge-logo-container {
   display: flex;
@@ -226,15 +225,6 @@
 }
 
 /* v1.3.0 — Two selectors side by side (Source · Market) */
-.market-selector-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  /* Faint separator between the two hub selectors */
-  border-left: 1px solid rgba(79, 195, 247, 0.12);
-  border-right: 1px solid rgba(79, 195, 247, 0.12);
-  padding: 0 12px;
-}
 
 /* Theme + font dropdowns group — mirrors market-selector-group style */
 .header-display-controls {
@@ -654,17 +644,6 @@
 }
 
 /* Active job rows */
-.stat-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 11px;
-  padding: 3px 0;
-}
-
-.stat-label { color: var(--color-text-tertiary); }
-.stat-value { color: var(--color-text-primary); font-weight: 500; font-family: var(--font-mono); }
-.stat-value.accent { color: var(--color-accent-primary); }
 
 .job-row {
   display: flex;
@@ -1074,11 +1053,6 @@ td .num { white-space: nowrap; } /* keeps "284.9M/hr" on one line beside the Tru
   box-shadow: 0 0 4px rgba(255, 152, 0, 0.25);
 }
 
-.bp-icon-placeholder {
-  color: var(--color-accent-primary);
-  font-size: 18px;
-}
-
 .bp-name {
   flex: 1;
   font-size: 12px;
@@ -1090,7 +1064,6 @@ td .num { white-space: nowrap; } /* keeps "284.9M/hr" on one line beside the Tru
 
 .bp-badges { display: flex; gap: 3px; flex-shrink: 0; }
 
-.badge-runs { background: var(--color-bg-tertiary); color: var(--color-text-secondary); border: 0.5px solid var(--color-border-medium); }
 .badge-me   { background: rgba(76,  175, 80,  0.15);  color: var(--color-success); }
 .badge-te   { background: rgba(255, 152, 0,   0.15);  color: var(--color-warning); }
 
@@ -1164,6 +1137,5 @@ td .num { white-space: nowrap; } /* keeps "284.9M/hr" on one line beside the Tru
 @media (max-width: 1199px) {
   .resize-handle { display: none; }
 }
-
 
 .refresh-failed { font-size: 10px; color: var(--color-danger); max-width: 200px; }

@@ -4,10 +4,13 @@
 const express = require('express');
 const logger = require('../lib/logger');
 const security = require('../forge-security');
-const { dbGet, dbRun } = require('../lib/db');
+const { dbGet, dbRun, dbAll } = require('../lib/db');
 const { HUB_CONFIG } = require('../lib/hubs');
 const { regionPriceCache } = require('../lib/market-cache');
 const { hubBooks } = require('../lib/hub-pollers');
+const { allowed, isKeepstar } = require('../lib/keepstar-access');
+const { getCharacterSession, hubFeeRates } = require('../lib/character-session');
+const { flipFigures, resolveTradingVolumeMap, scanTradingOpportunities, DEFAULT_FILTERS } = require('../lib/station-trading');
 
 const router = express.Router();
 
@@ -107,8 +110,14 @@ router.post('/api/ticker-prices',
       if (!Array.isArray(items)) return res.status(400).json({ error: 'items array required' });
 
       const results = [];
-      for (const item of items) {
+      const hubIdOf = (regionId) => Object.entries(HUB_CONFIG).find(([, v]) => v.regionId === Number(regionId))?.[0];
+      const { skillMap, standings } = getCharacterSession(req.characterId);
+      const feesAt = (regionId) => hubFeeRates(skillMap, standings, Number(regionId));
+      const pinned = items.slice(0, 100);
+      const noKeepstar = pinned.some(i => isKeepstar(i.regionId)) && !(await allowed(req, res));
+      for (const item of pinned) {
         const { pinId, pinType, regionId, typeId } = item;
+        if (noKeepstar && isKeepstar(regionId)) { results.push({ pinId, error: 'no access' }); continue; }
         try {
           if (['price_sell', 'price_buy', 'price_spread'].includes(pinType)) {
             const cached = regionPriceCache.get(Number(regionId));
@@ -134,22 +143,20 @@ router.post('/api/ticker-prices',
             results.push({ pinId, itemName: row?.product_name ?? null, topTypeId: row?.product_id ?? null, profit: row?.profit ?? null, margin: row?.profit_margin ?? null });
           }
           else if (pinType === 'trade_spread') {
-            const hubKey = Object.entries(HUB_CONFIG).find(([, v]) => v.regionId === Number(regionId))?.[0];
-            const entry = hubKey ? hubBooks[hubKey]?.get(Number(typeId)) : null;
-            results.push({ pinId, sell: entry?.sell ?? null, buy: entry?.buy ?? null, spreadPct: entry?.spreadPct ?? null });
+            const hubId = hubIdOf(regionId);
+            const entry = hubId ? hubBooks[hubId]?.get(Number(typeId)) : null;
+            const net = entry?.sell && entry?.buy ? flipFigures(entry.sell, entry.buy, feesAt(regionId)).netMarginPct : null;
+            results.push({ pinId, sell: entry?.sell ?? null, buy: entry?.buy ?? null, netMarginPct: net });
           }
           else if (pinType === 'trade_top_hub') {
-            const hubKey = Object.entries(HUB_CONFIG).find(([, v]) => v.regionId === Number(regionId))?.[0];
-            let topTypeId = null, topSpread = -Infinity, topSell = null, topBuy = null;
-            for (const [tid, e] of (hubKey ? (hubBooks[hubKey] || new Map()) : [])) {
-              if ((e.spreadPct ?? -Infinity) > topSpread) {
-                topSpread = e.spreadPct;
-                topTypeId = tid;
-                topSell = e.sell;
-                topBuy = e.buy;
-              }
+            // The item the Station Trading tab lists first with its starting filters.
+            const hubId = hubIdOf(regionId);
+            let top = null;
+            if (hubId && hubBooks[hubId]?.size) {
+              const { volMap } = await resolveTradingVolumeMap({ hubId, cfg: HUB_CONFIG[hubId], dbAll });
+              [top] = scanTradingOpportunities({ activeBook: hubBooks[hubId], volMap, ...feesAt(regionId), ...DEFAULT_FILTERS, resultCap: 1 }).results;
             }
-            results.push({ pinId, topTypeId, spreadPct: topSpread > -Infinity ? topSpread : null, sell: topSell, buy: topBuy });
+            results.push({ pinId, topTypeId: top?.typeId ?? null, netMarginPct: top?.netMarginPct ?? null, sell: top?.sell ?? null, buy: top?.buy ?? null });
           }
           else {
             results.push({ pinId }); // character-state pins handled client-side

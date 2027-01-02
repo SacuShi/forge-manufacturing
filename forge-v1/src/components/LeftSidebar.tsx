@@ -25,6 +25,7 @@ import {
   IconAppraise, IconSetup,
 } from './NavIcons';
 import { onActivateKey } from '../utils/a11y';
+import { portraitUrl } from '../utils/icons';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -55,8 +56,6 @@ interface LeftSidebarProps {
 }
 
 // ── Constants ────────────────────────────────────────────────────────────────
-
-const PORTRAIT_BASE = 'https://images.evetech.net/characters';
 
 const NAV_ITEMS = [
   { key: 'help',       Icon: IconHelp,      label: "Pilot's Guide" },
@@ -107,7 +106,7 @@ interface AltCardProps {
 }
 
 const AltCard: FC<AltCardProps> = ({ alt, isIsolated, onIsolate, onRemove }) => {
-  const portraitUrl = `${PORTRAIT_BASE}/${alt.characterId}/portrait?size=32`;
+  const portrait = portraitUrl(alt.characterId, 32);
 
   return (
     <div
@@ -124,7 +123,7 @@ const AltCard: FC<AltCardProps> = ({ alt, isIsolated, onIsolate, onRemove }) => 
           <div className="loading-spinner" style={{ width: 20, height: 20, margin: '4px auto' }} />
         ) : (
           <img
-            src={portraitUrl}
+            src={portrait}
             alt={`${alt.name} portrait`}
             width={28}
             height={28}
@@ -189,7 +188,7 @@ const LeftSidebar: FC<LeftSidebarProps> = ({
   discordEnabled,
   onOpenNotifications,
 }) => {
-  const portraitUrl = `${PORTRAIT_BASE}/${character.characterId}/portrait?size=64`;
+  const portrait = portraitUrl(character.characterId, 64);
   const bpoCount    = blueprints.filter((b) => b.runs === -1).length;
   const hasAlts     = altCharacters.length > 0;
 
@@ -223,7 +222,7 @@ const LeftSidebar: FC<LeftSidebarProps> = ({
         <div className="char-card-header">
           <div className="char-portrait">
             <img
-              src={portraitUrl}
+              src={portrait}
               alt={`${character.name} portrait`}
               width={36}
               height={36}

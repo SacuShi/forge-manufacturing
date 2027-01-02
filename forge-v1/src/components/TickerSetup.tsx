@@ -24,7 +24,7 @@ const PIN_TYPE_LABELS: Record<string, string> = {
   mfg_margin:      'Mfg margin % (Gross)',
   mfg_isk_hour:    'Mfg ISK/hr (Gross)',
   mfg_top_hub:     'Top mfg opp (Gross)',
-  trade_spread:    'Spread profit %',
+  trade_spread:    'Net margin %',
   trade_top_hub:   'Top trade opp',
   wallet:          'Wallet ISK',
   jobs_count:      'Active jobs',

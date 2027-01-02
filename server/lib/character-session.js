@@ -136,6 +136,12 @@ const INDUSTRY_IMPLANTS = {
   27174: { kind: 'reprocessing', pct: 4, name: "Zainou 'Beancounter' Reprocessing RX-804" },
 };
 
+/** The best manufacturing-time implant among those plugged in, or null. */
+const bestMfgImplant = (implantIds) => (Array.isArray(implantIds) ? implantIds : [])
+  .map(id => INDUSTRY_IMPLANTS[id])
+  .filter(imp => imp && imp.kind === 'mfg_time')
+  .sort((a, b) => b.pct - a.pct)[0] || null;
+
 // Structure ME/TE/cost multipliers (Raitaru/Azbel/Sotiyo) are in lib/industry-data/structures.json.
 
 /**
@@ -207,5 +213,5 @@ function defaultHubTaxRate(regionId, now = Date.now()) {
 
 module.exports = {
   sanitizeSkills, sanitizeStandings, sanitizeImplants, loadSkillSnapshots, saveSkillSnapshot, getCharacterSession,
-  calcSalesFeeRates, hubFeeRates, activeFeePromotion, defaultHubTaxRate, INDUSTRY_IMPLANTS,
+  calcSalesFeeRates, hubFeeRates, activeFeePromotion, defaultHubTaxRate, INDUSTRY_IMPLANTS, bestMfgImplant,
 };

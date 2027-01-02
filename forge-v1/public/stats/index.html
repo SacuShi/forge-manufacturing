@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>F.O.R.G.E. usage figures</title>
+<style>
+  body { margin: 0 auto; max-width: 1000px; padding: 24px 16px; background: #14161a; color: #e6e6e6; font: 15px/1.5 system-ui, sans-serif; }
+  h1, h2, a { color: #d4960e; }
+  #graph { display: flex; align-items: flex-end; gap: 2px; height: 140px; }
+  #graph div { flex: 1; min-height: 1px; background: #d4960e; }
+  #graph div:hover { background: #f0b63a; }
+  .note { display: flex; justify-content: space-between; gap: 12px; color: #9aa0a6; font-size: 13px; }
+  h2 { margin-top: 32px; font-size: 18px; }
+  table { border-collapse: collapse; }
+  td { padding: 4px 16px 4px 0; }
+  img { display: block; width: 100%; height: auto; border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>F.O.R.G.E. usage figures</h1>
+<p id="status" role="status">Loading… <a href="/">forge-ukc.com</a></p>
+
+<h2>EVE characters using F.O.R.G.E.</h2>
+<table>
+  <tr><td>All time</td><td><strong id="total">–</strong></td></tr>
+  <tr><td>Today</td><td><strong id="active1">–</strong></td></tr>
+  <tr><td>Last 7 days</td><td><strong id="active7">–</strong></td></tr>
+  <tr><td>Last 30 days</td><td><strong id="active30">–</strong></td></tr>
+  <tr><td>New in the last 30 days</td><td><strong id="new30">–</strong></td></tr>
+</table>
+
+<h2>Active characters per day, last 30 days</h2>
+<div id="graph" role="img" aria-label="Active characters per day"></div>
+<p class="note"><span id="from"></span><span id="to"></span></p>
+<p class="note">Updates itself. Unique characters by UTC day; totals only. Daily counting began in January 2027:
+earlier days come from saved records, so they are lower than real use.</p>
+
+<h2>Web traffic (Cloudflare screenshots, taken 2 January 2027)</h2>
+<p>These figures cover the whole forge-ukc.com domain, which also hosts two other small sites, and they include automated requests. They are not a count of people.</p>
+
+<h2>Visitors, last 30 days</h2>
+<img onerror="this.previousElementSibling.remove(); this.remove()" src="visitors-30-days.png" alt="Cloudflare visitors, last 30 days: 10.82k pageviews, 10.81k visits">
+
+<h2>Requests, last 30 days</h2>
+<img onerror="this.previousElementSibling.remove(); this.remove()" src="requests-30-days.png" alt="Cloudflare requests, last 30 days: 258.82k requests, 577.58 MB transferred">
+
+<h2>Breakdown, last 24 hours</h2>
+<img onerror="this.previousElementSibling.remove(); this.remove()" src="last-24-hours.png" alt="Cloudflare top paths, countries, hosts, browsers and operating systems, last 24 hours">
+<script>
+  const put = (id, text) => { document.getElementById(id).textContent = text; };
+  fetch('/api/usage-stats').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((stats) => {
+    for (const id of ['total', 'active1', 'active7', 'active30', 'new30']) put(id, stats[id]);
+    const top = Math.max(1, ...stats.days.map((d) => d.active));
+    for (const d of stats.days) {
+      const bar = document.createElement('div');
+      bar.style.height = (d.active / top) * 100 + '%';
+      bar.title = d.day + ': ' + d.active;
+      document.getElementById('graph').append(bar);
+    }
+    put('from', stats.days[0].day);
+    put('to', 'Highest day: ' + top + ' · ' + stats.days[stats.days.length - 1].day);
+    put('status', 'Live figures for forge-ukc.com');
+  }).catch(() => put('status', 'The figures could not be loaded. Please try again.'));
+</script>
+</body>
+</html>

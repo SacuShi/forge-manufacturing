@@ -144,6 +144,13 @@ router.post('/api/ai-chat',
     let totalCacheReadTokens = 0;
 
     const startedAt = Date.now();
+    // Tokens already spent are recorded however the chat ends.
+    const recordUsage = (model = 'claude-sonnet-4-6') => totalInputTokens && void trackAiUsage(characterId, model, {
+      input_tokens: totalInputTokens,
+      output_tokens: totalOutputTokens,
+      cache_creation_input_tokens: totalCacheCreationTokens,
+      cache_read_input_tokens: totalCacheReadTokens
+    });
 
     while (iteration < maxIterations) {
       iteration++;
@@ -154,6 +161,7 @@ router.post('/api/ai-chat',
       const msLeft      = AI_HARD_DEADLINE_MS - elapsed;
       if (msLeft < 5_000) {
         logger.warn(`⚠ AI chat out of time after ${iteration - 1} round(s) for character ${characterId}`);
+        recordUsage();
         return res.json({ content: [{ type: "text", text: AI_TOO_SLOW_MESSAGE }] });
       }
 
@@ -194,6 +202,7 @@ router.post('/api/ai-chat',
       } catch (fetchErr) {
         if (fetchErr.type === 'request-timeout') {
           logger.warn(`⚠ AI request timed out (iteration ${iteration}) for character ${characterId}`);
+          recordUsage();
           return res.json({ content: [{ type: "text", text: AI_TOO_SLOW_MESSAGE }] });
         }
         throw fetchErr;
@@ -204,6 +213,7 @@ router.post('/api/ai-chat',
       if (!aiRes.ok) {
         // The real reason (billing, overload, bad key...) goes to the log only; users get a plain message.
         logger.error("AI error:", aiRes.status, data.error?.message);
+        recordUsage();
         return res.json({
           content: [{ type: "text", text: AI_UNAVAILABLE_MESSAGE }],
           error: "AI advisor temporarily unavailable"
@@ -226,12 +236,7 @@ router.post('/api/ai-chat',
         logger.debug("✓ AI response generated (no tools)");
 
         // Track cumulative AI usage (v0.9.0)
-        void trackAiUsage(characterId, requestBody.model, {
-          input_tokens: totalInputTokens,
-          output_tokens: totalOutputTokens,
-          cache_creation_input_tokens: totalCacheCreationTokens,
-          cache_read_input_tokens: totalCacheReadTokens
-        });
+        recordUsage(requestBody.model);
 
         return res.json(data);
       }
@@ -269,12 +274,7 @@ router.post('/api/ai-chat',
 
     // If we hit max iterations, return what we have
     logger.warn("⚠ Max tool iterations reached");
-    void trackAiUsage(characterId, 'claude-sonnet-4-6', {
-      input_tokens: totalInputTokens,
-      output_tokens: totalOutputTokens,
-      cache_creation_input_tokens: totalCacheCreationTokens,
-      cache_read_input_tokens: totalCacheReadTokens
-    });
+    recordUsage('claude-sonnet-4-6');
     return res.json({ 
       content: [{ type: "text", text: "I encountered an issue processing your request. Please try again." }] 
     });
@@ -319,14 +319,7 @@ async function trackAiUsage(characterId, model, usage) {
 }
 
 // Admin: View AI costs
-router.get('/api/admin/ai-costs', security.adminLimiter, async (req, res) => {
-  const adminKey = config.adminKey;
-  const providedKey = req.headers['x-admin-key'];
-
-  if (!adminKey || providedKey !== adminKey) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
-
+router.get('/api/admin/ai-costs', security.adminLimiter, security.requireAdmin, async (req, res) => {
   try {
     // Today
     const today = await dbGet(`

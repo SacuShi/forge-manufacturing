@@ -35,17 +35,6 @@ const router = express.Router();
 
 // ── Admin helper ────────────────────────────────────────────────────────────
 
-/**
- * Validate X-Admin-Key header using a timing-safe comparison.
- * Returns true if the key matches FORGE_ADMIN_KEY.
- */
-function isAdminRequest(req) {
-  const adminKey = config.adminKey;
-  if (!adminKey) return false;
-  const provided = req.headers['x-admin-key'] || '';
-  if (provided.length !== adminKey.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(adminKey));
-}
 
 // ── GET /api/corp/status ─────────────────────────────────────────────────────
 // Public (no EVE token needed) — lets the frontend know whether a corp has been
@@ -85,7 +74,7 @@ router.get('/api/corp/status', security.apiLimiter, security.verifyEveToken, asy
 //  5. Upsert corp_config
 //  6. Trigger initial ESI data refresh in background
 router.post('/api/corp/setup', security.adminLimiter, async (req, res) => {
-  if (!isAdminRequest(req)) {
+  if (!security.isAdminKey(req.headers['x-admin-key'])) {
     return res.status(403).json({ error: 'Admin key required' });
   }
 
@@ -491,7 +480,7 @@ router.post('/api/corp/refresh',
 
 // GET /api/corp/admin/whitelist — list all whitelisted characters
 router.get('/api/corp/admin/whitelist', security.adminLimiter, async (req, res) => {
-  if (!isAdminRequest(req)) return res.status(403).json({ error: 'Admin key required' });
+  if (!security.isAdminKey(req.headers['x-admin-key'])) return res.status(403).json({ error: 'Admin key required' });
   try {
     const rows = await dbAll('SELECT * FROM corp_admin_access ORDER BY added_at DESC');
     res.json({ whitelist: rows });
@@ -503,7 +492,7 @@ router.get('/api/corp/admin/whitelist', security.adminLimiter, async (req, res) 
 // POST /api/corp/admin/whitelist — add a character to the whitelist
 // Body: { character_id, note? }
 router.post('/api/corp/admin/whitelist', security.adminLimiter, async (req, res) => {
-  if (!isAdminRequest(req)) return res.status(403).json({ error: 'Admin key required' });
+  if (!security.isAdminKey(req.headers['x-admin-key'])) return res.status(403).json({ error: 'Admin key required' });
 
   const { character_id, note } = req.body;
   if (!character_id || isNaN(parseInt(character_id))) {
@@ -527,7 +516,7 @@ router.post('/api/corp/admin/whitelist', security.adminLimiter, async (req, res)
 
 // DELETE /api/corp/admin/whitelist/:characterId — remove from whitelist
 router.delete('/api/corp/admin/whitelist/:characterId', security.adminLimiter, async (req, res) => {
-  if (!isAdminRequest(req)) return res.status(403).json({ error: 'Admin key required' });
+  if (!security.isAdminKey(req.headers['x-admin-key'])) return res.status(403).json({ error: 'Admin key required' });
 
   const characterId = parseInt(req.params.characterId);
   if (isNaN(characterId)) return res.status(400).json({ error: 'Invalid character ID' });
@@ -543,7 +532,7 @@ router.delete('/api/corp/admin/whitelist/:characterId', security.adminLimiter, a
 
 // Admin: delete corp config entirely (for reset/re-setup)
 router.delete('/api/corp/admin/config', security.adminLimiter, async (req, res) => {
-  if (!isAdminRequest(req)) return res.status(403).json({ error: 'Admin key required' });
+  if (!security.isAdminKey(req.headers['x-admin-key'])) return res.status(403).json({ error: 'Admin key required' });
   try {
     await dbRun('DELETE FROM corp_config');
     await dbRun('DELETE FROM corp_blueprints');

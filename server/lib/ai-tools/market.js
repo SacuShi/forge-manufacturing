@@ -4,6 +4,7 @@ const { buildTopProfitableQuery, orderFor } = require('../profit-query');
 const { getCharacterSession, hubFeeRates, defaultHubTaxRate } = require('../character-session');
 const { HUB_CONFIG } = require('../hubs');
 const { queryInterHubArb } = require('../inter-hub');
+const { resolveTradingVolumeMap, scanTradingOpportunities, DEFAULT_FILTERS } = require('../station-trading');
 const MINE = require('../ai-my-blueprints');
 
 module.exports = (deps) => {
@@ -313,30 +314,31 @@ module.exports = (deps) => {
               break;
             }
 
-            // Sort: cheapest sell price first (best place to buy), highest buy price first (best place to sell)
-            const bySellPrice = [...priceData].sort((a, b) => a.sell_price - b.sell_price);
-            const byBuyPrice  = [...priceData].sort((a, b) => b.buy_price  - a.buy_price);
+            // Cheapest sell price is the best place to buy, highest buy price the best place to sell.
+            // A hub with no sellers reports 0: that is no price, not the cheapest one.
+            const bySellPrice = priceData.filter((p) => p.sell_price > 0).sort((a, b) => a.sell_price - b.sell_price);
+            const byBuyPrice  = priceData.filter((p) => p.buy_price > 0).sort((a, b) => b.buy_price - a.buy_price);
 
             const bestToBuyAt  = bySellPrice[0];   // lowest ask = cheapest to buy from
             const bestToSellAt = byBuyPrice[0];    // highest bid = best place to sell into
 
-            const arbitrage = bestToSellAt.buy_price - bestToBuyAt.sell_price;
+            const arbitrage = bestToBuyAt && bestToSellAt ? bestToSellAt.buy_price - bestToBuyAt.sell_price : 0;
 
             toolResult = {
               item_name:   item.name,
               type_id:     item.type_id,
               note:        'buy_price = highest buy order (what you sell into). sell_price = lowest sell order (what you buy from).',
               all_hubs:    priceData,
-              cheapest_to_buy_from: {
+              cheapest_to_buy_from: bestToBuyAt ? {
                 hub:        bestToBuyAt.hub_name,
                 sell_price: bestToBuyAt.sell_price,
                 summary:    `Buy in ${bestToBuyAt.hub_name} at ${bestToBuyAt.sell_price.toLocaleString()} ISK`,
-              },
-              best_to_sell_into: {
+              } : 'Nobody is selling it at any hub.',
+              best_to_sell_into: bestToSellAt ? {
                 hub:       bestToSellAt.hub_name,
                 buy_price: bestToSellAt.buy_price,
                 summary:   `Sell in ${bestToSellAt.hub_name} at ${bestToSellAt.buy_price.toLocaleString()} ISK`,
-              },
+              } : 'Nobody has a buy order at any hub.',
               arbitrage_opportunity: arbitrage > 0
                 ? `Buy in ${bestToBuyAt.hub_name} (${bestToBuyAt.sell_price.toLocaleString()} ISK), sell in ${bestToSellAt.hub_name} (${bestToSellAt.buy_price.toLocaleString()} ISK) = +${arbitrage.toLocaleString()} ISK/unit margin`
                 : 'No profitable arbitrage between hubs at current prices.',
@@ -415,8 +417,8 @@ module.exports = (deps) => {
       let toolResult;
       do { // "break" leaves the tool with whatever result it has set
           try {
-            const stMinMargin  = parseFloat(toolUse.input.min_margin_pct ?? 5);
-            const stMinVolume  = parseInt(toolUse.input.min_volume ?? 20, 10);
+            const stMinMargin  = parseFloat(toolUse.input.min_margin_pct ?? DEFAULT_FILTERS.minMarginPct);
+            const stMinVolume  = parseInt(toolUse.input.min_volume ?? DEFAULT_FILTERS.minVolume, 10);
             const stLimit      = Math.min(40, parseInt(toolUse.input.limit ?? 15, 10));
             const asked = String(toolUse.input.hub || 'jita').toLowerCase().replace(/[^a-z0-9]/g, '');
             const stHub = asked === 'cj6mt' ? 'keepstar' : asked;
@@ -432,50 +434,29 @@ module.exports = (deps) => {
             const stBook = hubBooks[stHub];
             if (!stBook?.size) { toolResult = { error: `${stCfg.name} price book is still loading — try again in a minute.` }; break; }
 
-            // Volume must be the chosen hub's own: Jita's lives in item_history_prices, the others in hub_history_prices.
-            const isJita = stHub === 'jita';
-            const stRows = await dbAll(`
-              SELECT i.type_id, i.name, h.avg_30d_volume
-                FROM items i
-                JOIN ${isJita ? 'item_history_prices' : 'hub_history_prices'} h ON h.type_id = i.type_id
-               WHERE h.avg_30d_volume >= ?
-                 AND i.name IS NOT NULL${isJita ? '' : ' AND h.region_id = ?'}
-            `, isJita ? [stMinVolume] : [stMinVolume, stCfg.regionId]);
-
-            const stResults = [];
-            for (const row of stRows) {
-              const entry = stBook.get(row.type_id);
-              if (!entry || !entry.sell || !entry.buy || entry.buy <= 0) continue;
-              if (entry.sell > entry.buy * 1000) continue; // 0.01 ISK placeholder buy order, not a real market
-              const spread_pct = (entry.sell - entry.buy) / entry.buy * 100;
-              if (spread_pct < stMinMargin) continue;
-              const gross_per_unit = entry.sell - entry.buy;
-              const est_daily_isk  = gross_per_unit * (row.avg_30d_volume || 0);
-              stResults.push({
-                name: row.name, buy_wall: Math.round(entry.buy), sell_wall: Math.round(entry.sell),
-                spread_pct: parseFloat(spread_pct.toFixed(1)),
-                gross_per_unit: Math.round(gross_per_unit),
-                volume_30d: Math.round(row.avg_30d_volume || 0),
-                est_daily_isk: Math.round(est_daily_isk),
-              });
-            }
-            stResults.sort((a, b) => b.est_daily_isk - a.est_daily_isk);
+            // The Station Trading tab's own scan and fees, so the advisor quotes what is on screen.
+            const { skillMap: stSkills, standings: stStand } = getCharacterSession(characterId);
+            const fr = hubFeeRates(stSkills, stStand, stCfg.regionId);
+            const { volMap } = await resolveTradingVolumeMap({ hubId: stHub, cfg: stCfg, dbAll });
+            const { results: found, totalMatched } = scanTradingOpportunities({
+              activeBook: stBook, volMap, ...fr, minMarginPct: stMinMargin, minVolume: stMinVolume, resultCap: stLimit,
+            });
+            const nameRows = found.length
+              ? await dbAll(`SELECT type_id, name FROM items WHERE type_id IN (${found.map(() => '?').join(',')})`, found.map(r => r.typeId))
+              : [];
+            const nameOf = new Map(nameRows.map(r => [r.type_id, r.name]));
             toolResult = {
-              results: stResults.slice(0, stLimit), total_found: stResults.length,
-              // This pilot's own Jita fees: station trading pays the broker fee on the buy order AND the sell
-              // order, plus sales tax on the sale.
-              ...(() => {
-                const { skillMap: stSkills, standings: stStand } = getCharacterSession(characterId);
-                const fr = hubFeeRates(stSkills, stStand, stCfg.regionId);
-                const known = Object.keys(stSkills).length > 0;
-                return {
-                  hub: stCfg.name,
-                  broker_fee_pct: parseFloat((fr.brokerFeeRate * 100).toFixed(2)),
-                  sales_tax_pct:  parseFloat((fr.transactionTaxRate * 100).toFixed(3)),
-                  fees_from: known ? 'this pilot’s skills and standings' : 'no skills loaded (worst case)',
-                };
-              })(),
-              note: 'buy_wall/sell_wall = best live orders at this hub. volume_30d is this hub\'s own traded volume; items with none recorded there are left out, so an empty list means FORGE has no volume data for it yet. spread_pct = (sell−buy)/buy. Gross only — net per unit = sell × (1 − broker_fee − sales_tax) − buy × (1 + broker_fee). est_daily_isk assumes you capture 100% of volume (unrealistic; use as relative ranking).',
+              results: found.map(r => ({
+                name: nameOf.get(r.typeId) ?? `Type #${r.typeId}`, buy_wall: Math.round(r.buy), sell_wall: Math.round(r.sell),
+                net_per_unit: Math.round(r.netProfit), net_margin_pct: parseFloat(r.netMarginPct.toFixed(1)),
+                volume_30d: Math.round(r.avgDailyVol), est_daily_isk: Math.round(r.iskPerDay),
+              })),
+              total_found: totalMatched,
+              hub: stCfg.name,
+              broker_fee_pct: parseFloat((fr.brokerFeeRate * 100).toFixed(2)),
+              sales_tax_pct:  parseFloat((fr.transactionTaxRate * 100).toFixed(3)),
+              fees_from: Object.keys(stSkills).length > 0 ? 'this pilot’s skills and standings' : 'no skills loaded (worst case)',
+              note: 'Same figures as the Station Trading tab: buy_wall/sell_wall = best live orders; net_per_unit and net_margin_pct are after broker fees on both orders and sales tax (margin is on the sell price); est_daily_isk assumes 15% of daily volume. volume_30d 0 = none recorded; away from Jita and C-J6MT it may be Jita\'s, standing in.',
             };
           } catch (e) { toolResult = { error: e.message }; }
           break;

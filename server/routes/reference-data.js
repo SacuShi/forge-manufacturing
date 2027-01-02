@@ -6,10 +6,21 @@ const logger = require('../lib/logger');
 const security = require('../forge-security');
 const { dbAll, dbGet } = require('../lib/db');
 const { clientErrMsg } = require('../lib/http-errors');
+const { usageStats } = require('../lib/activity');
 const { getCached, setCached } = require('../lib/cache');
 const itemGroups = require('../lib/industry-data/item-groups.json');
 
 const router = express.Router();
+
+// Public usage totals for /stats/.
+router.get('/api/usage-stats', security.apiLimiter, async (req, res) => {
+  try {
+    res.json(await usageStats());
+  } catch (err) {
+    logger.error('Usage stats failed:', err.message);
+    res.status(500).json({ error: clientErrMsg(err) });
+  }
+});
 
 // ITEM NAMES DATABASE - From SQLite
 router.get('/api/item-names', security.apiLimiter, async (req, res) => {

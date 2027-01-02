@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   findAssetSafetyItemIds, splitAssetSafety, isInAssetSafety, assetSafetyFees,
-  ASSET_SAFETY_LOCATION_ID, ASSET_SAFETY_WRAP_TYPE_ID,
+  ASSET_SAFETY_LOCATION_ID, ASSET_SAFETY_WRAP_TYPE_ID, usableHoldings,
 } from '../assetSafety';
 
 const asset = (item_id: number, location_id: number, over: Partial<{ type_id: number; location_flag: string }> = {}) =>
@@ -50,5 +50,17 @@ describe('asset safety release cost', () => {
   it('ignores bad totals', () => {
     expect(assetSafetyFees(NaN)).toEqual({ otherSystem: 0, sameSystem: 0 });
     expect(assetSafetyFees(-5)).toEqual({ otherSystem: 0, sameSystem: 0 });
+  });
+});
+
+describe('usableHoldings', () => {
+  it('leaves Asset Safety contents out of assets, blueprints and their counts', () => {
+    const inSafety = { item_id: 1, type_id: 100, location_id: 2004, location_flag: 'AssetSafety' };
+    const hangar = { item_id: 2, type_id: 101, location_id: 60003760, location_flag: 'Hangar' };
+    const bp = (item_id: number, runs: number) => ({ item_id, location_id: 60003760, location_flag: 'Hangar', runs });
+    const held = usableHoldings([inSafety, hangar], [bp(1, -1), bp(2, -1), bp(3, 10)]);
+    expect(held.assets).toEqual([hangar]);
+    expect(held.blueprints.map((b) => b.item_id)).toEqual([2, 3]);
+    expect(held).toMatchObject({ blueprintCount: 2, bpoCount: 1 });
   });
 });

@@ -68,6 +68,12 @@ function fmtAge(sec: number | null): string {
   return `${Math.floor(sec / 60)}m ago`;
 }
 
+/** Units one trader can turn over in a day: 15% of the volume, no more than the capital buys. */
+function tradeUnitsPerDay(item: TradingScanItem, capital: number | null): number {
+  const share = item.avgDailyVol * ABSORPTION;
+  return capital && capital > 0 ? Math.min(share, Math.floor(capital / item.buy)) : share;
+}
+
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 interface TradingTabProps {
@@ -115,8 +121,7 @@ const ItemDetail: FC<{
   watched: boolean;
 }> = ({ item, brokerFeeRate, transactionTaxRate, capital, onWatch, watched }) => {
   const absorptionUnits = item.avgDailyVol * ABSORPTION;
-  const capitalUnits    = capital && capital > 0 ? Math.floor(capital / item.buy) : null;
-  const dailyUnits      = capitalUnits !== null ? Math.min(absorptionUnits, capitalUnits) : absorptionUnits;
+  const dailyUnits      = tradeUnitsPerDay(item, capital);
 
   return (
     <div className="td-detail">
@@ -224,7 +229,7 @@ const Calculator: FC<{ scanItems: TradingScanItem[]; brokerFeeRate: number; tran
       ? Math.ceil(units / (item.avgDailyVol * ABSORPTION))
       : null;
     const iskPerCycle = item.netProfit * units;
-    const iskPerDay   = cycles ? iskPerCycle / cycles : null;
+    const iskPerDay   = cycles ? item.netProfit * tradeUnitsPerDay(item, capISK) : null;
     return { units, cycles, iskPerCycle, iskPerDay };
   })() : null;
 
@@ -275,7 +280,7 @@ const Calculator: FC<{ scanItems: TradingScanItem[]; brokerFeeRate: number; tran
             <span>Days to flip batch</span>   <span className="td-cr-val">{calc.cycles ?? '—'}</span>
             <span>Est. ISK/day</span>         <span className="td-cr-val td-pos">{calc.iskPerDay ? formatISK(calc.iskPerDay) : '—'}</span>
             <span>Capital needed</span>       <span className="td-cr-val">{formatISK(item.buy * calc.units)}</span>
-            <span>Spread profit</span>         <span className="td-cr-val">{item.netMarginPct.toFixed(1)}%</span>
+            <span>Net margin</span>         <span className="td-cr-val">{item.netMarginPct.toFixed(1)}%</span>
             <span>Broker rate</span>          <span className="td-cr-val">{(brokerFeeRate * 100).toFixed(2)}% × 2 sides</span>
             <span>Transaction tax</span>      <span className="td-cr-val">{(transactionTaxRate * 100).toFixed(2)}%</span>
           </div>

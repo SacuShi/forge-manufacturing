@@ -4,6 +4,7 @@
 
 const logger = require('./logger');
 const { dbGet, dbRun, addColumn } = require('./db');
+const { initActivity } = require('./activity');
 
 async function runMigrations() {
   // Core reference tables. sde-import.js fills them but never creates them, and the server needs them to start, so a
@@ -754,6 +755,8 @@ async function runMigrations() {
       `);
     }
   } catch (_) { /* test tables may not exist on a fresh install */ }
+
+  await initActivity(); // last: it reads the tables above
 
   logger.info('✓ Database migrations complete');
 }

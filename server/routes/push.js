@@ -33,7 +33,7 @@ module.exports = function pushRoutes({ security, dbRun, dbAll, webpush }) {
       await dbRun(
         `INSERT INTO push_subscriptions (character_id, endpoint, p256dh, auth)
          VALUES (?, ?, ?, ?)
-         ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth`,
+         ON CONFLICT(endpoint) DO UPDATE SET character_id=excluded.character_id, p256dh=excluded.p256dh, auth=excluded.auth`,
         [characterId, endpoint, keys.p256dh, keys.auth]
       );
       res.json({ ok: true });

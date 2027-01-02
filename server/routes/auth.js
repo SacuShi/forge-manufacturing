@@ -10,6 +10,7 @@ const sessionRefresh = require('../lib/session-refresh');
 const { dbAll, dbGet, dbRun } = require('../lib/db');
 const { clientErrMsg } = require('../lib/http-errors');
 const { REMEMBER_ENCRYPTION_KEY, encryptToken, decryptToken } = require('../lib/token-crypto');
+const { setPass } = require('../lib/keepstar-access');
 
 const router = express.Router();
 
@@ -70,6 +71,7 @@ router.post('/api/eve-refresh', security.apiLimiter, async (req, res) => {
 router.post('/api/eve-logout', security.apiLimiter, (req, res) => {
   const tokens = Array.isArray(req.body?.tokens) ? req.body.tokens.filter((t) => typeof t === 'string') : [];
   sessionRefresh.forget(tokens);
+  setPass(req, res, null); // the C-J6MT pass goes with the login
   res.json({ ok: true });
 });
 

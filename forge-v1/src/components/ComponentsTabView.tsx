@@ -113,11 +113,12 @@ const ComponentsTabView: FC<Props> = ({ blueprints, assets, chain, token, onSele
           {catalogue?.groups.map((g) => {
             const items = matches(g.items);
             if (items.length === 0) return null;
-            const open = query !== '' || filter !== 'All' || openGroups.has(g.label);
+            const heldOpen = query !== '' || filter !== 'All';   // a search or filter shows every match
+            const open = heldOpen || openGroups.has(g.label);
             return (
               <section key={g.label} aria-label={g.label}>
-                <button type="button" className="btn-reset comp-group-title comp-group-toggle" aria-expanded={open}
-                  onClick={() => toggleGroup(g.label)}>
+                <button type="button" className={`btn-reset comp-group-title${heldOpen ? '' : ' comp-group-toggle'}`} aria-expanded={open}
+                  disabled={heldOpen} onClick={() => toggleGroup(g.label)}>
                   {open ? '▾' : '▸'} {g.label} ({items.length})
                 </button>
                 {open && items.map((item) => (

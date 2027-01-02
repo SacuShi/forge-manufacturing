@@ -13,7 +13,7 @@ const { hubBooks } = require('../lib/hub-pollers');
 const market = require('../lib/market-cache'); // live values (historyPriceMap, ...) are read as market.<name>
 const IM = require('../lib/industry-math');   // shared manufacturing mechanics (job rounding, ME)
 const {
-  regionPriceCache, setRegionPriceCache, getHubPrices, getRawHubPrices, getRawJitaPrices, fetchRegionPrices, kickRegionWarm, regionWarmingSet,
+  regionPriceCache, getHubPrices, getRawHubPrices, getRawJitaPrices, kickRegionWarm,
   blueprintMaterialsCache,
 } = market;
 
@@ -438,13 +438,7 @@ router.post('/api/blueprint-profits', security.apiLimiter, async (req, res) => {
     // The hub's own orders, with Jita's lowest sell for types it doesn't stock.
     const shortfallPrices = pricesAvailable ? HP.withJitaFallback(priceEntry.prices, getRawJitaPrices()) : {};
     const isExpired = !priceEntry || Date.now() >= priceEntry.expiry;
-    if (checkBuildable && isExpired && !regionWarmingSet.has(region)) {
-      regionWarmingSet.add(region);
-      fetchRegionPrices(region)
-        .then(prices => setRegionPriceCache(region, prices))
-        .catch(() => {})
-        .finally(() => regionWarmingSet.delete(region));
-    }
+    if (checkBuildable && isExpired) kickRegionWarm(region, { refreshStale: true });
     const assetQuantities = {};
     if (checkBuildable) {
       for (const a of assets) {
@@ -495,7 +489,8 @@ router.post('/api/blueprint-profits', security.apiLimiter, async (req, res) => {
             const have     = assetQuantities[m.material_id] || 0;
             const shortage = Math.max(0, m.qty - have);
             if (shortage > 0) {
-              shortfallCost += (shortfallPrices[m.material_id]?.sell || 0) * shortage;
+              // Something short that nobody is selling can't be bought: not buildable now, never counted as free.
+              shortfallCost += (shortfallPrices[m.material_id]?.sell || Infinity) * shortage;
             }
           }
           out[r.blueprint_id].canBuildNow = shortfallCost <= walletISK;

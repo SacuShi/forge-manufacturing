@@ -38,6 +38,7 @@ export const CASES = [
   { route: 'GET /api/jita-prices', url: '/api/jita-prices' },
   { route: 'GET /api/prices/:regionId', url: `/api/prices/${REGION}` },
   { route: 'GET /api/item-names', url: '/api/item-names' },
+  { route: 'GET /api/usage-stats', url: '/api/usage-stats' },
   { route: 'GET /api/item-types', url: '/api/item-types' },
   { route: 'GET /api/components', url: '/api/components' },
   { route: 'POST /api/resolve-type-names', url: '/api/resolve-type-names', body: { typeIds: [U.TRIT, U.PRODUCT, 999999999] }, exact: true },

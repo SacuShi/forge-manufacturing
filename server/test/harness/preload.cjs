@@ -48,6 +48,10 @@ async function fakeFetch(url, opts = {}) {
   const u = String(url);
   log(`${opts.method || 'GET'} ${u}`);
   if (u.includes('api.anthropic.com/v1/messages')) return anthropic(opts);
+  // The structure market: only a token named as a member gets in, as the game's access list would decide.
+  if (u.includes('/markets/structures/')) {
+    return String(opts.headers?.Authorization).includes('cj-member') ? resp([], 200, { 'x-pages': '1' }) : resp({ error: 'forbidden' }, 403);
+  }
   const f = fixtures();
   let m;
   if (u.includes('/markets/prices/')) return resp(f.pricesList);
@@ -64,7 +68,20 @@ async function fakeFetch(url, opts = {}) {
     return resp(orders, 200, { 'x-pages': '1' });
   }
   if ((m = u.match(/\/route\/(\d+)\/(\d+)\//))) return routeResp(m[1], m[2]);
+  if ((m = u.match(/fuzzwork\.co\.uk\/aggregates\/\?station=(\d+)&types=([\d,]+)/))) return resp(aggregates(f, Number(m[1]), m[2].split(',').map(Number)));
   return resp({ error: 'not in test fixtures' }, 404);
+}
+// The hub pollers' book: best prices per type at one station, from the same orders ESI serves.
+function aggregates(f, station, types) {
+  const at = Object.values(f.orders).flat().filter((o) => o.location_id === station);
+  return Object.fromEntries(types.map((type) => {
+    const side = (buy) => at.filter((o) => o.type_id === type && !!o.is_buy_order === buy);
+    const sells = side(false), buys = side(true);
+    return [type, {
+      sell: { min: sells.length ? Math.min(...sells.map((o) => o.price)) : 0, orderCount: sells.length, volume: sells.length * 1e9 },
+      buy:  { max: buys.length ? Math.max(...buys.map((o) => o.price)) : 0, orderCount: buys.length, volume: buys.length * 1e9 },
+    }];
+  }));
 }
 // Deterministic jump counts so freight maths can be asserted.
 function routeResp(a, b) {

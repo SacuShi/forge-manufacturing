@@ -13,7 +13,7 @@ const { dbAll, dbGet, SQL_VARIABLE_LIMIT } = require('../lib/db');
 const { getCached } = require('../lib/cache');
 const { VALID_REGIONS } = require('../lib/hubs');
 const { fetchAdjustedPrices, fetchActivityCostIndices } = require('../lib/esi-industry-data');
-const { getCharacterSession, hubFeeRates, INDUSTRY_IMPLANTS } = require('../lib/character-session');
+const { getCharacterSession, hubFeeRates, bestMfgImplant } = require('../lib/character-session');
 const { CORP_BP_USABLE_SQL, ensureCorpDataFresh, resolveViewerCorpAccess } = require('../lib/corp');
 const market = require('../lib/market-cache');
 const { getRawHubPrices, getRawJitaPrices, kickRegionWarm, blueprintMaterialsCache } = market;
@@ -170,10 +170,7 @@ function runQueuePlannerAllocation({
 }) {
   const rxSetup = reactionSetup?.setup || IM.describeSetup({});
   const rxFacilityTax = reactionSetup ? reactionSetup.facilityTaxDecimal : facilityTaxDecimal;
-  const meetsSkills = bpId => {
-    const reqs = reqsByBp.get(bpId) || [];
-    return reqs.every(r => (skillMap[r.skill_id] || 0) >= r.skill_level);
-  };
+  const meetsSkills = (bpId, skills) => (reqsByBp.get(bpId) || []).every(r => (skills[r.skill_id] || 0) >= r.skill_level);
 
   // In multi-char mode, build per-character skill maps and remaining free-slot counts
   // (tracked separately per activity — manufacturing and reaction slots are independent
@@ -192,12 +189,6 @@ function runQueuePlannerAllocation({
     }
   }
 
-  const meetsSkillsForChar = (bpId, charId) => {
-    const reqs = reqsByBp.get(bpId) || [];
-    const sm   = charSkillMaps ? (charSkillMaps.get(charId) || {}) : skillMap;
-    return reqs.every(r => (sm[r.skill_id] || 0) >= r.skill_level);
-  };
-
   const recommendations = [];
   let remainingBudget = effectiveBudget;
   // Single-char mode: two independent counters, checked/decremented by each
@@ -211,7 +202,8 @@ function runQueuePlannerAllocation({
     const isReaction   = c.activity_id === 9;
     const charFreeSlots = multiCharMode ? (isReaction ? charReactionFreeSlots : charMfgFreeSlots) : null;
     if (!multiCharMode && (isReaction ? reactionSlotsToFill : mfgSlotsToFill) <= 0) continue; // this candidate's pool is full but the other might still have room
-    if (!meetsSkills(c.blueprint_id)) continue;
+    // Multi-character: who can run it is decided per character below, not by the signed-in pilot's skills.
+    if (!multiCharMode && !meetsSkills(c.blueprint_id, skillMap)) continue;
 
     const ownedBp = bpByType.get(c.blueprint_id);
     if (!ownedBp) continue;
@@ -325,7 +317,7 @@ function runQueuePlannerAllocation({
     if (charSlotPool) {
       for (const char of charSlotPool) {
         if ((charFreeSlots.get(char.characterId) || 0) <= 0) continue;
-        if (meetsSkillsForChar(c.blueprint_id, char.characterId)) {
+        if (meetsSkills(c.blueprint_id, charSkillMaps.get(char.characterId) || {})) {
           assignedChar = char;
           break;
         }
@@ -376,36 +368,27 @@ async function calcAggregateShortfall({ recommendations, assets, hubPrices, jita
     assetMap.set(a.type_id, (assetMap.get(a.type_id) || 0) + (a.quantity || 0));
   }
 
-  const recBpIds = recommendations.map(r => r.blueprintId);
-  let allMaterials = [];
-  if (recBpIds.length > 0) {
-    const phM = recBpIds.map(() => '?').join(',');
-    allMaterials = await dbAll(
-      `SELECT bm.blueprint_id, bm.material_id, bm.quantity AS base_qty, i.name AS material_name
-       FROM blueprint_materials bm
-       JOIN items i ON i.type_id = bm.material_id
-       WHERE bm.blueprint_id IN (${phM})`,
-      recBpIds
-    );
-  }
+  // What each job buys: the item panel's own lines (ME, Build ticks and invention included). Only a job the panel
+  // couldn't work out yet (prices loading) is read from the blueprint, at the multiplier the planner used.
+  const unpanelled = recommendations.filter(r => !r.lines).map(r => r.blueprintId);
+  const recipeRows = unpanelled.length === 0 ? [] : await dbAll(
+    `SELECT blueprint_id, material_id, quantity FROM blueprint_materials WHERE blueprint_id IN (${unpanelled.map(() => '?').join(',')})`,
+    unpanelled
+  );
+  const lines = recommendations.flatMap(rec => rec.lines ?? recipeRows
+    .filter(m => m.blueprint_id === rec.blueprintId)
+    .map(m => ({ material_id: m.material_id, qty: IM.jobQuantity(m.quantity, rec.runs, rec.materialMultiplier) })));
+
+  const ids = [...new Set(lines.map(l => l.material_id))];
+  const names = new Map(ids.length === 0 ? [] : (await dbAll(
+    `SELECT type_id, name FROM items WHERE type_id IN (${ids.map(() => '?').join(',')})`, ids)).map(r => [r.type_id, r.name]));
 
   const matTotals = new Map(); // typeId → aggregated totals
-  for (const mat of allMaterials) {
-    const rec = recommendations.find(r => r.blueprintId === mat.blueprint_id);
-    if (!rec) continue;
-    // Same per-job quantity the planner priced (rec.materialMultiplier already folds in the
-    // owned blueprint ME, the structure and the rigs covering this product).
-    const adjQty  = IM.jobQuantity(mat.base_qty, rec.runs, rec.materialMultiplier);
-
-    if (!matTotals.has(mat.material_id)) {
-      matTotals.set(mat.material_id, {
-        typeId:   mat.material_id,
-        name:     mat.material_name,
-        needed:   0,
-        have:     assetMap.get(mat.material_id) || 0,
-      });
+  for (const { material_id, qty } of lines) {
+    if (!matTotals.has(material_id)) {
+      matTotals.set(material_id, { typeId: material_id, name: names.get(material_id), needed: 0, have: assetMap.get(material_id) || 0 });
     }
-    matTotals.get(mat.material_id).needed += adjQty;
+    matTotals.get(material_id).needed += qty;
   }
 
   return [...matTotals.values()]
@@ -444,6 +427,7 @@ async function withPanelFigures(recommendations, { characterId, bpByType, region
     if (f.profit <= 0) continue;           // a loss once everything is counted: not worth a slot
     out.push({
       ...rec,
+      lines: body.material_sourcing.lines,
       materialCost: body.total_material_cost, jobCost: body.mfg_fees.total,
       estimatedProfit: f.profit, iskPerHour: f.isk_per_hour,
       buildTimeSec: f.total_seconds, buildTimePerRunSec: Math.round(f.total_seconds / rec.runs),
@@ -518,10 +502,7 @@ router.post('/api/queue-planner', security.apiLimiter, security.verifyEveToken, 
     const { mfgFreeSlots, reactionFreeSlots, charSlotPool } = calcMfgSlotAllocation({ multiCharMode, characters, skillMap, activeJobs });
 
     // Best manufacturing-time implant (BX series), applied to every blueprint's build time.
-    const planImplant = (Array.isArray(implants) ? implants : [])
-      .map(id => INDUSTRY_IMPLANTS[id])
-      .filter(imp => imp && imp.kind === 'mfg_time')
-      .sort((a, b) => b.pct - a.pct)[0] || null;
+    const planImplant = bestMfgImplant(implants);
     const implantPct = planImplant ? planImplant.pct : 0;
 
     // ── Prices for material cost re-scoring and shortfall valuation ──────────
@@ -615,7 +596,7 @@ router.post('/api/queue-planner', security.apiLimiter, security.verifyEveToken, 
     const totalShortageISK = aggregateMaterials.reduce((s, m) => s + m.shortageISK,  0);
 
     res.json({
-      recommendations,
+      recommendations: recommendations.map(({ lines: _lines, ...r }) => r),
       aggregateMaterials,
       summaryProfit,
       summaryIskPerDay,

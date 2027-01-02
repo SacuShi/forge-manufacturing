@@ -1,11 +1,12 @@
-import type { AuthState } from './useAuth';
-import { useState, useRef, useCallback } from 'react';
+import type { useAuth } from './useAuth';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { type TopProfitableResponse, type Market } from '../types';
 import { MARKETS } from '../data/markets';
 import { apiGet } from '../api/client';
+import { useLatestRequest } from './useLatestRequest';
 
 interface UseMarketDataParams {
-  auth: AuthState & { login: () => void; logout: () => void; addCharacter: () => void; removeCharacter: (characterId: number) => void; setRemember: (enabled: boolean) => Promise<void>; restoreRememberedCharacters: (characterIds: number[]) => Promise<{ characterId: number; name: string; error?: string | undefined; }[]>; forgetRememberedCharacter: (characterId: number) => Promise<void>; forgetAllRemembered: () => Promise<void>; };
+  auth: ReturnType<typeof useAuth>;
 }
 
 export function useMarketData({ auth }: UseMarketDataParams) {
@@ -22,6 +23,10 @@ export function useMarketData({ auth }: UseMarketDataParams) {
   const [marketSearching,   setMarketSearching]   = useState(false);
 
   const marketSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Only the newest hub load and the newest search may write their reply.
+  const marketRequest = useLatestRequest();
+  const searchRequest = useLatestRequest();
 
   // Ref-based guard prevents duplicate concurrent "load more" fetches.
   // React state updates are async so the closed-over state value can be stale
@@ -54,6 +59,7 @@ export function useMarketData({ auth }: UseMarketDataParams) {
   // Server-side name search — called when user types in the market search box.
   const handleMarketSearch = useCallback((query: string) => {
     setMarketSearchQuery(query);
+    const id = searchRequest.begin();
     if (marketSearchTimerRef.current) clearTimeout(marketSearchTimerRef.current);
 
     if (query.trim().length < 2) {
@@ -71,14 +77,14 @@ export function useMarketData({ auth }: UseMarketDataParams) {
           `/api/search-profitable?q=${encoded}&regionId=${selectedMarket.id}`,
           auth.token
         );
-        setMarketSearchResults(data.results);
+        if (searchRequest.isCurrent(id)) setMarketSearchResults(data.results);
       } catch {
-        setMarketSearchResults([]); // show "no results" on error
+        if (searchRequest.isCurrent(id)) setMarketSearchResults([]); // show "no results" on error
       } finally {
-        setMarketSearching(false);
+        if (searchRequest.isCurrent(id)) setMarketSearching(false);
       }
     }, 300);
-  }, [auth.token, selectedMarket.id]);
+  }, [auth.token, selectedMarket.id, searchRequest]);
 
   const handleLoadMoreMarket = useCallback(async () => {
     // Use a ref guard (not state) so the check is synchronous — prevents two rapid
@@ -86,12 +92,14 @@ export function useMarketData({ auth }: UseMarketDataParams) {
     if (loadingMoreRef.current || !marketHasMore || !auth.token) return;
     loadingMoreRef.current = true;
     setMarketLoadingMore(true);
+    const generation = marketRequest.current();
     try {
       const nextOffset = rawResults.length;
       const data = await apiGet<TopProfitableResponse>(
         `/api/top-profitable-by-skills?limit=50&offset=${nextOffset}&regionId=${selectedMarket.id}&sourceRegionId=${selectedSourceMarket.id}`,
         auth.token
       );
+      if (!marketRequest.isCurrent(generation)) return;
       setRawResults((prev) => [...prev, ...data.results]);
       setMarketHasMore(data.meta.hasMore ?? data.results.length >= 50);
     } catch (e) {
@@ -100,7 +108,7 @@ export function useMarketData({ auth }: UseMarketDataParams) {
       loadingMoreRef.current = false;
       setMarketLoadingMore(false);
     }
-  }, [marketHasMore, auth.token, rawResults.length, selectedMarket.id, selectedSourceMarket.id]);
+  }, [marketHasMore, auth.token, rawResults.length, selectedMarket.id, selectedSourceMarket.id, marketRequest]);
 
   /**
   * Loads market data for the given sell/source hub pair and updates all
@@ -113,6 +121,7 @@ export function useMarketData({ auth }: UseMarketDataParams) {
   */
   const loadMarket = useCallback(async (sellMarket: Market, sourceMarket: Market) => {
     const sellChanged = sellMarket.id !== selectedMarket.id;
+    const id = marketRequest.begin();
 
     setSelectedMarket(sellMarket);
     localStorage.setItem('forge-sell-market', String(sellMarket.id));
@@ -124,6 +133,8 @@ export function useMarketData({ auth }: UseMarketDataParams) {
     setMarketError(null);
     // Clear search only when the sell hub changes: search results are hub-scoped.
     if (sellChanged) {
+      searchRequest.begin();
+      setMarketSearching(false);
       setMarketSearchResults(null);
       setMarketSearchQuery('');
     }
@@ -134,9 +145,11 @@ export function useMarketData({ auth }: UseMarketDataParams) {
         `/api/top-profitable-by-skills?limit=50&regionId=${sellMarket.id}&sourceRegionId=${sourceMarket.id}`,
         auth.token ?? ''
       );
+      if (!marketRequest.isCurrent(id)) return;
       setRawResults(data.results);
       setMarketHasMore(data.meta.hasMore ?? data.results.length >= 50);
     } catch (e) {
+      if (!marketRequest.isCurrent(id)) return;
       console.error('Failed to load market:', e);
       setMarketError((e as Error).message);
       // Revert whichever hub changed so the selector doesn't show a hub whose prices failed.
@@ -148,9 +161,18 @@ export function useMarketData({ auth }: UseMarketDataParams) {
         localStorage.setItem('forge-source-market', String(MARKETS[0].id));
       }
     } finally {
-      setMarketLoading(false);
+      if (marketRequest.isCurrent(id)) setMarketLoading(false);
     }
-  }, [auth.token, selectedMarket.id]);
+  }, [auth.token, selectedMarket.id, marketRequest, searchRequest]);
+
+  // A saved C-J6MT choice from before access was lost would only be refused: fall back to Jita.
+  useEffect(() => {
+    const usable = (m: Market) => (auth.canDockKeestar || m.id !== 10099000 ? m : MARKETS[0]);
+    const sell = usable(selectedMarket), source = usable(selectedSourceMarket);
+    if (sell === selectedMarket && source === selectedSourceMarket) return;
+    const id = setTimeout(() => void loadMarket(sell, source));
+    return () => clearTimeout(id);
+  }, [auth.canDockKeestar, selectedMarket, selectedSourceMarket, loadMarket]);
 
   return { handleLoadMoreMarket, handleMarketSearch, loadMarket, marketError, marketHasMore, marketLoading, marketLoadingMore, marketSearchQuery, marketSearchResults, marketSearching, rawResults, selectedMarket, selectedSourceMarket, setMarketError, setMarketHasMore, setMarketLoading, setRawResults };
 }

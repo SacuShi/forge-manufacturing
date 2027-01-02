@@ -33,12 +33,11 @@ export async function apiFetch(
 
 // ── FORGE backend ────────────────────────────────────────────────────────────
 
-/** GET from the FORGE backend (optionally authenticated) */
-export async function apiGet<T>(path: string, token?: string): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+/** One call to the FORGE backend: signals an expired session, and throws on any other failure. */
+async function request<T>(path: string, init: RequestInit & { headers: Record<string, string> }, token?: string): Promise<T> {
+  if (token) init.headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(path, { headers });
+  const res = await fetch(path, init);
   if (res.status === 401) {
     window.dispatchEvent(new CustomEvent('forge:session-expired'));
     throw new Error('SESSION_EXPIRED');
@@ -50,29 +49,14 @@ export async function apiGet<T>(path: string, token?: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-/** POST to the FORGE backend (optionally authenticated) */
-export async function apiPost<T>(
-  path: string,
-  body: unknown,
-  token?: string
-): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+/** GET from the FORGE backend (optionally authenticated) */
+export function apiGet<T>(path: string, token?: string): Promise<T> {
+  return request<T>(path, { headers: {} }, token);
+}
 
-  const res = await fetch(path, {
-    method:  'POST',
-    headers,
-    body:    JSON.stringify(body),
-  });
-  if (res.status === 401) {
-    window.dispatchEvent(new CustomEvent('forge:session-expired'));
-    throw new Error('SESSION_EXPIRED');
-  }
-  if (!res.ok) {
-    const text = await res.text().catch(() => res.statusText);
-    throw new Error(`API ${res.status} ${path}: ${text}`);
-  }
-  return res.json() as Promise<T>;
+/** POST to the FORGE backend (optionally authenticated) */
+export function apiPost<T>(path: string, body: unknown, token?: string): Promise<T> {
+  return request<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, token);
 }
 
 // ── EVE Swagger Interface (ESI) ──────────────────────────────────────────────

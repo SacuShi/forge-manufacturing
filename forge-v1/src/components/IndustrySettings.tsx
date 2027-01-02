@@ -27,6 +27,7 @@ import { EMPTY_REACTION_SETUP, type ReactionSetupState } from '../utils/reaction
 import SetupCosts from './SetupCosts';
 import FitPrompt from './FitPrompt';
 import { fmtISK, type CharacterSkillData } from '../data/haulProviders';
+import { fmtNum } from '../utils/format';
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 interface StructureType {
@@ -430,7 +431,6 @@ const OneTimeSetupPage: FC<IndustrySettingsProps> = ({
   // Security class of the chosen system: engineering rig bonuses are multiplied by it
   // (CCP's per-rig values: highsec ×1, lowsec ×1.9, nullsec/wormhole ×2.1 for standard rigs).
   const secClass = securityClassOf(systemSecurity);
-  const fmtNum = (n: number) => String(Math.round(n * 100) / 100);
   const rigStatText = (typeId: number): string | null => {
     const s = rigStats?.rigs?.[String(typeId)];
     if (!s) return null;

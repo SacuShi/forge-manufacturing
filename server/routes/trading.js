@@ -6,8 +6,10 @@ const fetch = require('node-fetch');
 const logger = require('../lib/logger');
 const security = require('../forge-security');
 const { dbAll } = require('../lib/db');
+const { allowed } = require('../lib/keepstar-access');
 const { HUB_CONFIG, HUB_IDS } = require('../lib/hubs');
 const { getCharacterSession, hubFeeRates } = require('../lib/character-session');
+const { resolveTradingVolumeMap, scanTradingOpportunities } = require('../lib/station-trading');
 const { hubBooks, hubMetas, hubNameMaps, ensureHubPollerRunning } = require('../lib/hub-pollers');
 
 const router = express.Router();
@@ -75,88 +77,7 @@ router.get('/api/trading/jita/:typeId', (req, res) => {
 //   Other hubs → hub_history_prices (hub-specific) overlaid on Jita as proxy
 //                When hub-specific data isn't ready, Jita volumes serve as a
 //                temporary proxy so Vol/day is never completely blank.
-//   Keepstar   → no ESI history endpoint; Vol/day intentionally blank.
-async function resolveTradingVolumeMap({ hubId, cfg }) {
-  const jitaRows = await dbAll(
-    'SELECT type_id, avg_30d_volume FROM item_history_prices WHERE avg_30d_volume > 0', []
-  );
-  const jitaVolMap = new Map(jitaRows.map(r => [r.type_id, r.avg_30d_volume]));
-
-  if (hubId === 'jita') {
-    return { volMap: jitaVolMap, hubVolumeEnriched: true };
-  }
-
-  if (cfg.isStructure) {
-    // Player structure — no ESI market history endpoint. FORGE's autonomous Keepstar
-    // polling estimates daily volume via sell-qty-drop tracking stored in hub_history_prices.
-    // Use only that data; no Jita proxy (markets are structurally different from empire hubs).
-    const hubRows = await dbAll(
-      'SELECT type_id, avg_30d_volume FROM hub_history_prices WHERE region_id = ? AND avg_30d_volume > 0',
-      [cfg.regionId]
-    );
-    const volMap = new Map(hubRows.map(r => [r.type_id, r.avg_30d_volume]));
-    return { volMap, hubVolumeEnriched: volMap.size > 0 };
-  }
-
-  const hubRows = await dbAll(
-    'SELECT type_id, avg_30d_volume FROM hub_history_prices WHERE region_id = ? AND avg_30d_volume > 0',
-    [cfg.regionId]
-  );
-  const hubSpecificMap = new Map(hubRows.map(r => [r.type_id, r.avg_30d_volume]));
-  const hubVolumeEnriched = hubSpecificMap.size > 100;
-  // Merge: start with Jita as baseline proxy, then overwrite with hub-specific values
-  // so items that trade here show local volume, others show Jita as an estimate.
-  const volMap = new Map([...jitaVolMap, ...hubSpecificMap]);
-  return { volMap, hubVolumeEnriched };
-}
-
-function scanTradingOpportunities({
-  activeBook, nameMap, volMap, brokerFeeRate, transactionTaxRate,
-  safeMinMarginPct, capISK, maxSellOrders, minVolume, resultCap,
-}) {
-  const allMatches = [];
-
-  for (const [typeId, entry] of activeBook) {
-    const { sell, buy, sellOrders, buyOrders, sellQtyTop, buyQtyTop } = entry;
-    if (!sell || !buy || sell <= buy) continue;
-    if (sell > buy * 1000) continue; // floor-price buy order (0.01 ISK placeholder) — no real market
-    if (maxSellOrders !== null && sellOrders > maxSellOrders) continue;
-
-    const brokerFeeBuy  = buy  * brokerFeeRate;
-    const brokerFeeSell = sell * brokerFeeRate;
-    const transTax      = sell * transactionTaxRate;
-    const netProfit     = sell - buy - brokerFeeBuy - brokerFeeSell - transTax;
-    const netMarginPct  = (netProfit / sell) * 100;
-
-    if (netMarginPct < safeMinMarginPct) continue;
-    if (capISK !== null && buy > capISK) continue;
-
-    const avgDailyVol = volMap.get(typeId) ?? 0;
-    if (avgDailyVol > 0 && avgDailyVol < minVolume) continue;
-
-    const iskPerDay = netProfit * avgDailyVol * 0.15;
-    allMatches.push({
-      typeId,
-      name: nameMap.get(typeId) ?? `Type #${typeId}`,
-      sell, buy, netProfit, netMarginPct,
-      brokerFeeBuy, brokerFeeSell, transTax,
-      sellOrders, buyOrders, sellQtyTop, buyQtyTop,
-      avgDailyVol, sampleDays: 30, iskPerDay,
-      sellDepth: [{ price: sell, qty: sellQtyTop }],
-      buyDepth:  [{ price: buy,  qty: buyQtyTop  }],
-    });
-  }
-
-  allMatches.sort((a, b) => {
-    if (a.avgDailyVol === 0 && b.avgDailyVol > 0) return 1;
-    if (a.avgDailyVol > 0 && b.avgDailyVol === 0) return -1;
-    if (a.avgDailyVol > 0) return b.iskPerDay - a.iskPerDay;
-    return b.netMarginPct - a.netMarginPct;
-  });
-
-  return { results: allMatches.slice(0, resultCap), totalMatched: allMatches.length };
-}
-
+//   Keepstar   → no ESI history endpoint; only FORGE's own polling.
 router.post('/api/trading/scan', security.apiLimiter, security.verifyEveToken, async (req, res) => {
   try {
     const {
@@ -191,7 +112,7 @@ router.post('/api/trading/scan', security.apiLimiter, security.verifyEveToken, a
       });
     }
 
-    const { volMap, hubVolumeEnriched } = await resolveTradingVolumeMap({ hubId, cfg });
+    const { volMap, hubVolumeEnriched } = await resolveTradingVolumeMap({ hubId, cfg, dbAll });
 
     const nameMap    = hubNameMaps[hubId];
     const RESULT_CAP = 500;
@@ -199,7 +120,7 @@ router.post('/api/trading/scan', security.apiLimiter, security.verifyEveToken, a
 
     const { results, totalMatched } = scanTradingOpportunities({
       activeBook, nameMap, volMap, brokerFeeRate, transactionTaxRate,
-      safeMinMarginPct, capISK, maxSellOrders, minVolume, resultCap: RESULT_CAP,
+      minMarginPct: safeMinMarginPct, capISK, maxSellOrders, minVolume, resultCap: RESULT_CAP,
     });
 
     res.json({
@@ -264,10 +185,12 @@ router.get('/api/trading/character-orders', security.apiLimiter, security.verify
     // Orders anywhere else (no FORGE book for that station) get no undercut verdict — unknown, not "fine".
     const hubByStation = new Map(Object.entries(HUB_CONFIG).map(([id, c]) => [c.stationId, id]));
     const orderHubs = new Set(esiOrders.map(o => hubByStation.get(o.location_id)).filter(Boolean));
+    // Best prices at C-J6MT are only for those who can still use that market.
+    if (orderHubs.has('keepstar') && !(await allowed(req, res))) orderHubs.delete('keepstar');
     for (const h of orderHubs) ensureHubPollerRunning(h);
     const orders = esiOrders.map(o => {
       const hubId = hubByStation.get(o.location_id);
-      const book = hubId ? hubBooks[hubId]?.get(o.type_id) : null;
+      const book = orderHubs.has(hubId) ? hubBooks[hubId]?.get(o.type_id) : null;
       let isUndercut = false, undercutBy = 0, bookBest = null;
 
       if (book) {

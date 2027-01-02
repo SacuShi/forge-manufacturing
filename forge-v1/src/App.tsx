@@ -558,7 +558,7 @@ const AppShell: FC = () => {
   const handleSelectItem = useCallback((typeId: number, name: string) => {
     // Push the currently displayed item onto the back-stack before navigating
     setSelectedTypeId((prev) => {
-      if (prev !== null) {
+      if (prev !== null && prev !== typeId) {
         setSelectedName((prevName) => {
           setPanelHistory((h) => [...h, { typeId: prev, name: prevName }]);
           return name;

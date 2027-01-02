@@ -46,6 +46,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('Components tab', () => {
+  it('does not fold a group away unseen while a search holds it open', async () => {
+    await show();
+    const search = screen.getByLabelText('Search components');
+    openCapital();
+    fireEvent.change(search, { target: { value: 'armor' } });
+    fireEvent.click(screen.getByRole('button', { name: /^▾ Capital/ }));
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByRole('button', { name: /^▾ Capital/ })).toBeTruthy();
+  });
+
   it('adds a component to the list as soon as a quantity is typed', async () => {
     await show(); openCapital(); type('3'); await tick();
     expect(listCalls()).toHaveLength(1);

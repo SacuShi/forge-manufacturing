@@ -36,6 +36,7 @@
 const logger = require('./lib/logger');
 const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
+const config = require('./lib/config');
 
 // The AI tools call this server's own routes. This per-process secret keeps those calls
 // out of the per-IP budget, which every user would otherwise share through localhost.
@@ -368,7 +369,24 @@ function errorHandler(err, req, res, next) {
 
 // ── Exports ───────────────────────────────────────────────────────────────────
 
+/** True when `provided` is FORGE_ADMIN_KEY (timing-safe). */
+function isAdminKey(provided) {
+  const adminKey = config.adminKey;
+  if (!adminKey || !provided) return false;
+  const a = Buffer.from(String(provided));
+  const b = Buffer.from(adminKey);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/** Route guard for admin endpoints: the X-Admin-Key header must match. */
+function requireAdmin(req, res, next) {
+  if (!isAdminKey(req.headers['x-admin-key'])) return res.status(403).json({ error: 'Unauthorized' });
+  next();
+}
+
 module.exports = {
+  isAdminKey,
+  requireAdmin,
   internalHeaders,
   apiLimiter,
   authLimiter,

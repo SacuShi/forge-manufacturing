@@ -11,12 +11,12 @@ const { dbAll, dbGet } = require('../lib/db');
 const { clientErrMsg } = require('../lib/http-errors');
 const { VALID_REGIONS } = require('../lib/hubs');
 const { fetchAdjustedPrices, fetchActivityCostIndices } = require('../lib/esi-industry-data');
-const { getCharacterSession, hubFeeRates, INDUSTRY_IMPLANTS } = require('../lib/character-session');
-const { HAUL_PROVIDERS, calcHaulLegs } = require('../lib/haul');
+const { getCharacterSession, hubFeeRates, INDUSTRY_IMPLANTS, bestMfgImplant } = require('../lib/character-session');
+const { HAUL_PROVIDERS, calcHaulLegs, legConfig, legConfigured } = require('../lib/haul');
 const { DECRYPTORS, calcInventionCost } = require('../lib/invention');
 const market = require('../lib/market-cache');
 const {
-  regionPriceCache, setRegionPriceCache, getHubPrices, getRawHubPrices, getRawJitaPrices, fetchRegionPrices, kickRegionWarm, regionWarmingSet,
+  regionPriceCache, getHubPrices, getRawHubPrices, getRawJitaPrices, kickRegionWarm,
   blueprintMaterialsCache,
 } = market;
 
@@ -275,13 +275,7 @@ async function trueCost(characterId, input) {
         [product_id, matRegionId]
       );
       totalMaterialCost = (precompMat?.material_cost || 0) * meFactor * runs;
-      if (!regionWarmingSet.has(matRegionId)) {
-        regionWarmingSet.add(matRegionId);
-        fetchRegionPrices(matRegionId)
-          .then(prices => setRegionPriceCache(matRegionId, prices))
-          .catch(() => {})
-          .finally(() => regionWarmingSet.delete(matRegionId));
-      }
+      kickRegionWarm(matRegionId, { refreshStale: true });
     }
 
     // Sell price — live sell-hub price, precompute fallback when cold.
@@ -304,13 +298,7 @@ async function trueCost(characterId, input) {
         [product_id, sellRegionId]
       );
       unitSell = precompSell?.sell_price || 0;
-      if (!regionWarmingSet.has(sellRegionId)) {
-        regionWarmingSet.add(sellRegionId);
-        fetchRegionPrices(sellRegionId)
-          .then(prices => setRegionPriceCache(sellRegionId, prices))
-          .catch(() => {})
-          .finally(() => regionWarmingSet.delete(sellRegionId));
-      }
+      kickRegionWarm(sellRegionId, { refreshStale: true });
     }
 
     const productUnits = (blueprint.product_quantity || 1) * runs;
@@ -348,8 +336,7 @@ async function trueCost(characterId, input) {
     const totalHaulCost = leg1Cost + leg2Cost + legJCost;
     const leg1Method = settings?.leg1_method || 'user_defined';
     const leg2Method = settings?.leg2_method || 'user_defined';
-    const leg1Configured = haulEnabled && (leg1Method !== 'user_defined'
-      || (settings?.leg1_haul_rate || 0) > 0 || (settings?.leg1_isk_per_jump || 0) > 0 || (settings?.leg1_flat_total || 0) > 0);
+    const leg1Configured = haulEnabled && legConfigured(legConfig(settings, 'leg1'));
 
     // One trip bringing everything on a shopping list to the build system; null when haulage isn't set up or nothing is bought.
     const haulFor = async (lines, sourcing) => {
@@ -427,10 +414,7 @@ async function trueCost(characterId, input) {
     const advIndustryLvl     = skillMap[3388] || 0;          // Advanced Industry: -3%/lvl all jobs
     const structureTeBonus   = setup.structure ? (1 - setup.structure.timeMult) * 100 : 0;   // refinery: Tatara 25% reaction time
     // Best manufacturing-time implant the character has plugged in (if any).
-    const mfgImplant = isReaction ? null : ((implants || [])
-      .map(id => INDUSTRY_IMPLANTS[id])
-      .filter(imp => imp && imp.kind === 'mfg_time')
-      .sort((a, b) => b.pct - a.pct)[0] || null);
+    const mfgImplant = isReaction ? null : bestMfgImplant(implants);
     // Skills + blueprint TE + structure and the rigs covering this product (their TE bonus
     // was previously ignored) + implant, via the shared module. Science skills the blueprint
     // requires each cut manufacturing time 1%/level. Reactions: Reactions skill only (Advanced Industry doesn't apply).
@@ -584,7 +568,7 @@ async function trueCost(characterId, input) {
         chain_seconds:           Math.round(chainSeconds),     // component jobs you build (0 = everything bought)
         total_seconds:           Math.round(effectiveBuildSeconds + chainSeconds),
         isk_per_hour:            iskPerHour,
-        te_pct:                  te || 0,
+        te_pct:                  baseTE || 0,
         industry_level:          industryLvl,
         advanced_industry_level: advIndustryLvl,
         structure_te_bonus_pct:  structureTeBonus,

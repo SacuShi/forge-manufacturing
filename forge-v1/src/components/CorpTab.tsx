@@ -195,7 +195,7 @@ const CorpBlueprintsView: FC<CorpBlueprintsProps> = ({ token, regionId, material
       return bpSort === 'margin' ? p.margin : bpSort === 'profit' ? p.profit : p.iskPerHour;
     };
     entries.sort(([a, ac], [b, bc]) => {
-      if (bpSort === 'name') return ac[0].name.localeCompare(bc[0].name);
+      if (bpSort === 'name') return ac[0].name.localeCompare(bc[0].name) * dir;
       const va = metric(a), vb = metric(b);
       if (va == null && vb == null) return ac[0].name.localeCompare(bc[0].name);
       if (va == null) return 1;

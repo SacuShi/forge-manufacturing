@@ -103,7 +103,6 @@ export interface ChatMessage {
   timestamp?: Date;
 }
 
-export type TabId = 'market' | 'blueprints';
 export type SortField = 'rank' | 'profitPerRun' | 'margin' | 'iskPerHour' | 'buildTimeMinutes' | 'avgDailyVolume';
 export type SortDirection = 'asc' | 'desc';
 

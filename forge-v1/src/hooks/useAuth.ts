@@ -52,7 +52,8 @@ import type {
 } from '../types';
 import { esiFetchAll, esiGet, esiErrorStatus, apiGet, apiPost } from '../api/client';
 import { endSessions } from '../api/tokenKeeper';
-import { splitAssetSafety, isInAssetSafety } from '../utils/assetSafety';
+import { usableHoldings } from '../utils/assetSafety';
+import { decodeJwtPayload, isTokenExpired } from '../utils/jwt';
 import { SLOT_HOLDING_STATUSES, jobTimeRemaining } from '../utils/jobs';
 
 // ── EVE OAuth constants (must match EVE Developer Portal registration) ────────
@@ -168,20 +169,6 @@ export interface AuthState {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * Decode a JWT payload without verifying the signature (verification happens server-side).
- * Uses TextDecoder so non-ASCII character names (accents etc.) are handled correctly;
- * atob() alone produces Latin-1 corruption for multi-byte UTF-8 sequences.
- */
-function decodeJwtPayload(token: string): Record<string, unknown> {
-  const part = token.split('.')[1];
-  if (!part) throw new Error('Malformed JWT: missing payload segment');
-  const padded = part.replace(/-/g, '+').replace(/_/g, '/');
-  const pad    = '=='.slice(0, (4 - (padded.length % 4)) % 4);
-  const bytes  = Uint8Array.from(atob(padded + pad), (c) => c.charCodeAt(0));
-  return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
-}
 
 /** Extract numeric characterId from EVE JWT sub claim ("CHARACTER:EVE:12345678") */
 function characterIdFromJwt(token: string): number {
@@ -317,7 +304,6 @@ export function useAuth(): AuthState & {
   setRemember:                (enabled: boolean) => Promise<void>;
   restoreRememberedCharacters: (characterIds: number[]) => Promise<{ characterId: number; name: string; error?: string }[]>;
   forgetRememberedCharacter:   (characterId: number) => Promise<void>;
-  forgetAllRemembered:         () => Promise<void>;
 } {
   const [status,            setStatus]            = useState<AuthStatus>('idle');
   const [token,             setToken]             = useState<string | null>(null);
@@ -601,16 +587,14 @@ export function useAuth(): AuthState & {
 
       // ── Build CharacterInfo ──────────────────────────────────────────────
       // blueprints locked in Asset Safety can't be used, so they aren't counted
-      const safeP = splitAssetSafety(aData);
-      const usableBpP = safeP.safetyIds.size === 0 ? bData : bData.filter((b) => !isInAssetSafety(b, safeP.safetyIds));
-      const bpoCount = usableBpP.filter((bp) => bp.runs === -1).length;
+      const held = usableHoldings(aData, bData);
       setCharacter({
         characterId:    cid,
         name:           charInfo.name,
         walletISK:      wallet,
         activeJobCount: activeJobs.length,
-        blueprintCount: usableBpP.length,
-        bpoCount,
+        blueprintCount: held.blueprintCount,
+        bpoCount:       held.bpoCount,
         activeJobs,
         lpPoints,
       });
@@ -619,10 +603,9 @@ export function useAuth(): AuthState & {
       setLoadStep('Caching session data…');
       try {
         // Items locked in Asset Safety can't be used for manufacturing, so the server never sees them.
-        const safe = splitAssetSafety(aData);
         await apiPost('/api/session-data', {
-          assets:    safe.usable,
-          blueprints: safe.safetyIds.size === 0 ? bData : bData.filter((b) => !isInAssetSafety(b, safe.safetyIds)),
+          assets:    held.assets,
+          blueprints: held.blueprints,
           prices:    {},
           wallet,
           jobs:      activeJobs,
@@ -661,12 +644,10 @@ export function useAuth(): AuthState & {
         esiGet<number>(`/characters/${cid}/wallet/`, acc),
         esiGet<EsiJob[]>(`/characters/${cid}/industry/jobs/?include_completed=true`, acc).then(toActiveJobs),
       ]);
-      const safe = splitAssetSafety(aData);
-      const usable = safe.safetyIds.size === 0 ? bData : bData.filter((b) => !isInAssetSafety(b, safe.safetyIds));
+      const { blueprintCount, bpoCount } = usableHoldings(aData, bData);
       return {
         cid, aData, bData,
-        counts: { walletISK, activeJobs, activeJobCount: activeJobs.length, blueprintCount: usable.length,
-          bpoCount: usable.filter((b) => b.runs === -1).length },
+        counts: { walletISK, activeJobs, activeJobCount: activeJobs.length, blueprintCount, bpoCount },
       };
     };
     const results = await Promise.allSettled(
@@ -788,9 +769,7 @@ export function useAuth(): AuthState & {
         }, acc).catch(() => { /* non-fatal: the panel then says the skills aren't loaded */ });
       }
 
-      const safeA = splitAssetSafety(aData);
-      const usableBpA = safeA.safetyIds.size === 0 ? bData : bData.filter((b) => !isInAssetSafety(b, safeA.safetyIds));
-      const bpoCount = usableBpA.filter((bp) => bp.runs === -1).length;
+      const { blueprintCount, bpoCount } = usableHoldings(aData, bData);
 
       // ── Replace stub with fully-loaded alt (if not removed mid-load) ──────
       if (!altCancelledRef.current.has(cid)) {
@@ -804,7 +783,7 @@ export function useAuth(): AuthState & {
             skills:      skillData,
             activeJobs,
             walletISK:        wallet,
-            blueprintCount:   usableBpA.length,
+            blueprintCount,
             bpoCount,
             activeJobCount:   activeJobs.length,
             hasStandingsScope: standingsScopeGranted,
@@ -825,6 +804,17 @@ export function useAuth(): AuthState & {
   }, []);
 
   // ── OAuth callback + saved-token check on mount ───────────────────────────
+
+  /** Reload a saved login. A token past its own expiry goes back to the login screen and says why. */
+  const resumeSession = (token: string) => {
+    if (isTokenExpired(token)) {
+      sessionStorage.removeItem(SESSION_TOKEN_KEY);
+      setError('Your session has expired. Please log in again.');
+      return;
+    }
+    // After the primary loads, restore alts in parallel. loadCharacterData reports its own failures.
+    void loadCharacterData(token).then(() => { getSavedAltTokens().forEach((t) => loadAltCharacterData(t)); });
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -886,17 +876,9 @@ export function useAuth(): AuthState & {
         // the isAddingAlt branch returned before reaching the "resume saved session"
         // section, leaving status='idle' and showing the login screen.
         if (primaryToken) {
-          loadCharacterData(primaryToken)
-            .then(() => {
-              // Restore any other saved alts that were already loaded before the
-              // redirect (the new alt is handled by loadAltCharacterData above).
-              getSavedAltTokens().forEach((t) => loadAltCharacterData(t));
-            })
-            .catch((e: Error) => {
-              sessionStorage.removeItem(SESSION_TOKEN_KEY);
-              setError(`Session expired: ${e.message}`);
-              setStatus('idle');
-            });
+          // Restore any other saved alts that were already loaded before the
+          // redirect (the new alt is handled by loadAltCharacterData above).
+          resumeSession(primaryToken);
         }
         return;
       }
@@ -925,18 +907,7 @@ export function useAuth(): AuthState & {
 
     // ── Resume saved session ───────────────────────────────────────────────
     const saved = sessionStorage.getItem(SESSION_TOKEN_KEY);
-    if (saved) {
-      loadCharacterData(saved)
-        .then(() => {
-          // After primary loads, restore alts in parallel
-          getSavedAltTokens().forEach((t) => loadAltCharacterData(t));
-        })
-        .catch((e: Error) => {
-          sessionStorage.removeItem(SESSION_TOKEN_KEY);
-          setError(`Session expired: ${e.message}`);
-          setStatus('idle');
-        });
-    }
+    if (saved) resumeSession(saved);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1069,12 +1040,6 @@ export function useAuth(): AuthState & {
     setRememberedCharacters((prev) => prev.filter((c) => c.characterId !== characterId));
   }, [token]);
 
-  const forgetAllRemembered = useCallback(async () => {
-    if (!token) return;
-    await apiPost('/api/remember/forget', { all: true }, token);
-    setRememberedCharacters([]);
-  }, [token]);
-
   // Fetch remember status/list once, right after the primary successfully authenticates.
   useEffect(() => {
     if (status === 'authed' && token) fetchRememberState(token);
@@ -1177,6 +1142,5 @@ export function useAuth(): AuthState & {
     setRemember,
     restoreRememberedCharacters,
     forgetRememberedCharacter,
-    forgetAllRemembered,
   };
 }

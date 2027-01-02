@@ -249,13 +249,13 @@ const AI_TOOLS = [
   },
   {
     name: "get_station_trading_scan",
-    description: "Return top station trading opportunities at a trade hub (Jita by default; supports Jita, Amarr, Dodixie, Rens, Hek, C-J6MT Keepstar): items with the highest spread between best buy and best sell orders (i.e. items where you buy at the buy wall and relist at the sell wall for a margin). Use when the player asks about station trading, what to trade, or passive market income. When they name a hub, pass it.",
+    description: "Return top station trading opportunities at a trade hub (Jita by default; supports Jita, Amarr, Dodixie, Rens, Hek, C-J6MT Keepstar): items earning the most per day after fees when you buy at the buy wall and relist at the sell wall. Use when the player asks about station trading, what to trade, or passive market income. When they name a hub, pass it.",
     input_schema: {
       type: "object",
       properties: {
         hub:            { type: "string", description: "Trade hub name: 'jita' (default), 'amarr', 'dodixie', 'rens', 'hek', or 'keepstar' (C-J6MT)" },
-        min_margin_pct: { type: "number", description: "Minimum spread % (default 5)" },
-        min_volume:     { type: "number", description: "Minimum daily volume (default 20)" },
+        min_margin_pct: { type: "number", description: "Minimum margin % after fees (default 3)" },
+        min_volume:     { type: "number", description: "Minimum daily volume (default 50)" },
         limit:          { type: "number", description: "Max results (default 15, max 40)" }
       },
       required: []
@@ -426,9 +426,9 @@ Each tool's own description says what it does. On top of that:
 - analyze_blueprints sort "completion" = closest to having all materials. If skippedNames is non-empty, tell the pilot which blueprints weren't found; missing T2 results: diagnose_blueprints and list what is missing.
 - The pilot's assets (all of them, with locations), corp assets and jobs, the Queue Planner, ME research savings, appraisals, saved setup and PI plans: lookup_my_data. Never say FORGE can't see these; if pages > 1, fetch further pages before saying something isn't there.
 - Corp data needs the Director or CEO role. On { error: "not_director" }: switch to a Director character (sidebar chips) and log out/in once. No admin setup or separate token is needed, and blueprints need not be moved.
-- LP: get_lp_balance first, then get_lp_store_best; its figures are before broker fee and sales tax, so say so.
+- LP: get_lp_balance first, then get_lp_store_best; its figures are after sales tax and assume selling into Jita buy orders (no broker fee).
 - PI: planet resources and recipes come from get_pi_summary (pass system_name when a system is named), never from memory. If the pilot harvests a material a build needs, they avoid buying it: reduce material_cost and say so. PI harvest figures are estimated averages: EVE gives no exact amounts, so say that if asked for them.
-- get_station_trading_scan figures are spread only: net per unit = sell × (1 − broker − tax) − buy × (1 + broker), using the pilot's rates in the result. est_daily_isk assumes all the volume, so use it only to rank.
+- get_station_trading_scan figures are the Station Trading tab's: already after broker fees and sales tax. Quote them as given.
 - get_item_info: the yield is from the pilot's saved refining location and refiner (yield_basis). all_products_x_smaller_than_compressed compares space only.
 - ESI permission errors on jobs, loyalty or planets: the pilot needs to log in again.
 

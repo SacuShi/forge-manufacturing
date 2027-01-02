@@ -657,7 +657,7 @@ const HelpTab: FC = () => (
       </p>
       <ul style={S.ul}>
         <li style={S.li}><strong>Hub picker</strong> — which station to trade at. Separate from the hubs you pick on other pages.</li>
-        <li style={S.li}><strong>Min margin %</strong> — hides thin spreads. 5–10% is typical for active items;
+        <li style={S.li}><strong>Min margin %</strong> — hides thin margins, measured after broker fees and sales tax. 5–10% is typical for active items;
           high-margin items usually trade less frequently.</li>
         <li style={S.li}><strong>Capital / cycle</strong> — how much ISK you want to commit. Affects the
           "max buys" estimate per item.</li>

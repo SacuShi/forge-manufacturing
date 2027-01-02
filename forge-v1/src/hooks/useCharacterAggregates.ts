@@ -1,10 +1,10 @@
-import type { AuthState } from './useAuth';
+import type { useAuth } from './useAuth';
 import { useMemo, useState, useEffect } from 'react';
 import { type EsiAsset, type EsiBlueprint } from '../types';
 import { findAssetSafetyItemIds, isInAssetSafety } from '../utils/assetSafety';
 
 interface UseCharacterAggregatesParams {
-  auth: AuthState & { login: () => void; logout: () => void; addCharacter: () => void; removeCharacter: (characterId: number) => void; setRemember: (enabled: boolean) => Promise<void>; restoreRememberedCharacters: (characterIds: number[]) => Promise<{ characterId: number; name: string; error?: string | undefined; }[]>; forgetRememberedCharacter: (characterId: number) => Promise<void>; forgetAllRemembered: () => Promise<void>; };
+  auth: ReturnType<typeof useAuth>;
   viewCharacterId: number | null;
 }
 

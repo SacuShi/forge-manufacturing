@@ -21,6 +21,7 @@
  *   - No dangerouslySetInnerHTML.
  */
 
+import { interHubBreakEven } from '../utils/breakEven';
 import { useMemo, useState, useCallback, useRef, useEffect, type FC, type ReactNode } from 'react';
 import { blueprintProducts, type BpMetadata } from '../utils/blueprintProduct';
 import type { ItemDetail, ItemDetailApiResponse, EsiBlueprint, Market, TrueCostResponse, AltCharacter, JumpClone, MaterialStockCheckResponse, InterHubArbRow, InterHubHaulResult } from '../types';
@@ -395,8 +396,8 @@ const RightSidebar: FC<RightSidebarProps> = ({
   // so no manual button press is needed.
   useEffect(() => {
     if (!interHubContext) return;
-    const { product_id, sell_region_id, sell_into, net_profit } = interHubContext;
-    const breakEven = sell_into - net_profit;
+    const { product_id, sell_region_id } = interHubContext;
+    const breakEven = interHubBreakEven(interHubContext);
     const key = `${product_id}|${sell_region_id}`;
     let cancelled = false;
     fetch(`/api/inter-hub-item-profitable?typeId=${product_id}&regionId=${sell_region_id}&breakEven=${breakEven.toFixed(2)}`)

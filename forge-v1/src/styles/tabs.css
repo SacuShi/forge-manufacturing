@@ -210,10 +210,6 @@
 .corp-row:nth-child(odd)  { background: var(--color-bg-primary); }
 .corp-row:nth-child(even) { background: var(--color-bg-secondary); }
 .corp-row:hover { box-shadow: inset 0 0 0 1px rgba(212, 150, 14, 0.55); }
-.corp-row.corp-row-selected {
-  background: rgba(212, 150, 14, 0.20);
-  box-shadow: inset 0 0 0 1px rgba(212, 150, 14, 0.55);
-}
 
 .corp-row-done {
   opacity: 0.55;
@@ -241,37 +237,7 @@
 .corp-td-center { text-align: center; }
 .corp-td-right  { text-align: right;  }
 
-.corp-td-location {
-  color: var(--color-text-tertiary);
-  font-size: 11px;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ── Blueprint type badges (BPO / BPC) ─────────────────────────────────────── */
-
-.corp-bp-badge {
-  display: inline-block;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-}
-
-.corp-bp-badge-bpo {
-  background: rgba(79, 195, 247, 0.15);
-  color: var(--color-accent-primary);
-  border: 0.5px solid rgba(79, 195, 247, 0.35);
-}
-
-.corp-bp-badge-bpc {
-  background: rgba(255, 193, 7, 0.12);
-  color: #ffc107;
-  border: 0.5px solid rgba(255, 193, 7, 0.3);
-}
 
 /* ── Corp job status badges ─────────────────────────────────────────────────── */
 

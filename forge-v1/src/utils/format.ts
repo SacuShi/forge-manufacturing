@@ -160,3 +160,6 @@ export function plainDescription(raw: string | null | undefined, maxLength = 240
     .trim();
   return text.length > maxLength ? text.slice(0, maxLength).trimEnd() + '…' : text;
 }
+
+/** A figure to two decimals at most, no trailing zeros (bonus and yield percentages). */
+export const fmtNum = (n: number): string => String(Math.round(n * 100) / 100);

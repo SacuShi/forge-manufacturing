@@ -4,7 +4,6 @@
 const express = require('express');
 const logger = require('../lib/logger');
 const security = require('../forge-security');
-const config = require('../lib/config');
 const database = require('../lib/db');
 const { dbAll, dbGet } = database;
 const { clientErrMsg } = require('../lib/http-errors');
@@ -17,15 +16,7 @@ const { runVolumeEnrichment } = require('../lib/volume-enrichment');
 const router = express.Router();
 
 // Admin: Manually trigger pre-compute
-router.post('/api/admin/precompute', security.adminLimiter, async (req, res) => {
-  // Simple API key auth for admin endpoints
-  const adminKey = config.adminKey;
-  const providedKey = req.headers['x-admin-key'];
-
-  if (!adminKey || providedKey !== adminKey) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
-
+router.post('/api/admin/precompute', security.adminLimiter, security.requireAdmin, async (req, res) => {
   // Run async — don't block the response
   const result = runPreCompute();
 
@@ -38,11 +29,7 @@ router.post('/api/admin/precompute', security.adminLimiter, async (req, res) => 
 });
 
 // Admin: Manually trigger contract price ingest (v1.12.0). Runs in background.
-router.post('/api/admin/contract-ingest', security.adminLimiter, async (req, res) => {
-  const adminKey = config.adminKey;
-  if (!adminKey || req.headers['x-admin-key'] !== adminKey) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
+router.post('/api/admin/contract-ingest', security.adminLimiter, security.requireAdmin, async (req, res) => {
   const raw = parseInt(req.body?.regionId, 10);
   const regionId = VALID_REGIONS.includes(raw) ? raw : CONTRACT_INGEST_REGION;
   ingestRegionContracts(regionId).then(r => logger.info('Contract ingest result:', r));
@@ -50,14 +37,7 @@ router.post('/api/admin/contract-ingest', security.adminLimiter, async (req, res
 });
 
 // Admin: View pre-compute run history
-router.get('/api/admin/precompute-status', security.adminLimiter, async (req, res) => {
-  const adminKey = config.adminKey;
-  const providedKey = req.headers['x-admin-key'];
-
-  if (!adminKey || providedKey !== adminKey) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
-
+router.get('/api/admin/precompute-status', security.adminLimiter, security.requireAdmin, async (req, res) => {
   try {
     const runs = await dbAll(`
       SELECT * FROM precompute_runs
@@ -96,14 +76,7 @@ router.get('/api/admin/precompute-status', security.adminLimiter, async (req, re
 });
 
 // Admin: Manually trigger volume enrichment (v0.9.1)
-router.post('/api/admin/volume-enrichment', security.adminLimiter, async (req, res) => {
-  const adminKey = config.adminKey;
-  const providedKey = req.headers['x-admin-key'];
-
-  if (!adminKey || providedKey !== adminKey) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
-
+router.post('/api/admin/volume-enrichment', security.adminLimiter, security.requireAdmin, async (req, res) => {
   // Run async — don't block the response
   const result = runVolumeEnrichment();
 

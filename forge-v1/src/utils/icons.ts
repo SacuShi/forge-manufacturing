@@ -25,3 +25,7 @@ export function itemIconUrl(
   const ccpSize = size <= 32 ? 32 : 64;
   return `/api/icon/${typeId}?size=${ccpSize}&variant=${variant}`;
 }
+
+/** A character's portrait, straight from CCP's image server (portraits change, so they are not proxied). */
+export const portraitUrl = (characterId: number, size: 32 | 64): string =>
+  `https://images.evetech.net/characters/${characterId}/portrait?size=${size}`;

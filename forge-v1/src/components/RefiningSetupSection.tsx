@@ -9,9 +9,9 @@ import { apiGet, apiPost } from '../api/client';
 import type { RefiningFacility, RefiningSetupResponse, SystemSearchResult } from '../types';
 import type { CharacterSkillData } from '../data/haulProviders';
 import SystemSearchBox from './SystemSearchBox';
+import { fmtNum } from '../utils/format';
 
 const CLASS_LABEL = { asteroid: 'ore', ice: 'ice', moon: 'moon ore' } as const;
-const fmtNum = (n: number) => String(Math.round(n * 100) / 100);
 const secClassOf = (s: number | null | undefined): 'hi' | 'low' | 'null' | null =>
   typeof s !== 'number' ? null : s >= 0.45 ? 'hi' : s > 0 ? 'low' : 'null';
 

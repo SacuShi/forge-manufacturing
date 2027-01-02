@@ -5,11 +5,11 @@ const express = require('express');
 const logger = require('../lib/logger');
 const security = require('../forge-security');
 const { dbAll } = require('../lib/db');
-const { esiFetch } = require('../lib/esi');
 const { clientErrMsg } = require('../lib/http-errors');
 const { REGIONS, REGION_TO_HUB } = require('../lib/hubs');
 const { getCharacterSession, hubFeeRates } = require('../lib/character-session');
 const { hubBooks, ensureHubPollerRunning } = require('../lib/hub-pollers');
+const { lpBalances, valueOffer, requiredItemsByOffer } = require('../lib/lp');
 
 const router = express.Router();
 
@@ -20,47 +20,14 @@ router.get('/api/lp-balance', security.apiLimiter, security.verifyEveToken, asyn
   try {
     const characterId = req.characterId;
     const eveToken    = req.headers.authorization?.replace(/^Bearer\s+/i, '');
-    const esiRes = await esiFetch(
-      `https://esi.evetech.net/v1/characters/${characterId}/loyalty/points/`,
-      { headers: { Authorization: `Bearer ${eveToken}` } }
-    );
-    if (!esiRes.ok) {
-      const text = await esiRes.text();
-      if (esiRes.status === 403 && text.includes('scope')) {
+    const result = await lpBalances(characterId, eveToken);
+    if (!result.ok) {
+      if (result.status === 403 && result.text.includes('scope')) {
         return res.json({ balances: [], scope_missing: true });
       }
-      return res.status(esiRes.status).json({ error: `ESI ${esiRes.status}`, balances: [] });
+      return res.status(result.status).json({ error: `ESI ${result.status}`, balances: [] });
     }
-    const points = await esiRes.json(); // [{corporation_id, loyalty_points}]
-
-    // Enrich with corp/faction names from our DB
-    const corpIds = points.map(p => p.corporation_id);
-    let corpRows = [];
-    if (corpIds.length) {
-      corpRows = await dbAll(
-        `SELECT corp_id, corp_name, faction_id, faction_name
-           FROM npc_corporations
-          WHERE corp_id IN (${corpIds.map(() => '?').join(',')})`,
-        corpIds
-      );
-    }
-    const corpMap = new Map(corpRows.map(r => [r.corp_id, r]));
-
-    const balances = points
-      .map(p => {
-        const info = corpMap.get(p.corporation_id) || {};
-        return {
-          corp_id:      p.corporation_id,
-          corp_name:    info.corp_name  || `Corp ${p.corporation_id}`,
-          faction_id:   info.faction_id || null,
-          faction_name: info.faction_name || null,
-          lp:           p.loyalty_points,
-        };
-      })
-      .filter(b => b.lp > 0)
-      .sort((a, b) => b.lp - a.lp);
-
-    res.json({ balances, scope_missing: false });
+    res.json({ balances: result.balances, scope_missing: false });
   } catch (err) {
     res.status(500).json({ error: clientErrMsg(err), balances: [] });
   }
@@ -136,28 +103,7 @@ router.get('/api/lp-store', security.apiLimiter, async (req, res) => {
 
     if (offers.length === 0) return res.json({ offers: [], total: 0, prices_live: false });
 
-    // Required items for these offers (chunked to stay under SQLite param limit)
-    const offerIds = [...new Set(offers.map(o => o.offer_id))];
-    let reqRows = [];
-    for (let i = 0; i < offerIds.length; i += 900) {
-      const chunk = offerIds.slice(i, i + 900);
-      const rows = await dbAll(`
-        SELECT lori.offer_id, lori.corp_id, lori.req_type_id, lori.quantity,
-               i.name AS req_name
-          FROM lp_offer_required_items lori
-          LEFT JOIN items i ON i.type_id = lori.req_type_id
-         WHERE lori.offer_id IN (${chunk.map(() => '?').join(',')})
-      `, chunk);
-      reqRows.push(...rows);
-    }
-
-    // Index required items by "corpId:offerId"
-    const reqMap = new Map();
-    for (const r of reqRows) {
-      const key = `${r.corp_id}:${r.offer_id}`;
-      if (!reqMap.has(key)) reqMap.set(key, []);
-      reqMap.get(key).push(r);
-    }
+    const reqMap = await requiredItemsByOffer(offers);
 
     // Live prices from the selected sell hub's order book
     const hubBook    = hubBooks[hubKey];
@@ -169,7 +115,7 @@ router.get('/api/lp-store', security.apiLimiter, async (req, res) => {
     const hubName    = REGIONS[sellRegion]?.hub || 'Jita';
 
     // Sales Tax — character-specific if token provided, else worst-case default
-    let transactionTaxRate = 0.075; // Accounting 0 = 7.5%
+    let transactionTaxRate = hubFeeRates({}, {}, sellRegion).transactionTaxRate;
     let sessionCached = false;
     const authHeader = req.headers.authorization;
     if (authHeader) {
@@ -186,26 +132,7 @@ router.get('/api/lp-store', security.apiLimiter, async (req, res) => {
 
     const results = [];
     for (const offer of offers) {
-      const reqs     = reqMap.get(`${offer.corp_id}:${offer.offer_id}`) || [];
-      const outPrice = getPrice(offer.type_id);
-      const revenue  = outPrice.buy * offer.quantity * (1 - transactionTaxRate);
-
-      // A required item nobody sells at this hub has an UNKNOWN cost (never 0): the offer is flagged
-      // req_unpriced and shows no ISK/LP, and sorts after the offers that can be costed.
-      let reqCost = 0;
-      let reqUnpriced = false;
-      const reqDetails = reqs.map(r => {
-        const p    = getPrice(r.req_type_id);
-        if (!(p.sell > 0)) reqUnpriced = true;
-        const cost = p.sell * r.quantity;
-        reqCost += cost;
-        return { type_id: r.req_type_id, name: r.req_name || `Item ${r.req_type_id}`,
-                 quantity: r.quantity, unit_price: p.sell, total_cost: cost };
-      });
-
-      const netIsk   = revenue - offer.isk_cost - reqCost;
-      const iskPerLp = offer.lp_cost > 0 ? netIsk / offer.lp_cost : 0;
-
+      const value = valueOffer(offer, reqMap.get(`${offer.corp_id}:${offer.offer_id}`) || [], getPrice, transactionTaxRate);
       results.push({
         offer_id:       offer.offer_id,
         corp_id:        offer.corp_id,
@@ -217,13 +144,8 @@ router.get('/api/lp-store', security.apiLimiter, async (req, res) => {
         quantity:       offer.quantity,
         lp_cost:        offer.lp_cost,
         isk_cost:       offer.isk_cost,
-        required_items: reqDetails,
-        jita_buy:       outPrice.buy,
-        revenue,
-        req_cost:       reqCost,
-        req_unpriced:   reqUnpriced,
-        net_isk:        netIsk,
-        isk_per_lp:     iskPerLp,
+        jita_buy:       getPrice(offer.type_id).buy,
+        ...value,
         volume:         offer.volume || null,
         category_name:  offer.category_name || null,
       });

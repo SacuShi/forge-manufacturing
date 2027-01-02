@@ -3,9 +3,11 @@
 const { buildPiSummary } = require('../pi-colony');
 const { getCached } = require('../cache');
 const IM = require('../industry-math');
+const { lpBalances, valueOffer, requiredItemsByOffer } = require('../lp');
+const { getCharacterSession, hubFeeRates } = require('../character-session');
 
 module.exports = (deps) => {
-  const { dbAll, dbGet, esiFetch, hubBooks, selfFetch } = deps;
+  const { dbAll, dbGet, hubBooks, selfFetch } = deps;
   return {
     async get_active_jobs(toolUse, { jobs }) {
       let toolResult;
@@ -82,27 +84,12 @@ module.exports = (deps) => {
       do { // "break" leaves the tool with whatever result it has set
           try {
             const eveToken = req.headers.authorization?.replace(/^Bearer\s+/i, '');
-            const lpRes = await esiFetch(
-              `https://esi.evetech.net/v1/characters/${characterId}/loyalty/points/`,
-              { headers: { Authorization: `Bearer ${eveToken}` } }
-            );
-            if (!lpRes.ok) {
-              toolResult = { error: `ESI ${lpRes.status} — player may need to re-login to grant esi-characters.read_loyalty.v1`, balances: [] };
+            const result = await lpBalances(characterId, eveToken);
+            if (!result.ok) {
+              toolResult = { error: `ESI ${result.status} — player may need to re-login to grant esi-characters.read_loyalty.v1`, balances: [] };
               break;
             }
-            const points = await lpRes.json();
-            const corpIds = points.map(p => p.corporation_id);
-            const corpRows = corpIds.length
-              ? await dbAll(`SELECT corp_id, corp_name, faction_id, faction_name FROM npc_corporations WHERE corp_id IN (${corpIds.map(() => '?').join(',')})`, corpIds)
-              : [];
-            const corpMap = new Map(corpRows.map(r => [r.corp_id, r]));
-            const balances = points
-              .filter(p => p.loyalty_points > 0)
-              .map(p => {
-                const c = corpMap.get(p.corporation_id) || {};
-                return { corp_id: p.corporation_id, corp_name: c.corp_name || `Corp ${p.corporation_id}`, faction_name: c.faction_name || null, lp: p.loyalty_points };
-              })
-              .sort((a, b) => b.lp - a.lp);
+            const balances = result.balances.map(({ faction_id: _id, ...b }) => b);
             toolResult = { balances, total_corps: balances.length };
           } catch (e) { toolResult = { error: e.message }; }
           break;
@@ -127,11 +114,8 @@ module.exports = (deps) => {
             if (!lpCorpIds) {
               try {
                 const eveToken = req.headers.authorization?.replace(/^Bearer\s+/i, '');
-                const lr = await esiFetch(`https://esi.evetech.net/v1/characters/${characterId}/loyalty/points/`, { headers: { Authorization: `Bearer ${eveToken}` } });
-                if (lr.ok) {
-                  const pts = await lr.json();
-                  lpCorpIds = pts.filter(p => p.loyalty_points > 0).map(p => p.corporation_id);
-                }
+                const result = await lpBalances(characterId, eveToken);
+                if (result.ok) lpCorpIds = result.balances.map(b => b.corp_id);
               } catch (_) {}
             }
 
@@ -152,22 +136,21 @@ module.exports = (deps) => {
             `, params);
 
             const jitaBook = hubBooks['jita'];
+            const getPrice = (typeId) => ({ buy: jitaBook?.get(typeId)?.buy || 0, sell: jitaBook?.get(typeId)?.sell || 0 });
+            const { skillMap, standings } = getCharacterSession(characterId);
+            const taxRate = hubFeeRates(skillMap, standings, 10000002).transactionTaxRate;
+            const reqMap = await requiredItemsByOffer(lpOffers);
             const lpResults = [];
             for (const offer of lpOffers) {
-              const entry = jitaBook?.get(offer.type_id);
-              const jitaBuy = entry?.buy || 0;
-              if (!jitaBuy) continue;
-              const reqs = await dbAll(`SELECT req_type_id, quantity FROM lp_offer_required_items WHERE offer_id = ? AND corp_id = ?`, [offer.offer_id, offer.corp_id]);
-              let reqCost = 0;
-              for (const r of reqs) reqCost += ((jitaBook?.get(r.req_type_id)?.sell) || 0) * r.quantity;
-              const netIsk   = jitaBuy * offer.quantity - offer.isk_cost - reqCost;
-              const iskPerLp = offer.lp_cost > 0 ? netIsk / offer.lp_cost : 0;
+              if (!getPrice(offer.type_id).buy) continue;
+              const v = valueOffer(offer, reqMap.get(`${offer.corp_id}:${offer.offer_id}`) || [], getPrice, taxRate);
+              if (v.req_unpriced) continue;   // cost unknown: not rankable
               lpResults.push({
                 item_name: offer.item_name || `Item ${offer.type_id}`, category: offer.category_name,
                 corp_name: offer.corp_name, faction_name: offer.faction_name,
                 quantity: offer.quantity, lp_cost: offer.lp_cost,
-                isk_cost: Math.round(offer.isk_cost), req_cost: Math.round(reqCost),
-                net_isk: Math.round(netIsk), isk_per_lp: Math.round(iskPerLp),
+                isk_cost: Math.round(offer.isk_cost), req_cost: Math.round(v.req_cost),
+                net_isk: Math.round(v.net_isk), isk_per_lp: Math.round(v.isk_per_lp),
                 volume_30d: offer.volume ? Math.round(offer.volume) : null,
               });
             }
@@ -175,7 +158,7 @@ module.exports = (deps) => {
             toolResult = {
               offers: lpResults.slice(0, lpLimit), total_evaluated: lpResults.length,
               prices_live: !!(jitaBook?.size > 0),
-              note: 'isk_per_lp = net ISK after Jita buy revenue minus isk_cost and required item costs, divided by LP cost. Sorted best first.',
+              note: 'isk_per_lp = net ISK after Jita buy revenue less sales tax, minus isk_cost and required item costs, divided by LP cost. Offers needing an item nobody sells are left out. Sorted best first.',
             };
           } catch (e) { toolResult = { error: e.message }; }
           break;

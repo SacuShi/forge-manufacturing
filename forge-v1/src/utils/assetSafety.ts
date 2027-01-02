@@ -87,6 +87,15 @@ export function isInAssetSafety(
     || entry.location_flag === ASSET_SAFETY_FLAG;
 }
 
+/** One character's assets and blueprints without anything locked in Asset Safety, plus the blueprint counts shown for them. */
+export function usableHoldings<A extends AssetLike, B extends { item_id: number; location_id: number; location_flag: string; runs: number }>(
+  assets: readonly A[], blueprints: B[],
+): { assets: A[]; blueprints: B[]; blueprintCount: number; bpoCount: number } {
+  const { usable, safetyIds } = splitAssetSafety(assets);
+  const bps = safetyIds.size === 0 ? blueprints : blueprints.filter((b) => !isInAssetSafety(b, safetyIds));
+  return { assets: usable, blueprints: bps, blueprintCount: bps.length, bpoCount: bps.filter((b) => b.runs === -1).length };
+}
+
 /**
  * Fee to release Asset Safety contents, from a total value: 15% (station in another system — what the
  * automatic move does) or 0.5% (a station in the same system as the original structure).

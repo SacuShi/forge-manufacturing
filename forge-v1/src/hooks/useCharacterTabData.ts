@@ -1,10 +1,10 @@
-import type { AuthState } from './useAuth';
+import type { useAuth } from './useAuth';
 import { useMemo } from 'react';
 import { type PiCharacter, type QueueCharacter, type ActiveJob } from '../types';
 import { isManufacturingActivity, isReactionActivity } from '../utils/jobs';
 
 interface UseCharacterTabDataParams {
-  auth: AuthState & { login: () => void; logout: () => void; addCharacter: () => void; removeCharacter: (characterId: number) => void; setRemember: (enabled: boolean) => Promise<void>; restoreRememberedCharacters: (characterIds: number[]) => Promise<{ characterId: number; name: string; error?: string | undefined; }[]>; forgetRememberedCharacter: (characterId: number) => Promise<void>; forgetAllRemembered: () => Promise<void>; };
+  auth: ReturnType<typeof useAuth>;
   viewCharacterId: number | null;
 }
 
@@ -35,11 +35,6 @@ export function useCharacterTabData({ auth, viewCharacterId }: UseCharacterTabDa
   // both job types counted against it, which under- or over-stated free
   // slots for anyone running reactions.)
   const queueCharacters = useMemo<QueueCharacter[]>(() => {
-    const getSlots = (skills: Array<{ skill_id: number; active_skill_level: number }>, l1: number, l2: number) => {
-      const sm: Record<number, number> = {};
-      skills.forEach(s => { sm[s.skill_id] = s.active_skill_level; });
-      return 1 + (sm[l1] || 0) + (sm[l2] || 0);
-    };
     const chars: QueueCharacter[] = [];
     const toSkillMap = (skills: Array<{ skill_id: number; active_skill_level: number }>) => {
       const m: Record<number, number> = {};
@@ -51,8 +46,10 @@ export function useCharacterTabData({ auth, viewCharacterId }: UseCharacterTabDa
       skills: Array<{ skill_id: number; active_skill_level: number }>,
       activeJobs: ActiveJob[],
     ): QueueCharacter => {
-      const mfgTotalSlots      = getSlots(skills, 3387, 24625);   // 1 + Mass Prod + Adv Mass Prod
-      const reactionTotalSlots = getSlots(skills, 45748, 45749);  // 1 + Mass Reactions + Adv Mass Reactions
+      const skillLevels = toSkillMap(skills);
+      const getSlots = (l1: number, l2: number) => 1 + (skillLevels[l1] || 0) + (skillLevels[l2] || 0);
+      const mfgTotalSlots      = getSlots(3387, 24625);   // 1 + Mass Prod + Adv Mass Prod
+      const reactionTotalSlots = getSlots(45748, 45749);  // 1 + Mass Reactions + Adv Mass Reactions
       // Paused and finished-but-undelivered jobs hold their slot too (toActiveJobs keeps them)
       const mfgBusy      = activeJobs.filter(j => isManufacturingActivity(j.activityId)).length;
       const reactionBusy = activeJobs.filter(j => isReactionActivity(j.activityId)).length;
@@ -64,7 +61,7 @@ export function useCharacterTabData({ auth, viewCharacterId }: UseCharacterTabDa
         freeSlots:  mfgFreeSlots + reactionFreeSlots,
         mfgTotalSlots, mfgFreeSlots, reactionTotalSlots, reactionFreeSlots,
         activeJobs,
-        skills: toSkillMap(skills),
+        skills: skillLevels,
       };
     };
     if (auth.character) {
