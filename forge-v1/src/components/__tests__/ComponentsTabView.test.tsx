@@ -5,7 +5,7 @@ import ComponentsTabView from '../ComponentsTabView';
 import { resetBuildChoicesForTest } from '../../hooks/useBuildChoices';
 import { resetStockChoicesForTest } from '../../hooks/useStockChoices';
 import { apiGet, apiPost } from '../../api/client';
-import type { EsiBlueprint } from '../../types';
+import type { EsiAsset, EsiBlueprint } from '../../types';
 
 vi.mock('../../api/client', () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
 const get = vi.mocked(apiGet);
@@ -24,8 +24,8 @@ const list = {
 };
 const chain = { regionId: 10000002, materialRegionId: 10000002, token: 't', settingsVersion: 0 };
 const listCalls = () => post.mock.calls.filter((c) => c[0] === '/api/shopping-list');
-const show = async (blueprints: EsiBlueprint[] = []) => {
-  render(<ComponentsTabView blueprints={blueprints} chain={chain} token="t" onSelectItem={() => {}} />);
+const show = async (blueprints: EsiBlueprint[] = [], assets: EsiAsset[] = []) => {
+  render(<ComponentsTabView blueprints={blueprints} assets={assets} chain={chain} token="t" onSelectItem={() => {}} />);
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
 };
 const tick = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(700); }); };
@@ -96,7 +96,7 @@ describe('Components tab', () => {
 
   it('shows the Jita remainder on its own line when another hub runs short', async () => {
     post.mockResolvedValue({ ...list, haulingHub: 500, haulingJita: 300, total: 7400 } as never);
-    render(<ComponentsTabView blueprints={[]} chain={{ ...chain, materialRegionId: 10000043 }} token="t" onSelectItem={() => {}} />);
+    render(<ComponentsTabView blueprints={[]} assets={[]} chain={{ ...chain, materialRegionId: 10000043 }} token="t" onSelectItem={() => {}} />);
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     openCapital(); type('3'); await tick();
     expect(screen.getByText('Hauling from Amarr')).toBeTruthy();
@@ -104,7 +104,7 @@ describe('Components tab', () => {
   });
 
   it('opens the component the arrow asked for', async () => {
-    render(<ComponentsTabView blueprints={[]} chain={chain} token="t" onSelectItem={() => {}} focus={{ typeId: 2, n: 1 }} />);
+    render(<ComponentsTabView blueprints={[]} assets={[]} chain={chain} token="t" onSelectItem={() => {}} focus={{ typeId: 2, n: 1 }} />);
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(screen.getByRole('button', { name: /Advanced \(T2\)/ }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByTitle('Close the chain')).toBeTruthy();
@@ -137,7 +137,7 @@ describe('Components tab', () => {
   });
 
   it('asks for chains as the signed-in pilot, like the list beside them', async () => {
-    render(<ComponentsTabView blueprints={[]} chain={{ ...chain, token: 'alt' }} token="pilot" onSelectItem={() => {}} />);
+    render(<ComponentsTabView blueprints={[]} assets={[]} chain={{ ...chain, token: 'alt' }} token="pilot" onSelectItem={() => {}} />);
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     openCapital();
     fireEvent.click(screen.getByTitle('Show the production chain of Capital Armor Plates'));
@@ -168,11 +168,45 @@ describe('Components tab', () => {
     expect(screen.queryByRole('button', { name: /^Load next/ })).toBeNull();
   });
 
-  it('lists components you hold a blueprint for under Yours', async () => {
+  const stack = (type_id: number, quantity: number) => ({ type_id, quantity }) as EsiAsset;
+  const row = (name: string) => screen.getByRole('group', { name });
+
+  it('shows how many you have in stock, across every stack, and a dash for none', async () => {
+    await show([], [stack(1, 5), stack(1, 1235)]);
+    openCapital(); fireEvent.click(screen.getByRole('button', { name: /^▸ Advanced/ }));
+    expect(within(row('Capital Armor Plates')).getByTitle('In stock').textContent).toBe('1,240');
+    expect(within(row('Nanomechanical Microprocessor')).getByTitle('None in stock').textContent).toBe('—');
+    expect(screen.getByText('2 items · 1 in stock')).toBeTruthy();
+  });
+
+  it('tags a blueprint you hold instead of listing it under Yours', async () => {
     await show([{ type_id: 102 } as EsiBlueprint]);
-    const yours = screen.getByRole('region', { name: 'Yours' });
-    expect(within(yours).getByText('Nanomechanical Microprocessor')).toBeTruthy();
-    expect(within(yours).queryByText('Capital Armor Plates')).toBeNull();
+    expect(screen.queryByText('Yours')).toBeNull();
+    openCapital(); fireEvent.click(screen.getByRole('button', { name: /^▸ Advanced/ }));
+    expect(within(row('Nanomechanical Microprocessor')).getByText('Blueprint')).toBeTruthy();
+    expect(within(row('Capital Armor Plates')).queryByText('Blueprint')).toBeNull();
+  });
+
+  it.each([
+    ['In stock', 'Capital Armor Plates', 'Nanomechanical Microprocessor'],
+    ['Not in stock', 'Nanomechanical Microprocessor', 'Capital Armor Plates'],
+    ['Own blueprint', 'Nanomechanical Microprocessor', 'Capital Armor Plates'],
+  ])('filters by %s', async (pill, shown, hidden) => {
+    await show([{ type_id: 102 } as EsiBlueprint], [stack(1, 3)]);
+    fireEvent.click(screen.getByRole('button', { name: pill }));
+    expect(screen.getByRole('group', { name: shown })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: hidden })).toBeNull();
+  });
+
+  it('sorts by most in stock within a group', async () => {
+    get.mockResolvedValue({ groups: [{ label: 'Capital', items: [
+      { typeId: 1, name: 'Capital Armor Plates', blueprintId: 101 },
+      { typeId: 3, name: 'Capital Cargo Bay', blueprintId: 103 }] }] });
+    await show([], [stack(3, 9)]); openCapital();
+    const order = () => screen.getAllByRole('group').map((g) => g.getAttribute('aria-label')).filter((n) => n?.startsWith('Capital ') && !n.includes(':'));
+    expect(order()).toEqual(['Capital Armor Plates', 'Capital Cargo Bay']);
+    fireEvent.click(screen.getByRole('button', { name: 'Most in stock' }));
+    expect(order()).toEqual(['Capital Cargo Bay', 'Capital Armor Plates']);
   });
 
   it('search narrows the list and opens the group with matches', async () => {

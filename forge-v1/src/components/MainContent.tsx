@@ -594,7 +594,7 @@ const MainContent: FC<MainContentProps> = ({
       <AssetsTabView activeTab={activeTab} assetExportSet={assetExportSet} assetSearch={assetSearch} assetSort={assetSort} assetSortDir={assetSortDir} bpcTypeIds={bpcTypeIds} bpoTypeIds={bpoTypeIds} expandedLocs={expandedLocs} hideAssetSafety={hideAssetSafety} lastExportIdx={lastExportIdx} locationGroups={locationGroups} locationLabelFor={locationLabelFor} onSelectItem={onSelectItem} rawAssets={rawAssets} safetyHoldings={safetyHoldings} safetyUnvaluedTypes={safetyUnvaluedTypes} safetyValuable={safetyValuable} safetyWrapCount={safetyWrapCount} sendToAppraise={sendToAppraise} setAssetExportSet={setAssetExportSet} setAssetSearch={setAssetSearch} setAssetSort={setAssetSort} setAssetSortDir={setAssetSortDir} setExpandedLocs={setExpandedLocs} setHideAssetSafety={setHideAssetSafety} setLastExportIdx={setLastExportIdx} visibleItemKeys={visibleItemKeys} />
 
       {activeTab === 'components' && (
-        <ComponentsTab blueprints={blueprints} chain={chain} token={token} onSelectItem={onSelectItem} focus={componentFocus} />
+        <ComponentsTab blueprints={blueprints} assets={assets} chain={chain} token={token} onSelectItem={onSelectItem} focus={componentFocus} />
       )}
 
       {/* Item Appraisal */}

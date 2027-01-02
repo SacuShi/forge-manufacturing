@@ -378,8 +378,9 @@ const HelpTab: FC = () => (
     {/* ── Components ── */}
     <Section title="Components">
       <p style={S.p}>
-        Every component you can build, with the ones you hold a blueprint for under <strong>Yours</strong>. Search, open
-        one to see its production chain, and type how many you want.
+        Every component you can build, by group. <strong>In stock</strong> shows how many your loaded characters hold
+        (a dash means none), and a <strong>Blueprint</strong> tag marks the ones you hold a blueprint for. Search, filter or
+        sort, open one to see its production chain, and type how many you want.
       </p>
       <ul style={S.ul}>
         <li style={S.li}><strong>Shopping list</strong>: a quantity puts the component on it. <strong>Buy</strong> lists the part; <strong>Build</strong> (needs the blueprint) lists its ingredients instead.</li>
