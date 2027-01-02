@@ -6,6 +6,12 @@ const logger = require('./logger');
 const { esiFetch } = require('./esi');
 const { CACHE_TTL_MS, CACHE_TTL_ADJ_MS } = require('./cache');
 
+// A cache is only filled once its download finishes: requests arriving before then wait for that one download.
+const shared = (load) => {
+  let running = null;
+  return () => (running ||= load().finally(() => { running = null; }));
+};
+
 // ── ESI adjusted-price cache ───────────────────────────────────────────────────
 // ESI /markets/prices/ returns CCP's adjusted_price for every type_id.
 // Used to compute Estimated Item Value (EIV) for manufacturing job fees.
@@ -13,7 +19,7 @@ const { CACHE_TTL_MS, CACHE_TTL_ADJ_MS } = require('./cache');
 // Refreshed every 6 hours (ESI updates once daily; we just stay fresh).
 const adjustedPriceCache = { data: null, expiry: 0 };
 
-async function fetchAdjustedPrices() {
+const fetchAdjustedPrices = shared(async () => {
   if (adjustedPriceCache.data && Date.now() < adjustedPriceCache.expiry) {
     return adjustedPriceCache.data;
   }
@@ -37,7 +43,7 @@ async function fetchAdjustedPrices() {
   } finally {
     clearTimeout(t);
   }
-}
+});
 
 // ── ESI manufacturing system cost-index + name cache ──────────────────────────
 // ESI /industry/systems/ returns the manufacturing SCI for every solar system.
@@ -50,7 +56,7 @@ async function fetchAdjustedPrices() {
 // costIndexCache.nameMap : Map<name_lowercase, { system_id, system_name }>
 const costIndexCache = { sciMap: null, nameMap: null, expiry: 0 };
 
-async function fetchCostIndices() {
+const fetchCostIndices = shared(async () => {
   if (costIndexCache.sciMap && Date.now() < costIndexCache.expiry) {
     return costIndexCache.sciMap;
   }
@@ -119,7 +125,7 @@ async function fetchCostIndices() {
   costIndexCache.expiry     = Date.now() + CACHE_TTL_MS;
   logger.info(`✓ ESI cost indices + names cached — ${systemIds.length} systems`);
   return sciMap;
-}
+});
 
 /**
  * Every activity's cost index map: { manufacturing, reaction, invention, copying,

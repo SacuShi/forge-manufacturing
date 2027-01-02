@@ -23,14 +23,18 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
     return full || MINE.plainFactors(mine);
   }
 
+  // The item panel's own figures for one run (fees, tax, freight, invention, implants), so the advisor quotes what is
+  // on screen. Null when the panel can't price it.
+  const netFor = (characterId, productId, mine, regionId, buildIds, choices) =>
+    panelFigures?.(characterId, { ...choices, product_id: productId, me: mine?.me ?? 0, te: mine?.te ?? 0,
+                                  runs: 1, regionId, build_ids: buildIds }).catch(() => null);
+
   // Pre-computed rows with the pilot's figures where they own the blueprint or their build choices change the row, re-ranked.
   async function withMine(rows, { characterId, owned, regionId, sortCol, buildIds = [], choices = {} }) {
     const out = [];
     for (const row of rows) {
       const mine = owned.get(row.product_id);
-      // The item panel's own figures (fees, tax, freight, invention, implants), so the advisor quotes what is on screen.
-      const net = await panelFigures?.(characterId, { ...choices, product_id: row.product_id, me: mine?.me ?? 0, te: mine?.te ?? 0,
-                                                      runs: 1, regionId, build_ids: buildIds }).catch(() => null);
+      const net = await netFor(characterId, row.product_id, mine, regionId, buildIds, choices);
       if (net) {
         out.push({ ...row, profit: net.profit, profit_margin: parseFloat(net.margin.toFixed(1)), isk_per_hour: net.isk_per_hour,
                    material_cost: net.material_cost, net_figures: true, ...(mine ? { your_blueprint: mine } : {}) });
@@ -66,7 +70,7 @@ function createAiTools({ CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll
   }
 
   const deps = {
-    CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, ensureHubPollerRunning, resolveViewerCorpAccess, security, yourFactors, AI_PRICE_SOURCE_NOTE, factorsFor, withMine, selfFetch, KS_REGION, KS_DENIED, keepstarAccess, visibleRows,
+    CORP_BP_USABLE_SQL, PORT, REGIONS, VALID_REGIONS, dbAll, dbGet, ensureCorpDataFresh, esiFetch, fetch, getItemPricesAllRegions, hubBooks, ensureHubPollerRunning, resolveViewerCorpAccess, security, yourFactors, AI_PRICE_SOURCE_NOTE, factorsFor, netFor, withMine, selfFetch, KS_REGION, KS_DENIED, keepstarAccess, visibleRows,
   };
   // own properties only: the tool name comes from the model
   const handlers = Object.assign(Object.create(null), require('./ai-tools/pilot')(deps), require('./ai-tools/blueprint')(deps), require('./ai-tools/market')(deps), require('./ai-tools/lookup')(deps));

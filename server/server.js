@@ -8,8 +8,6 @@ const cors = require('cors');
 const path = require('path');
 const helmet = require('helmet');
 const security = require('./forge-security');
-const { keepstarGate } = require('./lib/keepstar-access');
-const { recordActivity } = require('./lib/activity');
 
 // ── PATH-SENSITIVE LINES — DO NOT CHANGE TO RELATIVE PATHS ──────────────────
 // PM2's cwd is unreliable. These three lines MUST use __dirname.
@@ -17,6 +15,8 @@ const { recordActivity } = require('./lib/activity');
 // 404/500 but env vars are missing. This has caused three production outages (June 2026).
 // Do not 'simplify' these. Any agent or developer who removes __dirname here is wrong.
 require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+const { keepstarGate } = require('./lib/keepstar-access');
+const { recordActivity } = require('./lib/activity');
 const config = require('./lib/config');
 const logger = require('./lib/logger');
 const { forwardRejectionsOn, createErrorHandler, clientErrMsg } = require('./lib/http-errors');

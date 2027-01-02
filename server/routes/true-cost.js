@@ -897,5 +897,5 @@ module.exports.listFigures = listFigures;
 module.exports.panelFigures = async (characterId, input) => {
   const { status, body } = await trueCost(characterId, input);
   const f = status === 200 ? listFigures(body) : null;
-  return f && { ...f, material_cost: body.total_material_cost };
+  return f && { ...f, material_cost: body.total_material_cost, sell_price: body.sell_price / (body.units || 1) };
 };

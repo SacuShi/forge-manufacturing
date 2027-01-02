@@ -5,9 +5,17 @@ const MINE = require('../ai-my-blueprints');
 const { itemFacts } = require('../item-facts');
 
 module.exports = (deps) => {
-  const { CORP_BP_USABLE_SQL, dbAll, dbGet, ensureCorpDataFresh, resolveViewerCorpAccess, security, factorsFor, selfFetch } = deps;
+  const { CORP_BP_USABLE_SQL, dbAll, dbGet, ensureCorpDataFresh, resolveViewerCorpAccess, security, factorsFor, netFor, selfFetch } = deps;
+
+  // A blueprint tool's row with the item panel's True Profit over its price-minus-materials estimate.
+  async function withTrueProfit(row, { characterId, req, buildIds }) {
+    const net = await netFor(characterId, row.productId, row.your_blueprint, 10000002, buildIds,
+      { implants: req.body?.implants, decryptor_type: req.body?.decryptor_type });
+    return net ? { ...row, profit: net.profit, profitMargin: net.margin, totalCost: net.material_cost, sellPrice: net.sell_price,
+      buildTime: net.total_seconds, isk_per_hour: net.isk_per_hour, net_figures: true } : row;
+  }
   return {
-    async get_blueprint(toolUse, { characterId, blueprints, buildIds }) {
+    async get_blueprint(toolUse, { characterId, req, blueprints, buildIds, AI_MINE_NOTE }) {
       let toolResult;
       do { // "break" leaves the tool with whatever result it has set
           const bpRes = await selfFetch(`/api/get-blueprint`, {
@@ -21,6 +29,7 @@ module.exports = (deps) => {
             ? await factorsFor(characterId, toolResult.productId, gbMine || { me: 0, te: 0 }, 10000002, buildIds) : null;
           if (gbF?.built?.length) toolResult = MINE.applyBuildChoices(toolResult, gbF, await MINE.builtNames(gbF.built, dbAll));
           else if (gbMine) toolResult = MINE.applyToBlueprint(toolResult, gbMine);
+          if (toolResult?.productId) toolResult = { ...await withTrueProfit(toolResult, { characterId, req, buildIds }), how_to_read: AI_MINE_NOTE };
           break;
       } while (false);
       return toolResult;
@@ -96,7 +105,9 @@ module.exports = (deps) => {
       return toolResult;
     },
 
-    async analyze_blueprints(toolUse, { blueprints, assets }) {
+    async analyze_blueprints(toolUse, { characterId, req, blueprints, assets, buildIds, AI_MINE_NOTE }) {
+      const sortBy = toolUse.input.sortBy || 'profit';
+      const wanted = Math.min(Number(toolUse.input.limit) || 20, 50);
       let toolResult;
       do { // "break" leaves the tool with whatever result it has set
           const analyzeRes = await selfFetch(`/api/analyze-blueprints`, {
@@ -105,12 +116,19 @@ module.exports = (deps) => {
             body: JSON.stringify({
               ownedBlueprints: blueprints || [],  // Fixed: use blueprints from session cache
               assets: assets || [],
-              sortBy: toolUse.input.sortBy || "profit",
-              limit: toolUse.input.limit || 20,
+              sortBy,
+              limit: 50,   // more than asked for: True Profit can change the order
               buildableOnly: toolUse.input.buildableOnly || false
             })
           });
           toolResult = await analyzeRes.json();
+          if (!toolResult.results) break;
+          const rows = [];
+          for (const row of toolResult.results) rows.push(await withTrueProfit(row, { characterId, req, buildIds }));
+          const ranked = { profit: 'profit', margin: 'profitMargin' }[sortBy];
+          // Rows the panel can't price go last: a figure before fees must not outrank a True Profit.
+          if (ranked) rows.sort((a, b) => !!b.net_figures - !!a.net_figures || b[ranked] - a[ranked]);
+          toolResult = { ...toolResult, results: rows.slice(0, wanted), how_to_read: AI_MINE_NOTE };
           break;
       } while (false);
       return toolResult;
